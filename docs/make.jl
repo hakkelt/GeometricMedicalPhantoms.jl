@@ -28,6 +28,7 @@ makedocs(
             "MATLAB" => "bindings/matlab.md",
         ],
         "API Reference" => "api.md",
+        "Changes from 1.0 to 2.0" => "changes_v2.md",
     ],
     modules = [GeometricMedicalPhantoms],
     checkdocs = :public,

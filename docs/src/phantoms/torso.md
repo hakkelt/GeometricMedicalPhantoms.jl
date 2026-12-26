@@ -366,8 +366,8 @@ The phantom's physiological accuracy is validated by measuring the actual organ 
 
 Discretization errors and interpolation introduce small differences between input volumes and measured volumes.
 
-- Testing confirms that within the volume range of typical breathing (2.4-3.0 L), the measured lung volumes closely track the input signal (correlation > 0.999, and relative error < 1.5%).
-- Over the full validated range (1.2-6.0 L), the error remains within 5.5% with only a slight decrease in correlation (correlation > 0.998).
+- Testing confirms that within the volume range of typical breathing (2.4-3.0 L), the measured lung volumes closely track the input signal (correlation > 0.998, and relative error < 1.5%), also when the heart is beating.
+- Over the full validated range (1.2-6.0 L), the error remains within 5.5% (correlation > 0.998).
 - For cardiac volumes, similar validation shows that the measured chamber volumes closely follow the input signals with relative errors typically below 5% across the cardiac cycle.
 
 ### Example validation code for lung volume:

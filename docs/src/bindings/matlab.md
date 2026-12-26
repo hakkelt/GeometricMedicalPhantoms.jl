@@ -36,7 +36,7 @@ julia --project=app app/build.jl
 ```matlab
 addpath('/path/to/GeometricMedicalPhantoms/lib/matlab/toolbox')
 lib = GeometricMedicalPhantoms('/path/to/geomphantoms');
-disp(lib.version())   % e.g. "1.0.2"
+disp(lib.version())   % e.g. "2.0.0"
 ```
 
 If you are working from a local checkout of the repository, the constructor can
@@ -145,7 +145,7 @@ lib = GeometricMedicalPhantoms('/path/to/GeometricMedicalPhantoms');
 
 #### `ver = lib.version()`
 
-Returns the Julia package version as a character vector (e.g. `'1.0.2'`).
+Returns the Julia package version as a character vector (e.g. `'2.0.0'`).
 
 #### `n = lib.signalLength(duration, fs)`
 
