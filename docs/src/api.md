@@ -39,6 +39,23 @@ TubesIntensities
 TubesMask
 ```
 
+## Spin Phantoms and KomaMRI
+
+Phantoms made of spins with trajectories, for MRI simulation. See [MRI Simulation with KomaMRI](komamri.md).
+
+```@docs
+torso_spins
+shepp_logan_spins
+tubes_spins
+SpinPhantom
+SpinMotion
+koma_phantom
+TissueProperties
+TorsoTissueProperties
+SheppLoganTissueProperties
+TubesTissueProperties
+```
+
 ## Geometric Primitives
 
 Building blocks for custom phantoms.

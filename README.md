@@ -17,6 +17,7 @@
 - **Physiological Motion**: Cardiac and respiratory motion simulation
 - **Flexible Geometry**: Ellipsoids, cylinders, and custom primitives with masking/additive modes
 - **Easy Customization**: Control tissue intensities, FOV, resolution, and motion parameters
+- **MRI Simulation**: Conversion to [KomaMRI.jl](https://github.com/JuliaHealth/KomaMRI.jl) phantoms, including the respiratory and cardiac motion of the torso
 - **High Performance**: Multi-threaded rendering with efficient memory usage
 
 ## Installation
@@ -93,6 +94,19 @@ jim(tubes[:, :, div(end, 2)]; title="Tubes Phantom (Middle Slice)")
 ```
 
 ![Tubes phantom middle slice](https://hakkelt.github.io/GeometricMedicalPhantoms.jl/v1.0.3/index_tubes.png)
+
+### MRI Simulation with KomaMRI
+
+```julia
+using KomaMRI
+
+t, resp = generate_respiratory_signal(5.0, 50.0, 15.0)
+_, volumes = generate_cardiac_signals(5.0, 50.0, 70.0)
+spins = torso_spins(64, 64, 64; respiratory_signal=resp, cardiac_volumes=volumes, time=t)
+obj = koma_phantom(spins, props) # props: TorsoTissueProperties with ρ, T1, T2 of every tissue
+```
+
+See the [KomaMRI guide](https://hakkelt.github.io/GeometricMedicalPhantoms.jl/stable/komamri/) for the tissue properties and the limitations of the motion model.
 
 ## Documentation
 

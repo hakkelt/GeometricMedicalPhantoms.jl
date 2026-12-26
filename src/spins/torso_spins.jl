@@ -1,0 +1,142 @@
+const TORSO_SCALE_CM = TORSO_REFERENCE_FOV_CM / 2
+
+"""
+    torso_spins(nx::Int, ny::Int, nz::Int; fov=(30, 30, 30), center=(0, 0, 0), respiratory_signal=nothing, cardiac_volumes=nothing, time=nothing, respiratory_states=9, eltype=Float32) -> SpinPhantom
+
+Place one spin in every voxel of the torso phantom and compute the trajectories the spins follow
+during breathing and heartbeat.
+
+# Keywords
+- `fov`: Size of the spin grid in cm
+- `center`: Center of the spin grid in cm. Together with `fov` it selects a slab; make the slab thick
+  enough that the tissue passing through the imaged slice during the motion is included.
+- `respiratory_signal`: Lung volume in liters over time, see [`generate_respiratory_signal`](@ref)
+- `cardiac_volumes`: Chamber volumes in mL over time, see [`generate_cardiac_signals`](@ref)
+- `time`: Time points of the signals in seconds, strictly increasing. Required for signals with more
+  than one sample. Before the first and after the last time point the phantom stands still, so the
+  signals should cover the whole pulse sequence.
+- `respiratory_states`: Number of lung volumes between which the respiratory displacement is
+  interpolated linearly
+- `eltype`: Floating-point type of the positions and displacements
+
+# Description
+Without motion, the spins reproduce the voxels of [`create_torso_phantom`](@ref) for the same signals.
+With motion, the spins start from a reference state with the mid-range lung volume and mean chamber
+volumes. Tissue interfaces follow the moving shapes of the phantom and the displacement is
+interpolated smoothly between them.
+
+The number of spins per tissue is constant while the tissue volumes of the phantom change, so the spin
+density varies. For example, the density of the blood rises when a chamber contracts.
+
+# Example
+```julia
+t, resp = generate_respiratory_signal(5.0, 50.0, 15.0)
+_, volumes = generate_cardiac_signals(5.0, 50.0, 70.0)
+spins = torso_spins(64, 64, 64; respiratory_signal = resp, cardiac_volumes = volumes, time = t)
+```
+"""
+function torso_spins(
+        nx::Int, ny::Int, nz::Int; fov = (30, 30, 30), center = (0, 0, 0), respiratory_signal = nothing,
+        cardiac_volumes = nothing, time = nothing, respiratory_states::Integer = 9,
+        eltype::Type{T} = Float32
+    ) where {T <: AbstractFloat}
+    respiratory_states >= 2 || throw(ArgumentError("respiratory_states must be at least 2, got $respiratory_states"))
+    axes_cm = spin_axes((nx, ny, nz), fov, center)
+    signal, volumes, nt = setup_and_validate_motion_signals(respiratory_signal, cardiac_volumes)
+    nt >= 1 || throw(ArgumentError("the motion signals are empty"))
+    all(isfinite, signal) && all(chamber -> all(v -> isfinite(v) && v > 0, chamber), (volumes.lv, volumes.rv, volumes.la, volumes.ra)) ||
+        throw(ArgumentError("the motion signals must be finite and the chamber volumes positive"))
+    t = motion_times(T, time, nt)
+    scales = precompute_cardiac_scales(volumes, nt)
+    chamber_scales = ntuple(c -> [s.cavity[c] for s in scales], Val(4))
+    lung_volume = [lung_shape_volume(Float64(v), s) for (v, s) in zip(signal, scales)]
+
+    reference_volume = sum(extrema(lung_volume)) / 2
+    unit_scales = cardiac_scales((1.0, 1.0, 1.0, 1.0))
+    ids = TissueIntensities((1.0:11.0)...)
+    owner, tissue = shape_owners(axes_cm, TORSO_SCALE_CM) do ctx
+        draw_torso_shapes!(ctx, reference_volume, unit_scales, ids)
+    end
+
+    # The displacement is linear in the poses of the shapes. These parts change the poses independently of
+    # each other, so their displacements add up.
+    background = [s.background for s in scales]
+    states(curve, n) = range(minimum(curve), maximum(curve), length = n)
+    parts = [(lung_volume, [torso_poses(v, unit_scales) for v in states(lung_volume, respiratory_states)])]
+    for c in 1:4
+        poses = [torso_poses(reference_volume, chamber_only(c, s)) for s in states(chamber_scales[c], CHAMBER_STATES)]
+        push!(parts, (chamber_scales[c], poses))
+    end
+    heart(s) = CardiacScales(unit_scales.cavity, unit_scales.wall, s)
+    push!(parts, (background, [torso_poses(reference_volume, heart(s)) for s in states(background, 2)]))
+    filter!(part -> maximum(part[1]) > minimum(part[1]), parts)
+
+    motion = SpinMotion{T}[]
+    if !isempty(parts)
+        solver = DisplacementSolver(owner, tissue, axes_cm, fov, TORSO_SCALE_CM)
+        reference = torso_poses(reference_volume, unit_scales)
+        u = zeros(3, length(solver.points))
+        for (curve, poses) in parts
+            fields = displacement_arrays(T, u, length(poses))
+            for (k, target) in pairs(poses)
+                solve_displacement!(u, solver, reference, target; warm_start = k > 1)
+                store_displacement!(fields, k, u)
+            end
+            push!(motion, SpinMotion{T}(fields..., t, unit_signal(T, curve)))
+        end
+    end
+    return spin_phantom(T, owner, tissue, axes_cm, tissue_names(TorsoTissueProperties), motion)
+end
+
+# Number of chamber sizes between which the displacement is interpolated. The wall is not a linear function of
+# the cavity, but with 3 states the interpolation error stays far below the voxel size.
+const CHAMBER_STATES = 3
+
+# Heart with one chamber resized and everything else, including the background, in the reference state
+function chamber_only(chamber::Int, scale::Float64)
+    s = cardiac_scales(ntuple(c -> c == chamber ? scale : 1.0, Val(4)))
+    return CardiacScales(s.cavity, s.wall, 1.0)
+end
+
+function motion_times(::Type{T}, time, nt::Int) where {T}
+    if isnothing(time)
+        nt == 1 || throw(ArgumentError("`time` is required for signals with more than one sample"))
+        return T[0]
+    end
+    length(time) == nt || throw(ArgumentError("`time` must have as many elements as the signals ($nt), got $(length(time))"))
+    t = collect(T, time)
+    all(isfinite, t) && issorted(t; lt = <=) || throw(ArgumentError("`time` must be finite and strictly increasing in $T precision"))
+    return t
+end
+
+function unit_signal(::Type{T}, signal::Vector{Float64}) where {T}
+    lowest, highest = extrema(signal)
+    return T[(s - lowest) / (highest - lowest) for s in signal]
+end
+
+displacement_arrays(::Type{T}, u::Matrix{Float64}, nstates::Integer) where {T} =
+    ntuple(_ -> Matrix{T}(undef, size(u, 2), nstates), Val(3))
+
+# Column `k` of the displacements, converted to meters
+function store_displacement!(fields::NTuple{3, Matrix{T}}, k::Int, u::Matrix{Float64}) where {T}
+    for d in 1:3, n in axes(u, 2)
+        fields[d][n, k] = u[d, n] * TORSO_SCALE_CM / 100
+    end
+    return nothing
+end
+
+# Same drawing order as `create_torso_phantom`: the static bones cover everything else.
+function draw_torso_shapes!(ctx, lung_volume::Float64, scales::CardiacScales, ti::TissueIntensities)
+    draw_torso_static_shapes!(ctx, ti)
+    draw_dynamic_shapes!(ctx, motion_parameters(lung_volume, scales), ti)
+    bones = get_intensity(ti, :bones)
+    draw_arm_bones!(ctx, bones)
+    draw_spine!(ctx, bones)
+    return nothing
+end
+
+function torso_poses(lung_volume::Float64, scales::CardiacScales)
+    ctx = PoseContext(ShapePose[])
+    draw_torso_shapes!(ctx, lung_volume, scales, TissueIntensities())
+    return ctx.poses
+end
