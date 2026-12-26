@@ -63,18 +63,21 @@ The result can be passed to `simulate` of KomaMRI. Computing the motion takes mo
 
 [`create_torso_phantom`](@ref) paints overlapping shapes onto a fixed grid in every frame, while a KomaMRI spin belongs to the same tissue throughout. The spins start from the mid-range lung volume and the mean chamber volumes. Spins at a tissue interface follow the shape whose surface forms the interface, and a harmonic interpolation moves the spins in between.
 
-Instead of one displacement per spin and frame, the motion has up to six components that add up:
+Instead of one displacement per spin and frame, the motion has up to ten components that add up:
 
 - **Lungs**: displacements at `respiratory_states` volumes of the lung shapes. The time curve is the respiratory signal plus the change of the blood volume in the heart, so this component is also present when only the heart moves.
 - **Chambers**: displacements at three sizes of each of the four chambers, with the size of the chamber as the time curve.
 - **Heart background**: displacements at the smallest and largest size of the tissue region that encloses the heart.
+- **Blood inflow**: for each beating chamber, jumps between the chamber and a reservoir 0.5 m outside the body.
+
+A chamber has enough blood spins for its largest volume, and the surplus waits in the reservoir while the chamber is smaller. The spins that leave are spread evenly over the chamber, so the blood density stays constant. Turn this off with `blood_inflow = false`; the blood signal per volume then rises during contraction.
 
 The memory use therefore hardly depends on the length of the signals.
 
 ### Limitations
 
-- **Spin density**: the number of spins per tissue is constant. The myocardium and the tissue around the heart nearly keep their volumes in the phantom, but the blood and the lungs do not. The blood signal per volume therefore rises when a chamber contracts, and the spins are unevenly spaced where the tissue between two shapes is thinner than a few voxels. For lung volumes far from the middle of the simulated range, tissue between the lungs and the chest wall can fold over itself.
-- **Blood flow**: the blood stays in its chamber and moves only with the walls.
+- **Spin density**: apart from the blood, the number of spins per tissue is constant. The myocardium and the tissue around the heart nearly keep their volumes in the phantom, but the lungs do not, and the spins are unevenly spaced where the tissue between two shapes is thinner than a few voxels. For lung volumes far from the middle of the simulated range, tissue between the lungs and the chest wall can fold over itself.
+- **Blood flow**: blood that enters a chamber comes from the reservoir, not from the vessels or the other chambers. It has not been excited by a slice-selective pulse and is brighter than the blood in steady state.
 - **Signal length**: the phantom stands still after the last time point, so the signals should cover the whole pulse sequence.
 - **Slices**: to simulate a slice, select a slab with `fov` and `center` that is thick enough to contain the tissue moving through the slice.
 - **Resolution**: use several spins per image voxel to avoid artifacts from the regular spin grid.

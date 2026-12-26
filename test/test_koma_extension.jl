@@ -46,7 +46,7 @@ torso_props(; kwargs...) =
         spins = torso_spins(24, 24, 24; respiratory_signal = resp, cardiac_volumes = volumes, time = t, eltype = Float64)
         obj = koma_phantom(spins, torso_props(lung = EMPTY))
         @test obj.motion isa MotionList
-        @test length(spins.motion) == 6
+        @test length(spins.motion) == 10
         keep = findall(!=(1), spins.tissue)
         @test length(obj) == length(keep)
         @test all(iszero, obj.Δw)

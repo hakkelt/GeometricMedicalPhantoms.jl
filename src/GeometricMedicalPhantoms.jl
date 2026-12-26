@@ -50,6 +50,7 @@ include("spins/tissue_properties.jl")
 include("spins/spin_phantom.jl")
 include("spins/static_spins.jl")
 include("spins/displacement_field.jl")
+include("spins/blood_inflow.jl")
 include("spins/torso_spins.jl")
 
 include("precompile.jl")

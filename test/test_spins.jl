@@ -105,7 +105,7 @@ const TORSO_IDS = TissueIntensities((1.0:11.0)...)
     n = 64
 
     @testset "Moving spins follow the rendered phantom" begin
-        spins = torso_spins(n, n, n; respiratory_signal = resp, cardiac_volumes = volumes, time = t)
+        spins = torso_spins(n, n, n; respiratory_signal = resp, cardiac_volumes = volumes, time = t, blood_inflow = false)
         @test length(spins.motion) == 6
         @test all(m -> all(isfinite, m.dx) && all(isfinite, m.dy) && all(isfinite, m.dz), spins.motion)
         scales = GMP.precompute_cardiac_scales(volumes, length(t))
@@ -127,7 +127,7 @@ const TORSO_IDS = TissueIntensities((1.0:11.0)...)
     @testset "Tissue around the heart is not compressed" begin
         fov, center = (18, 18, 18), (0.6, 0, 0.5)
         axes_cm = GMP.spin_axes((n, n, n), fov, center)
-        spins = torso_spins(n, n, n; fov, center, cardiac_volumes = volumes, time = t)
+        spins = torso_spins(n, n, n; fov, center, cardiac_volumes = volumes, time = t, blood_inflow = false)
         # The spins start from the mid-range volume of the lung shapes
         volume = sum(extrema(s -> GMP.lung_shape_volume(2.7, s), GMP.precompute_cardiac_scales(volumes, length(t)))) / 2
         rest = GMP.cardiac_scales((1.0, 1.0, 1.0, 1.0))
@@ -146,12 +146,38 @@ const TORSO_IDS = TissueIntensities((1.0:11.0)...)
         end
     end
 
+    @testset "Blood inflow" begin
+        still = torso_spins(n, n, n; cardiac_volumes = volumes, time = t, blood_inflow = false)
+        spins = torso_spins(n, n, n; cardiac_volumes = volumes, time = t)
+        @test length(spins.motion) == 10
+        @test all(m -> issorted(m.t; lt = <=) && extrema(m.t_unit) == (0, 1), spins.motion)
+        scales = GMP.precompute_cardiac_scales(volumes, length(t))
+        for m in (argmin(volumes.lv), argmax(volumes.lv), argmin(volumes.la), length(t) ÷ 3)
+            p = positions(spins, t[m])
+            present = p[:, 1] .< 0.3
+            # Spins per volume relative to the reference state
+            for (id, scale) in zip(8:11, scales[m].cavity)
+                @test count(present .& (spins.tissue .== id)) / count(==(id), still.tissue) ≈ scale^3 rtol = 0.08
+            end
+            @test all(present[spins.tissue .< 8])
+            ctx = ShapeList([])
+            GMP.draw_torso_shapes!(ctx, GMP.lung_shape_volume(2.7, scales[m]), scales[m], TORSO_IDS)
+            blood = findall(present .& (spins.tissue .>= 8))
+            @test mean(i -> tissue_at(ctx.shapes, p[i, :] ./ 0.15) == spins.tissue[i], blood) > 0.95
+        end
+        # Late time points are far apart in single precision
+        late = torso_spins(16, 16, 16; cardiac_volumes = volumes, time = t .+ 1000)
+        @test all(m -> issorted(m.t; lt = <=), late.motion)
+        constant = map(v -> fill(v[1], 3), volumes)
+        @test isempty(torso_spins(16, 16, 16; cardiac_volumes = constant, time = 0:2).motion)
+    end
+
     @testset "Independent motion components" begin
         breathing = torso_spins(32, 32, 32; respiratory_signal = resp, time = t, respiratory_states = 5)
         @test length(breathing.motion) == 1
         @test size(only(breathing.motion).dx) == (length(breathing), 5)
         @test extrema(only(breathing.motion).t_unit) == (0, 1)
-        beating = torso_spins(32, 32, 32; cardiac_volumes = volumes, time = t)
+        beating = torso_spins(32, 32, 32; cardiac_volumes = volumes, time = t, blood_inflow = false)
         @test length(beating.motion) == 6
         # The interpolated states agree with the exact solution between the states
         fine = torso_spins(32, 32, 32; respiratory_signal = resp, time = t, respiratory_states = 33)
