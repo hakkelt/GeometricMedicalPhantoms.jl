@@ -404,7 +404,7 @@ int         gmp_signal_length(double duration, double fs);
 |---|---|
 | `gmp_init()` | Initialize the Julia runtime.  Called automatically; safe to call multiple times. |
 | `gmp_cleanup()` | Shut down the Julia runtime.  Call once at program exit (optional). |
-| `gmp_version()` | Returns a null-terminated string with the package version, e.g. `"1.0.2"`. |
+| `gmp_version()` | Returns a null-terminated string with the package version, e.g. `"2.0.0"`. |
 | `gmp_signal_length(duration, fs)` | Returns `round(duration × fs)` — the number of samples for a signal. |
 
 ---

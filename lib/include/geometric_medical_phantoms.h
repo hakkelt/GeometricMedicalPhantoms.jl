@@ -220,7 +220,7 @@ int gmp_init(void);
  */
 void gmp_cleanup(void);
 
-/** Returns a null-terminated version string (e.g. "1.0.2").
+/** Returns a null-terminated version string (e.g. "2.0.0").
  *  The pointer is valid for the lifetime of the loaded library. */
 const char *gmp_version(void);
 

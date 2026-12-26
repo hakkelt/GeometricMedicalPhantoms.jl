@@ -2,7 +2,7 @@
 
 julia_version = "1.12.5"
 manifest_format = "2.0"
-project_hash = "3c725ed1e24ae163d0b4b4b05e49622eb3cc82e6"
+project_hash = "d97415382524bb9f08789b12914cdb1c89ba6759"
 
 [[deps.AbstractFFTs]]
 deps = ["LinearAlgebra"]
@@ -236,7 +236,13 @@ version = "0.1.0"
 deps = ["Polyester", "PrecompileTools"]
 path = ".."
 uuid = "c297bd51-60f5-42e7-80e4-f985777cb71a"
-version = "1.0.2"
+version = "2.0.0"
+
+    [deps.GeometricMedicalPhantoms.extensions]
+    GeometricMedicalPhantomsKomaMRIBaseExt = "KomaMRIBase"
+
+    [deps.GeometricMedicalPhantoms.weakdeps]
+    KomaMRIBase = "d0bc0b20-b151-4d03-b2a4-6ca51751cb9c"
 
 [[deps.GeometricMedicalPhantomsApp]]
 deps = ["ArgParse", "BartIO", "ColorTypes", "Dates", "DelimitedFiles", "FixedPointNumbers", "GIFImages", "GeometricMedicalPhantoms", "JSON3", "MAT", "NIfTI", "NPZ", "PNGFiles", "PrecompileTools", "TiffImages"]

@@ -43,7 +43,7 @@ lib = GMPLib()
 # Or pass an explicit path to the shared library:
 lib = GMPLib("path/to/build/lib/libgeomphantoms.so")
 
-print(lib.version())  # e.g. "1.0.2"
+print(lib.version())  # e.g. "2.0.0"
 ```
 
 ## Shepp-Logan phantom
@@ -339,7 +339,7 @@ the wheel is used.
 ```python
 lib.version() -> str
 ```
-Returns the package version string (e.g. `"1.0.2"`).
+Returns the package version string (e.g. `"2.0.0"`).
 
 ```python
 lib.signal_length(duration: float, fs: float) -> int
