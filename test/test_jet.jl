@@ -37,6 +37,11 @@ const GMP = GeometricMedicalPhantoms
 
         # Tubes — 2D
         @test_opt target_modules = (GMP,) create_tubes_phantom(n, n, :axial)
+
+        # Spin phantoms
+        @test_opt target_modules = (GMP,) torso_spins(n, n, n)
+        @test_opt target_modules = (GMP,) shepp_logan_spins(n, n, n)
+        @test_opt target_modules = (GMP,) tubes_spins(n, n, n)
     end
 
     @testset "@test_call" begin
@@ -63,5 +68,10 @@ const GMP = GeometricMedicalPhantoms
 
         # Tubes — 2D
         @test_call target_modules = (GMP,) create_tubes_phantom(n, n, :axial)
+
+        # Spin phantoms
+        @test_call target_modules = (GMP,) torso_spins(n, n, n)
+        @test_call target_modules = (GMP,) shepp_logan_spins(n, n, n)
+        @test_call target_modules = (GMP,) tubes_spins(n, n, n)
     end
 end

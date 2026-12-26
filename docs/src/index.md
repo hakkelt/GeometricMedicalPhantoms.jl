@@ -89,6 +89,8 @@ savefig("index_tubes.png"); nothing # hide
 - Check out standalone [CLI interface](cli.md) for rendering phantoms without installing Julia, or use the [C/C++](bindings/c_cpp.md) interface, [Python bindings](bindings/python.md), and [MATLAB toolbox](bindings/matlab.md).
 - Understand [geometry primitives](advanced/primitives.md) for building custom phantoms
 - Create your own phantom by following the [custom phantoms guide](advanced/custom_phantoms.md)
+- Simulate MRI acquisitions of the phantoms with [KomaMRI](komamri.md)
+- Upgrade from an older version with the list of [changes from 1.0 to 2.0](changes_v2.md)
 
 ## Downloads
 

@@ -132,8 +132,8 @@ function draw!(
     iz_start_rel = findfirst(k -> abs(ax_z[k] - cz) <= half_height, iz_min:iz_max)
     iz_end_rel = findlast(k -> abs(ax_z[k] - cz) <= half_height, iz_min:iz_max)
 
-    # These should always find valid indices due to conservative idx_bounds
-    @assert !isnothing(iz_start_rel) && !isnothing(iz_end_rel) "Internal error: idx_bounds returned range but no valid z-indices found"
+    # `idx_bounds` rounds outwards, so the range may hold no grid point inside the cylinder
+    (isnothing(iz_start_rel) || isnothing(iz_end_rel)) && return
 
     # Convert to absolute indices
     iz_start = iz_min + iz_start_rel - 1
@@ -187,8 +187,8 @@ function draw!(
     iy_start_rel = findfirst(j -> abs(ax_y[j] - cy) <= half_height, iy_min:iy_max)
     iy_end_rel = findlast(j -> abs(ax_y[j] - cy) <= half_height, iy_min:iy_max)
 
-    # These should always find valid indices due to conservative idx_bounds
-    @assert !isnothing(iy_start_rel) && !isnothing(iy_end_rel) "Internal error: idx_bounds returned range but no valid y-indices found (3D CylinderY)"
+    # `idx_bounds` rounds outwards, so the range may hold no grid point inside the cylinder
+    (isnothing(iy_start_rel) || isnothing(iy_end_rel)) && return
 
     # Convert to absolute indices
     iy_start = iy_min + iy_start_rel - 1
@@ -242,8 +242,8 @@ function draw!(
     ix_start_rel = findfirst(i -> abs(ax_x[i] - cx) <= half_height, ix_min:ix_max)
     ix_end_rel = findlast(i -> abs(ax_x[i] - cx) <= half_height, ix_min:ix_max)
 
-    # These should always find valid indices due to conservative idx_bounds
-    @assert !isnothing(ix_start_rel) && !isnothing(ix_end_rel) "Internal error: idx_bounds returned range but no valid x-indices found (3D CylinderX)"
+    # `idx_bounds` rounds outwards, so the range may hold no grid point inside the cylinder
+    (isnothing(ix_start_rel) || isnothing(ix_end_rel)) && return
 
     # Convert to absolute indices
     ix_start = ix_min + ix_start_rel - 1
@@ -346,8 +346,8 @@ function draw!(
     iy_start_rel = findfirst(j -> abs(ax_y[j] - cy) <= half_height, iy_min:iy_max)
     iy_end_rel = findlast(j -> abs(ax_y[j] - cy) <= half_height, iy_min:iy_max)
 
-    # These should always find valid indices due to conservative idx_bounds
-    @assert !isnothing(iy_start_rel) && !isnothing(iy_end_rel) "Internal error: idx_bounds returned range but no valid y-indices found (2D CylinderY)"
+    # `idx_bounds` rounds outwards, so the range may hold no grid point inside the cylinder
+    (isnothing(iy_start_rel) || isnothing(iy_end_rel)) && return
 
     # Convert to absolute indices
     iy_start = iy_min + iy_start_rel - 1
@@ -404,8 +404,8 @@ function draw!(
     ix_start_rel = findfirst(i -> abs(ax_x[i] - cx) <= half_height, ix_min:ix_max)
     ix_end_rel = findlast(i -> abs(ax_x[i] - cx) <= half_height, ix_min:ix_max)
 
-    # These should always find valid indices due to conservative idx_bounds
-    @assert !isnothing(ix_start_rel) && !isnothing(ix_end_rel) "Internal error: idx_bounds returned range but no valid x-indices found (2D CylinderX)"
+    # `idx_bounds` rounds outwards, so the range may hold no grid point inside the cylinder
+    (isnothing(ix_start_rel) || isnothing(ix_end_rel)) && return
 
     # Convert to absolute indices
     ix_start = ix_min + ix_start_rel - 1

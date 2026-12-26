@@ -320,7 +320,7 @@ nothing # hide
 
 ### Combined Respiratory and Cardiac Motion
 
-Real imaging scenarios include both respiratory and cardiac motion simultaneously:
+Real imaging scenarios include both respiratory and cardiac motion simultaneously. The lung volume follows the respiratory signal and the chamber volumes follow the cardiac signals, independently of each other. Since a full heart takes more space from the lungs than an empty one, the diaphragm and the chest wall move slightly with the heartbeat to keep the lung volume on the respiratory signal.
 
 ```@example imports
 # Generate both signals
@@ -366,8 +366,8 @@ The phantom's physiological accuracy is validated by measuring the actual organ 
 
 Discretization errors and interpolation introduce small differences between input volumes and measured volumes.
 
-- Testing confirms that within the volume range of typical breathing (2.4-3.0 L), the measured lung volumes closely track the input signal (correlation > 0.999, and relative error < 1.5%).
-- Over the full validated range (1.2-6.0 L), the error remains within 5.5% with only a slight decrease in correlation (correlation > 0.998).
+- Testing confirms that within the volume range of typical breathing (2.4-3.0 L), the measured lung volumes closely track the input signal (correlation > 0.998, and relative error < 1.5%), also when the heart is beating.
+- Over the full validated range (1.2-6.0 L), the error remains within 5.5% (correlation > 0.998).
 - For cardiac volumes, similar validation shows that the measured chamber volumes closely follow the input signals with relative errors typically below 5% across the cardiac cycle.
 
 ### Example validation code for lung volume:

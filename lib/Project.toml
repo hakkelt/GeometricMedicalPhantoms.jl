@@ -6,5 +6,5 @@ version = "0.1.0"
 GeometricMedicalPhantoms = "c297bd51-60f5-42e7-80e4-f985777cb71a"
 
 [compat]
-GeometricMedicalPhantoms = "1"
+GeometricMedicalPhantoms = "2"
 julia = "1.12"

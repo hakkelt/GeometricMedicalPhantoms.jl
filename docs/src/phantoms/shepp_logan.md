@@ -255,6 +255,22 @@ savefig("shepp_logan_fov.png"); nothing # hide
 
 ![shepp_logan_fov.png](shepp_logan_fov.png)
 
+### Area Sampling
+
+By default, each voxel holds the intensity at its center. With `supersample = s`, it holds the mean of `s` samples along each dimension of the image, so voxels at an edge get a value between the intensities of the two sides. This reduces the aliasing of the phantom in k-space, which matters when it is the ground truth of simulated MRI data. The rendering time grows with the number of samples. All phantoms support this keyword, but masks do not.
+
+```@example imports
+phantom_point = create_shepp_logan_phantom(64, 64, :axial)
+phantom_area = create_shepp_logan_phantom(64, 64, :axial; supersample=4)
+
+p1 = jim(phantom_point; title="Point sampling", clim=(0.95, 1.05), yflip=false)
+p2 = jim(phantom_area; title="Area sampling (4×4)", clim=(0.95, 1.05), yflip=false)
+plot(p1, p2, layout=(1,2), size=(1000,400))
+savefig("shepp_logan_supersample.png"); nothing # hide
+```
+
+![shepp_logan_supersample.png](shepp_logan_supersample.png)
+
 ### Data Type
 
 Control the output data type and create specific masks:

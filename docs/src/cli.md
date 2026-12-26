@@ -395,7 +395,7 @@ When metadata is enabled (default), a JSON sidecar file is created with the foll
   "format": "nifti",
   "output": "/path/to/output.nii.gz",
   "timestamp": "2026-02-10T15:30:45.123",
-  "package_version": "1.0.0",
+  "package_version": "2.0.0",
   "julia_version": "1.12.4"
 }
 ```

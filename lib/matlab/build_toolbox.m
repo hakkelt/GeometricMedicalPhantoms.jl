@@ -10,7 +10,7 @@ function build_toolbox(varargin)
 % Users must install or build the standalone `geomphantoms` CLI separately.
 %
 % This script is designed to be called from CI:
-%   matlab -batch "build_toolbox('1.0.3')"
+%   matlab -batch "build_toolbox('2.0.0')"
 %
 % Toolbox UUID (stable across releases): c297bd51-60f5-42e7-80e4-f985777cb71a
 
@@ -79,7 +79,7 @@ function version_str = normalize_toolbox_version(raw_version, default_version)
 end
 
 function version_str = read_project_version()
-    version_str = '1.0.3';
+    version_str = '2.0.0';
 
     project_toml = fullfile(fileparts(fileparts(fileparts(mfilename('fullpath')))), 'Project.toml');
     if ~isfile(project_toml)

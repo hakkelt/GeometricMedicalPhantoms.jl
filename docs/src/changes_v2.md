@@ -1,0 +1,65 @@
+# Changes from 1.0 to 2.0
+
+This page lists the changes between versions 1.0.0 and 2.0.0 that matter to users of the package. The [GitHub releases](https://github.com/hakkelt/GeometricMedicalPhantoms.jl/releases) list all changes of each version.
+
+## Upgrading
+
+No function was removed or renamed in 2.0. The major version was increased because the images of torso phantoms with a cardiac signal differ from those of 1.x.
+
+| Upgrading from | What to check |
+|----------------|---------------|
+| Any 1.x version | Torso phantoms with several frames and `cardiac_volumes` changed (see [Heart and lung volumes](@ref)). Regenerate stored reference images. All other images are the same as in 1.1. |
+| 1.0.2 or older | `generate_cardiac_signals` varies the heart rate by 3 % by default. For a constant heart rate, pass `physiology = CardiacPhysiology(hr_var_amp = 0.0)`. |
+| 1.0.1 or older | The keyword `fovs` of the `create_*_phantom` functions is now called `fov`. |
+| 1.0.0 | The anatomy of the torso changed, including the position of the liver and the stomach, so all torso images differ. |
+
+If your project has a `[compat]` entry for the package, set it to `GeometricMedicalPhantoms = "2"`.
+
+## New in 2.0
+
+### Heart and lung volumes
+
+In 1.x the walls of the heart chambers were scaled together with the blood, so the myocardium lost volume when the heart contracted. The tissue around the heart had a fixed size, set by the largest chamber volumes of the signal, and it covered a part of the lungs. The lung volume was therefore too small when the heart was beating.
+
+In 2.0:
+
+- the walls get thicker when a chamber contracts, so the myocardium nearly keeps its volume;
+- the tissue around the heart grows and shrinks with the blood volume;
+- the lung shapes compensate for the changing size of the heart, so the lung volume follows the respiratory signal and the chamber volumes follow the cardiac signals, independently of each other.
+
+With a beating heart and normal breathing (2.4-3.0 L), the largest error of the lung volume is 1.4 % instead of 13.5 %, measured on a 128×128×128 grid. The errors of the chamber volumes remain below 5 %.
+
+As a side effect, the diaphragm and the chest wall move slightly with the heartbeat. The equations are in the [Torso Phantom Technical Specification](phantoms/phantom_specification.md).
+
+### MRI simulation with KomaMRI
+
+- [`torso_spins`](@ref), [`shepp_logan_spins`](@ref) and [`tubes_spins`](@ref) create phantoms that consist of spins. The spins of the torso follow the respiratory and cardiac signals.
+- [`koma_phantom`](@ref) assigns MR properties to the tissues and creates a KomaMRI `Phantom`. It is a package extension and needs `KomaMRI` or `KomaMRIBase`.
+- The surplus blood of a contracted chamber waits outside the body, so the density of the blood spins stays constant.
+
+See [MRI Simulation with KomaMRI](komamri.md) for a guide and the limitations.
+
+### Fixes
+
+- Drawing a cylinder that contains no grid point no longer fails with an assertion error.
+
+## New in 1.1
+
+- The `create_*_phantom` functions have a `supersample` keyword for [area sampling](@ref "Area Sampling").
+
+## New in 1.0.1 to 1.0.3
+
+### Julia package
+
+- Improved anatomy of the torso phantom (1.0.1).
+- Faster rendering (1.0.2).
+- More parameters in [`CardiacPhysiology`](@ref), such as the exponents of the filling and emptying curves (1.0.3).
+
+### Command-line app
+
+- GIF output, except on Windows (1.0.1).
+- The `--fov` option, and `--plane` for the orientation of TIFF frames (1.0.2).
+
+### Language bindings
+
+- Shared library for [C and C++](bindings/c_cpp.md), and wrappers for [Python](bindings/python.md) and [MATLAB](bindings/matlab.md) (1.0.3).

@@ -251,6 +251,30 @@ using Statistics
             @test max_error < full_range_max_threshold
         end
 
+        @testset "Breathing and heartbeat are independent" begin
+            # Every combination of three lung volumes with an empty, a mean, and a full heart
+            lung = repeat([1.5, 3.0, 5.0]; inner = 3)
+            fill_level = repeat([0.0, 0.5, 1.0]; outer = 3)
+            ti = TissueIntensities((1.0f0:11.0f0)...)
+            volume(phantom, id, m) = count(==(id), @view phantom[:, :, :, m]) * (30 / 96)^3
+            still_heart = create_torso_phantom(96, 96, 96; respiratory_signal = lung, ti)
+            expected = [volume(still_heart, 1, m) / 1000 for m in 1:9]
+            for (ventricle, atrium) in (((55, 130), (60, 30)), ((30, 200), (90, 20)))
+                between((from, to)) = from .+ (to - from) .* fill_level
+                vols = (lv = between(ventricle), rv = between(ventricle), la = between(atrium), ra = between(atrium))
+                phantom = create_torso_phantom(96, 96, 96; respiratory_signal = lung, cardiac_volumes = vols, ti)
+                lungs = [volume(phantom, 1, m) / 1000 for m in 1:9]
+                myocardium = [volume(phantom, 2, m) for m in 1:9]
+                lv = [volume(phantom, 8, m) for m in 1:9]
+                @test maximum(abs, lungs .- expected) < 0.06
+                for first in (1, 4, 7)
+                    @test maximum(lungs[first:(first + 2)]) - minimum(lungs[first:(first + 2)]) < 0.06
+                    @test lv[first:(first + 2)] ≈ lv[1:3] rtol = 0.03
+                end
+                @test maximum(myocardium) / minimum(myocardium) < 1.12
+            end
+        end
+
         @testset "Cardiac chamber volume validation" begin
             # Generate cardiac signals with known volumes
             duration = 3.0
