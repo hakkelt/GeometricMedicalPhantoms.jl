@@ -1,7 +1,7 @@
 const TORSO_SCALE_CM = TORSO_REFERENCE_FOV_CM / 2
 
 """
-    torso_spins(nx::Int, ny::Int, nz::Int; fov=(30, 30, 30), center=(0, 0, 0), respiratory_signal=nothing, cardiac_volumes=nothing, time=nothing, respiratory_states=9, eltype=Float32) -> SpinPhantom
+    torso_spins(nx::Int, ny::Int, nz::Int; fov=(30, 30, 30), center=(0, 0, 0), respiratory_signal=nothing, cardiac_volumes=nothing, time=nothing, respiratory_states=9, blood_inflow=true, eltype=Float32) -> SpinPhantom
 
 Place one spin in every voxel of the torso phantom and compute the trajectories the spins follow
 during breathing and heartbeat.
@@ -17,6 +17,8 @@ during breathing and heartbeat.
   signals should cover the whole pulse sequence.
 - `respiratory_states`: Number of lung volumes between which the respiratory displacement is
   interpolated linearly
+- `blood_inflow`: If `true`, blood spins enter and leave the beating chambers and the spin density of
+  blood stays constant. If `false`, it rises when a chamber contracts and falls when it fills.
 - `eltype`: Floating-point type of the positions and displacements
 
 # Description
@@ -25,8 +27,10 @@ With motion, the spins start from a reference state with the mid-range lung volu
 volumes. Tissue interfaces follow the moving shapes of the phantom and the displacement is
 interpolated smoothly between them.
 
-The number of spins per tissue is constant while the tissue volumes of the phantom change, so the spin
-density varies. For example, the density of the blood rises when a chamber contracts.
+With `blood_inflow`, a beating chamber has more spins than voxels, enough for its largest volume. While
+it is smaller, the surplus waits outside the body, displaced by 0.5 m along every axis. The other
+tissues have a constant number of spins although their volumes in the phantom change slightly, so
+their spin density varies.
 
 # Example
 ```julia
@@ -38,7 +42,7 @@ spins = torso_spins(64, 64, 64; respiratory_signal = resp, cardiac_volumes = vol
 function torso_spins(
         nx::Int, ny::Int, nz::Int; fov = (30, 30, 30), center = (0, 0, 0), respiratory_signal = nothing,
         cardiac_volumes = nothing, time = nothing, respiratory_states::Integer = 9,
-        eltype::Type{T} = Float32
+        blood_inflow::Bool = true, eltype::Type{T} = Float32
     ) where {T <: AbstractFloat}
     respiratory_states >= 2 || throw(ArgumentError("respiratory_states must be at least 2, got $respiratory_states"))
     axes_cm = spin_axes((nx, ny, nz), fov, center)
@@ -85,7 +89,9 @@ function torso_spins(
             push!(motion, SpinMotion{T}(fields..., t, unit_signal(T, curve)))
         end
     end
-    return spin_phantom(T, owner, tissue, axes_cm, tissue_names(TorsoTissueProperties), motion)
+    spins = spin_phantom(T, owner, tissue, axes_cm, tissue_names(TorsoTissueProperties), motion)
+    blood_inflow || return spins
+    return add_blood_inflow(spins, chamber_scales, t, ntuple(d -> fov[d] / size(owner, d) / 100, Val(3)))
 end
 
 # Number of chamber sizes between which the displacement is interpolated. The wall is not a linear function of
