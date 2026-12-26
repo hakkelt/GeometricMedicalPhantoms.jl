@@ -14,6 +14,8 @@ using Test
     include("test_create_torso_phantom_2D.jl")
     include("test_create_torso_phantom_3D.jl")
     include("test_supersample.jl")
+    include("test_spins.jl")
+    include("test_koma_extension.jl")
 
     # Quality assurance tests
     include("test_aqua.jl")

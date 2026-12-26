@@ -22,6 +22,10 @@ export create_shepp_logan_phantom, SheppLoganIntensities, SheppLoganMask, CTShep
 # Export tubes phantom functions and structs
 export create_tubes_phantom, TubesGeometry, TubesIntensities, TubesMask
 
+# Export spin phantoms and their conversion to KomaMRI
+export SpinPhantom, SpinMotion, torso_spins, shepp_logan_spins, tubes_spins, koma_phantom
+export TissueProperties, TorsoTissueProperties, SheppLoganTissueProperties, TubesTissueProperties
+
 include("geometries/utils.jl")
 include("geometries/ellipsoid.jl")
 include("geometries/superellipsoid.jl")
@@ -42,6 +46,17 @@ include("tubes_phantom/intensities.jl")
 include("tubes_phantom/geometry_definitions.jl")
 include("tubes_phantom/create_phantom.jl")
 
+include("spins/tissue_properties.jl")
+include("spins/spin_phantom.jl")
+include("spins/static_spins.jl")
+include("spins/displacement_field.jl")
+include("spins/torso_spins.jl")
+
 include("precompile.jl")
+
+function __init__()
+    Base.Experimental.register_error_hint(koma_phantom_hint, MethodError)
+    return nothing
+end
 
 end

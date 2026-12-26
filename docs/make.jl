@@ -1,5 +1,6 @@
 using Documenter
 using GeometricMedicalPhantoms
+using KomaMRIBase
 
 makedocs(
     sitename = "GeometricMedicalPhantoms.jl",
@@ -15,6 +16,7 @@ makedocs(
             "Torso Phantom Specification" => "phantoms/phantom_specification.md",
             "Tubes Phantom" => "phantoms/tubes.md",
         ],
+        "MRI Simulation with KomaMRI" => "komamri.md",
         "Advanced" => [
             "Geometry Primitives" => "advanced/primitives.md",
             "Custom Phantoms" => "advanced/custom_phantoms.md",
