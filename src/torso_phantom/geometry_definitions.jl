@@ -79,11 +79,9 @@ end
 """
 Draw the heart background SuperEllipsoid onto `ctx`.
 """
-function draw_heart_background!(ctx, lv_scale_max::Real, rv_scale_max::Real, la_scale_max::Real, ra_scale_max::Real, y_offset_visc::Real, ti::AbstractTissueParameters)
-    rx_bg = 1.35 * max(0.251 * lv_scale_max, 0.209 * rv_scale_max, 0.15 * la_scale_max, 0.15 * ra_scale_max)
-    ry_bg = 0.8 * rx_bg
-    rz_bg = 1.65 * max(0.242 * lv_scale_max, 0.178 * lv_scale_max, 0.195 * rv_scale_max, 0.136 * rv_scale_max, 0.188 * la_scale_max, 0.188 * ra_scale_max)
-    draw_shape!(ctx, SuperEllipsoid(0.01, -y_offset_visc, 0.24, rx_bg, ry_bg, rz_bg, (2.2, 2.2, 2.2), get_intensity(ti, :body)))
+function draw_heart_background!(ctx, scale::Real, y_offset_visc::Real, ti::AbstractTissueParameters)
+    rx, ry, rz = scale .* HEART_BACKGROUND_RADII
+    draw_shape!(ctx, SuperEllipsoid(0.01, -y_offset_visc, 0.24, rx, ry, rz, (2.2, 2.2, 2.2), get_intensity(ti, :body)))
     return nothing
 end
 
@@ -92,21 +90,19 @@ Draw 22 heart chamber shapes onto `ctx`. Each `draw_shape!` call is individually
 typed (Ellipsoid or SuperEllipsoid) so the compiler sees the concrete type at every
 call site — no heterogeneous tuple iteration.
 """
-function draw_heart_chambers!(ctx, heart_scale, y_offset::Real, ti::AbstractTissueParameters)
+function draw_heart_chambers!(ctx, heart::CardiacScales, y_offset::Real, ti::AbstractTissueParameters)
     z_offset = 0.2
-    s_lv = heart_scale.lv
-    s_rv = heart_scale.rv
-    s_la = heart_scale.la
-    s_ra = heart_scale.ra
+    s_lv, s_rv, s_la, s_ra = heart.cavity
+    w_lv, w_rv, w_la, w_ra = heart.wall
     s_lv_c = s_lv * 1.1
     s_rv_c = s_rv * 1.06
     s_la_c = s_la * 0.95
     s_ra_c = s_ra * 1.0
-    sep_factor = 0.45
+    sep_factor = 0.25
     dx_lv = sep_factor * 0.251 * (s_lv - 1.0)
     dx_rv = sep_factor * 0.209 * (s_rv - 1.0)
-    dx_la = 0.15048 * (s_la - 1.0)
-    dx_ra = 0.15048 * (s_ra - 1.0)
+    dx_la = 0.15048 * (w_la - 1.0)
+    dx_ra = 0.15048 * (w_ra - 1.0)
     z_sep_factor = 0.9
     dz_lv = 0.209 * (s_lv - 1.0)
     dz_la = 0.188 * (s_la - 1.0)
@@ -123,16 +119,16 @@ function draw_heart_chambers!(ctx, heart_scale, y_offset::Real, ti::AbstractTiss
     rv_c_base_factor = 0.98
 
     # Outer myocardium (base) — 2 Ellipsoids
-    draw_shape!(ctx, Ellipsoid(-0.06 - dx_lv, 0.02 - y_offset, -0.1 + z_offset, 0.1595 * s_lv, 0.2145 * s_lv, 0.242 * s_lv, get_intensity(ti, :heart)))
-    draw_shape!(ctx, Ellipsoid(0.14 + dx_rv, 0.0 - y_offset, -0.1 + z_offset, 0.1595 * s_rv, 0.2145 * s_rv, 0.242 * s_rv, get_intensity(ti, :heart)))
+    draw_shape!(ctx, Ellipsoid(-0.06 - dx_lv, 0.02 - y_offset, -0.1 + z_offset, 0.1595 * w_lv, 0.2145 * w_lv, 0.242 * w_lv, get_intensity(ti, :heart)))
+    draw_shape!(ctx, Ellipsoid(0.14 + dx_rv, 0.0 - y_offset, -0.1 + z_offset, 0.1595 * w_rv, 0.2145 * w_rv, 0.242 * w_rv, get_intensity(ti, :heart)))
 
     # Outer myocardium (mid) — 2 SuperEllipsoids
-    draw_shape!(ctx, SuperEllipsoid(-0.06 - dx_lv, 0.02 - y_offset, 0.0 + z_offset, 0.1485 * s_lv, 0.2035 * s_lv, 0.1782 * s_lv, (2.5, 2.5, 2.5), get_intensity(ti, :heart)))
-    draw_shape!(ctx, SuperEllipsoid(0.14 + dx_rv, 0.0 - y_offset, 0.0 + z_offset, 0.1485 * s_rv, 0.2035 * s_rv, 0.1782 * s_rv, (2.5, 2.5, 2.5), get_intensity(ti, :heart)))
+    draw_shape!(ctx, SuperEllipsoid(-0.06 - dx_lv, 0.02 - y_offset, 0.0 + z_offset, 0.1485 * w_lv, 0.2035 * w_lv, 0.1782 * w_lv, (2.5, 2.5, 2.5), get_intensity(ti, :heart)))
+    draw_shape!(ctx, SuperEllipsoid(0.14 + dx_rv, 0.0 - y_offset, 0.0 + z_offset, 0.1485 * w_rv, 0.2035 * w_rv, 0.1782 * w_rv, (2.5, 2.5, 2.5), get_intensity(ti, :heart)))
 
     # Left ventricle myocardium
-    draw_shape!(ctx, SuperEllipsoid(-0.063 - dx_lv, 0.02 - y_offset, (0.0 + z_offset) - z_sep_L, 0.251 * s_lv, 0.251 * s_lv, (0.209 * s_lv) * myocardium_bottom_z_scale, (2.0, 2.0, 2.0), get_intensity(ti, :heart)))
-    draw_shape!(ctx, SuperEllipsoid(-0.063 - dx_lv, 0.02 - y_offset, (0.08 + z_offset) - z_sep_L, 0.195 * s_lv, 0.195 * s_lv, 0.157 * s_lv, (3.0, 3.0, 2.0), get_intensity(ti, :heart)))
+    draw_shape!(ctx, SuperEllipsoid(-0.063 - dx_lv, 0.02 - y_offset, (0.0 + z_offset) - z_sep_L, 0.251 * w_lv, 0.251 * w_lv, (0.209 * w_lv) * myocardium_bottom_z_scale, (2.0, 2.0, 2.0), get_intensity(ti, :heart)))
+    draw_shape!(ctx, SuperEllipsoid(-0.063 - dx_lv, 0.02 - y_offset, (0.08 + z_offset) - z_sep_L, 0.195 * w_lv, 0.195 * w_lv, 0.157 * w_lv, (3.0, 3.0, 2.0), get_intensity(ti, :heart)))
 
     # Left ventricle cavities
     draw_shape!(ctx, SuperEllipsoid(-0.06 - dx_lv, 0.02 - y_offset, (-0.1 + z_offset) - z_sep_L, (0.112125 * s_lv_c + lv_rad_offset) * lv_c_base_factor, (0.160875 * s_lv_c + lv_rad_offset) * lv_c_base_factor, (0.156 * s_lv_c) * lv_c_base_factor, (2.0, 2.0, 2.0), get_intensity(ti, :lv_blood)))
@@ -141,8 +137,8 @@ function draw_heart_chambers!(ctx, heart_scale, y_offset::Real, ti::AbstractTiss
     draw_shape!(ctx, SuperEllipsoid(-0.06 - dx_lv, 0.02 - y_offset, (0.04 + z_offset) - z_sep_L, 0.151496 * s_lv_c, 0.151496 * s_lv_c, 0.094032 * s_lv_c, (3.0, 3.0, 2.0), get_intensity(ti, :lv_blood)))
 
     # Right ventricle myocardium
-    draw_shape!(ctx, SuperEllipsoid(0.143 + dx_rv, 0.0 - y_offset, (0.0 + z_offset) - z_sep_R, 0.209 * s_rv, 0.209 * s_rv, (0.195 * s_rv) * myocardium_bottom_z_scale, (2.0, 2.0, 2.0), get_intensity(ti, :heart)))
-    draw_shape!(ctx, SuperEllipsoid(0.143 + dx_rv, 0.0 - y_offset, (0.08 + z_offset) - z_sep_R, 0.167 * s_rv, 0.167 * s_rv, 0.136 * s_rv, (3.0, 3.0, 2.0), get_intensity(ti, :heart)))
+    draw_shape!(ctx, SuperEllipsoid(0.143 + dx_rv, 0.0 - y_offset, (0.0 + z_offset) - z_sep_R, 0.209 * w_rv, 0.209 * w_rv, (0.195 * w_rv) * myocardium_bottom_z_scale, (2.0, 2.0, 2.0), get_intensity(ti, :heart)))
+    draw_shape!(ctx, SuperEllipsoid(0.143 + dx_rv, 0.0 - y_offset, (0.08 + z_offset) - z_sep_R, 0.167 * w_rv, 0.167 * w_rv, 0.136 * w_rv, (3.0, 3.0, 2.0), get_intensity(ti, :heart)))
 
     # Right ventricle cavities
     draw_shape!(ctx, SuperEllipsoid(0.14 + dx_rv, 0.0 - y_offset, (-0.1 + z_offset) - z_sep_R, (0.11822 * s_rv_c + rv_rad_offset) * rv_c_base_factor, (0.16962 * s_rv_c + rv_rad_offset) * rv_c_base_factor, (0.16448 * s_rv_c) * rv_c_base_factor, (2.0, 2.0, 2.0), get_intensity(ti, :rv_blood)))
@@ -151,11 +147,11 @@ function draw_heart_chambers!(ctx, heart_scale, y_offset::Real, ti::AbstractTiss
     draw_shape!(ctx, SuperEllipsoid(0.14 + dx_rv, 0.0 - y_offset, (0.04 + z_offset) - z_sep_R, 0.1388 * s_rv_c, 0.1388 * s_rv_c, 0.094384 * s_rv_c, (3.0, 3.0, 2.0), get_intensity(ti, :rv_blood)))
 
     # Left atrium myocardium and cavity
-    draw_shape!(ctx, SuperEllipsoid(-0.101 - dx_la, -0.05 - y_offset, (0.25 + z_offset) + z_sep_L, 0.15 * s_la, 0.15 * s_la, 0.188 * s_la, (2.2, 2.2, 2.2), get_intensity(ti, :heart)))
+    draw_shape!(ctx, SuperEllipsoid(-0.101 - dx_la, -0.05 - y_offset, (0.25 + z_offset) + z_sep_L, 0.15 * w_la, 0.15 * w_la, 0.188 * w_la, (2.2, 2.2, 2.2), get_intensity(ti, :heart)))
     draw_shape!(ctx, SuperEllipsoid(-0.101, -0.05 - y_offset, (0.25 + z_offset) + z_sep_L, (0.134352 * s_la_c + la_rad_offset), (0.134352 * s_la_c + la_rad_offset), 0.16794 * s_la_c, (2.2, 2.2, 2.2), get_intensity(ti, :la_blood)))
 
     # Right atrium myocardium and cavity
-    draw_shape!(ctx, SuperEllipsoid(0.161 + dx_ra, -0.07 - y_offset, (0.25 + z_offset) + z_sep_R, 0.15 * s_ra, 0.15 * s_ra, 0.188 * s_ra, (2.2, 2.2, 2.2), get_intensity(ti, :heart)))
+    draw_shape!(ctx, SuperEllipsoid(0.161 + dx_ra, -0.07 - y_offset, (0.25 + z_offset) + z_sep_R, 0.15 * w_ra, 0.15 * w_ra, 0.188 * w_ra, (2.2, 2.2, 2.2), get_intensity(ti, :heart)))
     draw_shape!(ctx, SuperEllipsoid(0.161, -0.07 - y_offset, (0.25 + z_offset) + z_sep_R, (0.126468 * s_ra_c + ra_rad_offset), (0.126468 * s_ra_c + ra_rad_offset), 0.158085 * s_ra_c, (2.2, 2.2, 2.2), get_intensity(ti, :ra_blood)))
 
     return nothing
