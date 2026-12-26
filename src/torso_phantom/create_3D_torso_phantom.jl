@@ -86,7 +86,7 @@ function draw_3D_torso_phantom!(phantom4d, static_image, static_bones_mask, fov,
     nx, ny, nz, nt = size(phantom4d)
     ax_xn, ax_yn, ax_zn = define_phantom_axes(nx, ny, nz, fov, offset)
     respiratory_signal, cardiac_volumes, nt = setup_and_validate_motion_signals(respiratory_signal, cardiac_volumes)
-    lv_scales, rv_scales, la_scales, ra_scales, cardiac_scales_max = precompute_cardiac_scales(cardiac_volumes, nt)
+    scales = precompute_cardiac_scales(cardiac_volumes, nt)
 
     # 4) Draw static structures once
     ctx = DrawContext3D(static_image, ax_xn, ax_yn, ax_zn)
@@ -97,15 +97,13 @@ function draw_3D_torso_phantom!(phantom4d, static_image, static_bones_mask, fov,
 
     # 5) Draw dynamic structures for each time frame
     if nt == 1
-        cardiac_scales = (lv = lv_scales[1], rv = rv_scales[1], la = la_scales[1], ra = ra_scales[1])
-        motion_params = calculate_motion_parameters(respiratory_signal[1], cardiac_scales, cardiac_scales_max)
+        motion_params = calculate_motion_parameters(respiratory_signal[1], scales[1])
         draw_dynamic_shapes!(DrawContext3D(static_image, ax_xn, ax_yn, ax_zn), motion_params, ti)
         static_image[static_bones_indices] .= ti.bones  # Draw bones last to overlay
         phantom4d[:, :, :, 1] .= static_image
     else
         @batch threadlocal = similar(static_image) for m in 1:nt
-            cardiac_scales = CardiacScales(lv_scales[m], rv_scales[m], la_scales[m], ra_scales[m])
-            motion_params = calculate_motion_parameters(respiratory_signal[m], cardiac_scales, cardiac_scales_max)
+            motion_params = calculate_motion_parameters(respiratory_signal[m], scales[m])
             frame = threadlocal
             copyto!(frame, static_image)
             draw_dynamic_shapes!(DrawContext3D(frame, ax_xn, ax_yn, ax_zn), motion_params, ti)

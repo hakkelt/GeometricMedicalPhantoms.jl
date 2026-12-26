@@ -320,7 +320,7 @@ nothing # hide
 
 ### Combined Respiratory and Cardiac Motion
 
-Real imaging scenarios include both respiratory and cardiac motion simultaneously:
+Real imaging scenarios include both respiratory and cardiac motion simultaneously. The lung volume follows the respiratory signal and the chamber volumes follow the cardiac signals, independently of each other. Since a full heart takes more space from the lungs than an empty one, the diaphragm and the chest wall move slightly with the heartbeat to keep the lung volume on the respiratory signal.
 
 ```@example imports
 # Generate both signals
