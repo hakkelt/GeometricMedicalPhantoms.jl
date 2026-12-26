@@ -102,11 +102,15 @@ jobs:
         run: |
           julia --project=. -e 'using Pkg; Pkg.instantiate()'
 
-      - name: Remove GIFImages and instantiate (Windows)
+      - name: Instantiate and remove GIFImages (Windows)
         if: runner.os == 'Windows'
         working-directory: app
+        env:
+          JULIA_PKG_PRECOMPILE_AUTO: 0
         run: |
-          julia --project=. -e 'using Pkg; Pkg.rm("GIFImages"); Pkg.instantiate()'
+          # Pkg.rm can leave the unused dependencies of GIFImages in the manifest, and precompilation
+          # fails if they are not installed, so everything is installed before the removal.
+          julia --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.rm("GIFImages"); Pkg.precompile()'
 
       - name: Build CLI executable
         working-directory: app
