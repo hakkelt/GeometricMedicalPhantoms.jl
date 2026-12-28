@@ -79,7 +79,6 @@ See [MRI Simulation with KomaMRI](komamri.md) for a guide and the limitations.
 
 - GIF output, except on Windows (1.0.1).
 - The `--fov` option, and `--plane` for the orientation of TIFF frames (1.0.2).
-- The Linux files need glibc 2.28 instead of 2.38, and the macOS files need macOS 11. This also applies to the shared library and the Python wheels.
 
 ### Language bindings
 

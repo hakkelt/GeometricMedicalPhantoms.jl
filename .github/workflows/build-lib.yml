@@ -185,8 +185,7 @@ jobs:
         shell: bash
         run: |
           pip install lib/python/dist/*.whl
-          cd "$RUNNER_TEMP"
-          python -c "from geometric_medical_phantoms import GMPLib; assert len(GMPLib().generate_respiratory_signal(2.0, 10.0, 15.0)[0]) == 20"
+          python lib/test/installed_wheel_test.py
 
       - name: Upload Python wheel as artifact
         uses: actions/upload-artifact@v7
