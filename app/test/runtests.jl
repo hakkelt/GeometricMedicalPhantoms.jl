@@ -6,6 +6,9 @@ using NIfTI
 using DelimitedFiles
 
 using GeometricMedicalPhantomsApp
+using TiffImages: TiffImages
+
+include("cli_outputs.jl")
 
 function run_cli(args)
     return GeometricMedicalPhantomsApp.main(args)
@@ -113,9 +116,9 @@ end
             @test run_cli(["phantom", "torso", "--size", "$(nx),$(ny),$(nz)", "--plane", "coronal", "--out", out_coronal]) == 0
             @test run_cli(["phantom", "torso", "--size", "$(nx),$(ny),$(nz)", "--plane", "sagittal", "--out", out_sagittal]) == 0
 
-            img_axial = GeometricMedicalPhantomsApp.TiffImages.load(out_axial)
-            img_coronal = GeometricMedicalPhantomsApp.TiffImages.load(out_coronal)
-            img_sagittal = GeometricMedicalPhantomsApp.TiffImages.load(out_sagittal)
+            img_axial = TiffImages.load(out_axial)
+            img_coronal = TiffImages.load(out_coronal)
+            img_sagittal = TiffImages.load(out_sagittal)
 
             @test size(img_axial) == (nx, ny, nz)
             @test size(img_coronal) == (nx, nz, ny)
@@ -134,9 +137,9 @@ end
             GeometricMedicalPhantomsApp.save_tiff(out_coronal, data; plane = :coronal)
             GeometricMedicalPhantomsApp.save_tiff(out_sagittal, data; plane = :sagittal)
 
-            img_axial = GeometricMedicalPhantomsApp.TiffImages.load(out_axial)
-            img_coronal = GeometricMedicalPhantomsApp.TiffImages.load(out_coronal)
-            img_sagittal = GeometricMedicalPhantomsApp.TiffImages.load(out_sagittal)
+            img_axial = TiffImages.load(out_axial)
+            img_coronal = TiffImages.load(out_coronal)
+            img_sagittal = TiffImages.load(out_sagittal)
 
             @test size(img_axial) == (nx, ny, nz * nt)
             @test size(img_coronal) == (nx, nz, ny * nt)
@@ -173,13 +176,8 @@ end
                     "--out", out_path,
                 ]
             )
-            if Sys.iswindows()
-                @test code_dyn != 0
-                @test !isfile(out_path)
-            else
-                @test code_dyn == 0
-                @test isfile(out_path)
-            end
+            @test code_dyn == 0
+            @test isfile(out_path)
         end
 
         @testset "signals cardiac json" begin
@@ -291,13 +289,8 @@ end
                     "--out", out_path,
                 ]
             )
-            if Sys.iswindows()
-                @test code != 0
-                @test !isfile(out_path)
-            else
-                @test code == 0
-                @test isfile(out_path)
-            end
+            @test code == 0
+            @test isfile(out_path)
         end
 
         @testset "GIF requires 4D data error" begin
@@ -313,11 +306,7 @@ end
             end
             @test err !== nothing
             msg = string(err)
-            if Sys.iswindows()
-                @test occursin("not supported on Windows", msg)
-            else
-                @test (occursin("3D array", msg) || occursin("(x, y, time)", msg))
-            end
+            @test occursin("3D array", msg)
         end
 
         @testset "GIF requires z=1 error" begin
@@ -332,12 +321,12 @@ end
                 e
             end
             @test err !== nothing
-            if Sys.iswindows()
-                @test occursin("not supported on Windows", string(err))
-            else
-                @test occursin("z-dimension", string(err))
-            end
+            @test occursin("z-dimension", string(err))
         end
+    end
+
+    @testset "output files" begin
+        CLIOutputs.test_outputs(run_cli)
     end
 
     # Quality assurance tests

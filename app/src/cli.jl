@@ -14,198 +14,146 @@ function main(args::Vector{String})
             return run_signals(rest)
         elseif command == "info"
             return run_info()
+        elseif is_help(command)
+            print_usage()
+            return 0
         else
-            println("Unknown command: $command")
+            say("Unknown command: $command")
             print_usage()
             return 1
         end
     catch e
-        println("Error: ", e)
+        say(string("Error: ", error_message(e)))
         return 1
     end
 end
 
+is_help(arg::String) = arg == "-h" || arg == "--help"
+
+function error_message(@nospecialize(e))
+    if e isa CLIError
+        return e.message
+    elseif e isa SystemError
+        return string(e.prefix, ": ", Libc.strerror(e.errnum))
+    elseif e isa Union{ArgumentError, ErrorException, Base.IOError}
+        message = e.msg
+        message isa String && return message
+    end
+    return string("unexpected ", nameof(typeof(e)))
+end
+
 function print_usage()
-    println("Usage:")
-    println("  geomphantoms phantom <type> --size <nx,ny[,nz]> [options]")
-    println("  geomphantoms signals <type> [options]")
-    println("  geomphantoms info")
-    println()
-    println("Phantoms: shepp-logan, torso, tubes")
-    println("Signals: respiratory, cardiac")
+    say("Usage:")
+    say("  geomphantoms phantom <type> --size <nx,ny[,nz]> --out <path> [options]")
+    say("  geomphantoms signals <type> --out <path> [options]")
+    say("  geomphantoms info")
+    say()
+    say("Phantoms: shepp-logan, torso, tubes")
+    say("Signals: respiratory, cardiac")
+    say()
+    say("Run 'geomphantoms phantom --help' or 'geomphantoms signals --help' for the options.")
     return nothing
 end
 
 function run_info()
-    version = Base.pkgversion(GeometricMedicalPhantoms)
-    println("GeometricMedicalPhantoms CLI")
-    println("Package version: $(version)")
-    println("Julia version: $(VERSION)")
+    say("GeometricMedicalPhantoms CLI")
+    say(string("Package version: ", PACKAGE_VERSION))
+    say(string("Julia version: ", JULIA_VERSION))
     return 0
 end
 
 function run_phantom(args::Vector{String})
-    s = ArgParseSettings(autofix_names = true)
-    @add_arg_table! s begin
-        "type"
-        help = "shepp-logan | torso | tubes"
-        required = true
-        "--size"
-        help = "Voxel size, e.g. 256,256,128"
-        arg_type = String
-        required = true
-        "--fov"
-        help = "Field of view in cm, e.g. 30,30 or 30,30,30"
-        arg_type = String
-        "--plane"
-        help = "Slice plane for 2D output and TIFF frame orientation for 3D/4D output: axial, coronal, sagittal"
-        arg_type = String
-        "--slice-position"
-        help = "Slice position in cm for 2D output"
-        arg_type = Float64
-        default = 0.0
-        "--out"
-        help = "Output path"
-        arg_type = String
-        required = true
-        "--format"
-        help = "Output format: $(join(SUPPORTED_OUTPUT_FORMATS, ", "))."
-        arg_type = String
-        "--meta"
-        help = "Metadata JSON path (defaults to <out>.json)"
-        arg_type = String
-        "--no-meta"
-        help = "Disable metadata JSON output"
-        action = :store_true
-        "--intensity"
-        help = "Intensity preset (ct/mri/default) or JSON (string or file path)"
-        arg_type = String
-        "--mask"
-        help = "Mask JSON (string or file path)"
-        arg_type = String
-        "--geometry"
-        help = "Geometry JSON (string or file path)"
-        arg_type = String
-        "--stack"
-        help = "Stack of intensity JSON objects (string or file path)"
-        arg_type = String
-        "--resp-signal"
-        help = "Respiratory signal (CSV/JSON/NPY file)"
-        arg_type = String
-        "--cardiac-signal"
-        help = "Cardiac volumes (CSV/JSON file)"
-        arg_type = String
+    if any(is_help, args)
+        print_options("phantom", join(PHANTOM_TYPES, "|"), PHANTOM_OPTIONS)
+        return 0
     end
+    type, options = parse_options(args, PHANTOM_OPTIONS)
+    type in PHANTOM_TYPES || fail("Unsupported phantom type: $type")
+    option(name) = get(options, name, nothing)
 
-    parsed = parse_args(args, s; as_symbols = true)
-    phantom_type = parsed[:type]
-    if !(phantom_type in PHANTOM_TYPES)
-        error("Unsupported phantom type: $phantom_type")
-    end
+    out_path = required_option(options, "--out")
+    request = PhantomRequest(
+        parse_size(required_option(options, "--size")), parse_fov(option("--fov")),
+        parse_plane(option("--plane")), float_option(options, "--slice-position", 0.0),
+        option("--intensity"), option("--mask"), option("--geometry"), option("--stack"),
+        load_signal_vector(option("--resp-signal")), load_cardiac_volumes(option("--cardiac-signal"))
+    )
+    fov = request.fov
+    fov === nothing || length(fov) == length(request.size) ||
+        fail("--fov dimensionality must match --size dimensionality")
+    format = resolve_format(option("--format"), out_path)
 
-    size_vec = parse_size(parsed[:size])
-    fov_vec = parse_fov(get(parsed, :fov, nothing))
-    if fov_vec !== nothing && length(fov_vec) != length(size_vec)
-        error("--fov dimensionality must match --size dimensionality")
-    end
-    plane = parse_plane(get(parsed, :plane, nothing))
-    out_path = parsed[:out]
-    format = resolve_format(get(parsed, :format, nothing), out_path)
-
-    data = if phantom_type == "shepp-logan"
-        build_shepp_logan(size_vec; plane = plane, slice_position = parsed[:slice_position], intensity = parsed[:intensity], mask = parsed[:mask], fov = fov_vec)
-    elseif phantom_type == "torso"
-        build_torso(size_vec; plane = plane, slice_position = parsed[:slice_position], intensity = parsed[:intensity], mask = parsed[:mask], resp_signal = parsed[:resp_signal], cardiac_signal = parsed[:cardiac_signal], fov = fov_vec)
-    elseif phantom_type == "tubes"
-        build_tubes(size_vec; plane = plane, slice_position = parsed[:slice_position], intensity = parsed[:intensity], geometry = parsed[:geometry], stack = parsed[:stack], fov = fov_vec)
+    save(data) = save_output(out_path, format, data; request.plane)
+    if type == "shepp-logan"
+        render_shepp_logan(save, request)
+    elseif type == "torso"
+        render_torso(save, request)
     else
-        error("Unsupported phantom type: $phantom_type")
+        render_tubes(save, request)
     end
+    say("Saved phantom to $out_path")
 
-    save_output(out_path, format, data; plane = plane)
-    println("Saved phantom to $out_path")
-
-    if !parsed[:no_meta]
-        meta_path = get(parsed, :meta, nothing)
-        if meta_path === nothing
-            meta_path = out_path * ".json"
-        end
-        write_metadata(
-            meta_path, Dict(
-                "command" => "phantom",
-                "type" => phantom_type,
-                "size" => size_vec,
-                "fov" => fov_vec,
-                "plane" => plane === nothing ? nothing : String(plane),
-                "slice_position" => parsed[:slice_position],
-                "format" => format,
-                "output" => out_path,
-                "timestamp" => string(Dates.now()),
-                "package_version" => string(Base.pkgversion(GeometricMedicalPhantoms)),
-                "julia_version" => string(VERSION),
-            )
-        )
-        println("Saved metadata to $meta_path")
+    if !haskey(options, "--no-meta")
+        meta_path = get(options, "--meta", out_path * ".json")
+        write_metadata(meta_path, type, request, format, out_path)
+        say("Saved metadata to $meta_path")
     end
-
     return 0
 end
 
+two_digits(x::Integer) = string(x < 10 ? "0" : "", x)
+
+# Local time in ISO 8601 format
+function timestamp()
+    t = Libc.TmStruct(time())
+    date = string(t.year + 1900, "-", two_digits(t.month + 1), "-", two_digits(t.mday))
+    return string(date, "T", two_digits(t.hour), ":", two_digits(t.min), ":", two_digits(t.sec))
+end
+
+function write_metadata(path::String, type::String, request::PhantomRequest, format::String, out_path::String)
+    plane = request.plane
+    write_file(path) do io
+        write_json(io, "command", "phantom", '{')
+        write_json(io, "type", type, ',')
+        write_json(io, "size", request.size, ',')
+        write_json(io, "fov", request.fov, ',')
+        write_json(io, "plane", plane === nothing ? nothing : String(plane), ',')
+        write_json(io, "slice_position", request.slice_position, ',')
+        write_json(io, "format", format, ',')
+        write_json(io, "output", out_path, ',')
+        write_json(io, "timestamp", timestamp(), ',')
+        write_json(io, "package_version", PACKAGE_VERSION, ',')
+        write_json(io, "julia_version", JULIA_VERSION, ',')
+        print(io, '}')
+    end
+    return nothing
+end
+
 function run_signals(args::Vector{String})
-    s = ArgParseSettings(autofix_names = true)
-    @add_arg_table! s begin
-        "type"
-        help = "respiratory | cardiac"
-        required = true
-        "--duration"
-        help = "Duration in seconds"
-        arg_type = Float64
-        default = 10.0
-        "--fs"
-        help = "Sampling rate in Hz"
-        arg_type = Float64
-        default = 24.0
-        "--rate"
-        help = "Respiratory rate (breaths/min) or heart rate (beats/min)"
-        arg_type = Float64
-        default = NaN
-        "--physiology"
-        help = "Physiology JSON (string or file path)"
-        arg_type = String
-        "--out"
-        help = "Output path"
-        arg_type = String
-        required = true
-        "--format"
-        help = "Output format: csv, json, npy"
-        arg_type = String
+    if any(is_help, args)
+        print_options("signals", join(SIGNAL_TYPES, "|"), SIGNAL_OPTIONS)
+        return 0
     end
+    type, options = parse_options(args, SIGNAL_OPTIONS)
+    type in SIGNAL_TYPES || fail("Unsupported signal type: $type")
 
-    parsed = parse_args(args, s; as_symbols = true)
-    signal_type = parsed[:type]
-    if !(signal_type in SIGNAL_TYPES)
-        error("Unsupported signal type: $signal_type")
-    end
+    out_path = required_option(options, "--out")
+    format = resolve_signal_format(get(options, "--format", nothing), out_path)
+    duration = float_option(options, "--duration", 10.0)
+    fs = float_option(options, "--fs", 24.0)
+    rate = float_option(options, "--rate", type == "cardiac" ? 70.0 : 15.0)
+    physiology_json = get(options, "--physiology", nothing)
 
-    rate = parsed[:rate]
-    if isnan(rate)
-        rate = signal_type == "cardiac" ? 70.0 : 15.0
-    end
-
-    out_path = parsed[:out]
-    format = resolve_signal_format(get(parsed, :format, nothing), out_path)
-
-    if signal_type == "respiratory"
-        physiology = parse_respiratory_physiology(parsed[:physiology])
-        t, sig = generate_respiratory_signal(parsed[:duration], parsed[:fs], rate; physiology = physiology)
-        save_signal(out_path, format, Dict("t" => t, "signal" => sig))
+    if type == "respiratory"
+        physiology = parse_physiology(RespiratoryPhysiology(), physiology_json)
+        t, signal = generate_respiratory_signal(duration, fs, rate; physiology)
+        save_signal(out_path, format, ["t", "signal"], [collect(t), signal])
     else
-        physiology = parse_cardiac_physiology(parsed[:physiology])
-        t, vols = generate_cardiac_signals(parsed[:duration], parsed[:fs], rate; physiology = physiology)
-        save_signal(out_path, format, Dict("t" => t, "lv" => vols.lv, "rv" => vols.rv, "la" => vols.la, "ra" => vols.ra))
+        physiology = parse_physiology(CardiacPhysiology(), physiology_json)
+        t, volumes = generate_cardiac_signals(duration, fs, rate; physiology)
+        save_signal(out_path, format, ["t", "lv", "rv", "la", "ra"], [t, volumes.lv, volumes.rv, volumes.la, volumes.ra])
     end
 
-    println("Saved signal to $out_path")
-
+    say("Saved signal to $out_path")
     return 0
 end

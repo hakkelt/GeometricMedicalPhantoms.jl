@@ -8,27 +8,28 @@ A command-line interface for generating medical imaging phantoms and physiologic
 
 Download the latest release for your platform from the [Releases page](https://github.com/hakkelt/GeometricMedicalPhantoms.jl/releases):
 
-- **Linux**: `geomphantoms-linux-x64.zip`
-- **macOS**: `geomphantoms-macos-x64.zip`  
-- **Windows**: `geomphantoms-windows-x64.zip`
+- **Linux**: `geomphantoms-linux-x86_64.tar.xz`
+- **macOS**: `geomphantoms-macos-aarch64.tar.xz` (Apple Silicon) or `geomphantoms-macos-x86_64.tar.xz` (Intel)
+- **Windows**: `geomphantoms-windows-x86_64.zip`
 
-Extract the archive and run the `geomphantoms` executable directly:
+Extract the archive and run the executable in its `bin` directory:
 
 ```bash
 # Linux/macOS
-./geomphantoms info
+./build/bin/geomphantoms info
 
 # Windows
-geomphantoms.exe info
+bin\geomphantoms.exe info
 ```
 
 ### Option 2: Build from Source
 
-Requires Julia 1.12 or later.
+Requires Julia 1.12 and [JuliaC.jl](https://github.com/JuliaLang/JuliaC.jl).
 
 ```bash
+julia -e 'using Pkg; Pkg.add("JuliaC")'
 julia --project=./app -e 'using Pkg; Pkg.instantiate()'
-juliac --output-exe geomphantoms --project=./app --bundle app/build --trim=safe app/src/app.jl
+JULIA_CPU_TARGET=native julia --project=./app app/build.jl
 ```
 
 The executable will be in `app/build/bin/geomphantoms`.
@@ -115,17 +116,15 @@ The CLI supports multiple output formats:
 
 | Format | Extension | Description |
 |--------|-----------|-------------|
-| NumPy | `.npy` | NumPy array format (default key: `"phantom"` or `"signal"`) |
+| NumPy | `.npy` | NumPy archive with the array `"phantom"`, or `"t"` and `"signal"` |
 | MATLAB | `.mat` | MATLAB MAT-file (variable: `"phantom"`) |
 | BART | `.cfl`/`.hdr` | BART complex float format (pass base path without extension) |
 | NIfTI | `.nii`, `.nii.gz` | Medical imaging format |
 | PNG | `.png` | 2D image (grayscale, normalized) |
 | TIFF | `.tif`, `.tiff` | 2D image or multi-frame stack; for 3D/4D data, frame plane follows `--plane` |
-| GIF | `.gif` | Animated image for dynamic 2D outputs (Linux/macOS only) |
+| GIF | `.gif` | Animated image for dynamic 2D outputs |
 | CSV | `.csv` | Comma-separated values (signals only) |
 | JSON | `.json` | JSON format (signals only) |
-
-Note: GIF export is disabled on Windows in the CLI app due to `GIFImages.jl` precompile issues.
 
 If `--format` is omitted, it's inferred from the file extension. For BART output, specify `--format cfl` and provide the base path:
 

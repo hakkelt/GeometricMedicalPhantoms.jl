@@ -22,7 +22,7 @@ Download the latest release for your platform from the
 !!! tip "Quarantined binary on MacOS"
     Antivirus softwares may quarantine and/or block the downloaded binary on macOS.
     
-    If you encounter a "damaged" error when running the CLI (e.g. `“libgifextra.dylib” is damaged and can’t be opened. You should move it to the Bin.`), you can unquarantine it with:
+    If you encounter a "damaged" error when running the CLI (e.g. `“libjulia.dylib” is damaged and can’t be opened. You should move it to the Bin.`), you can unquarantine it with:
     ```bash
     chmod -R u+w <some-path>/geomphantoms-macos-aarch64 && xattr -dr com.apple.quarantine <some-path>/geomphantoms-macos-aarch64
     ```
@@ -41,18 +41,21 @@ Extract and run directly:
 <extracted path>.\bin\geomphantoms.exe info
 ```
 
-Note: The extracted folder is quite large (1-1.5 GB) due to the bundled Julia runtime and dependencies.
+Note: The extracted folder takes about 130 MB, most of which is the bundled Julia runtime.
 
 Optionally you can add to your PATH for easier access.
 
 ## Building from Source
 
-The CLI is shipped as a separate app in `app/` to avoid adding dependencies to the core package. To build it yourself, install [JuliaC.jl](https://github.com/JuliaLang/JuliaC.jl) Julia app and run:
+The CLI is shipped as a separate app in `app/` to avoid adding dependencies to the core package. To build it yourself with Julia 1.12, install [JuliaC.jl](https://github.com/JuliaLang/JuliaC.jl) in the global environment and run:
 
 ```bash
+julia -e 'using Pkg; Pkg.add("JuliaC")'
 julia --project=./app -e 'using Pkg; Pkg.instantiate()'
-juliac --output-exe geomphantoms --project=./app --bundle app/build app/src/app.jl
+JULIA_CPU_TARGET=native julia --project=./app app/build.jl
 ```
+
+The build uses `--trim=safe`, which leaves out all code that the app cannot reach. It fails if a call in the app cannot be resolved at compile time.
 
 The executable will be in `app/build/bin/geomphantoms`.
 
@@ -92,9 +95,9 @@ Supported outputs:
 - `nifti` (`.nii` or `.nii.gz`)
 - `png` (2D only)
 - `tiff` (multi-page for 3D/4D; frame plane follows `--plane`, default `axial`)
-- `gif` (multi-frame 2D only, Linux/macOS only)
+- `gif` (multi-frame 2D only)
 
-On Windows, GIF export is disabled in the CLI app due to `GIFImages.jl` precompile issues.
+Masks are stored as logical arrays in `npy` and `mat` files, and as 8-bit integers (0 or 1) in `nifti` files.
 
 If `--format` is omitted, it is inferred from the `--out` extension. For BART output, always pass the base path and set `--format cfl`.
 
@@ -167,7 +170,7 @@ geomphantoms phantom <type> --size <dimensions> --out <path> [options]
 | `--fov` | Field of view in cm | String | Phantom-specific default | Comma-separated numbers: `fx,fy` (2D) or `fx,fy,fz` (3D). Dimensionality must match `--size`. |
 | `--plane` | Slice plane for 2D output and TIFF frame orientation for 3D/4D output | String | `axial` for 2D; `axial` for TIFF if omitted | One of: `axial`, `coronal`, `sagittal` |
 | `--slice-position` | Slice position in cm | Float | `0.0` | Position along the slice axis |
-| `--format` | Output format | String | Inferred from extension | One of: `npy`, `mat`, `cfl`, `nifti`, `png`, `tiff`, `gif` (`gif` is not available on Windows) |
+| `--format` | Output format | String | Inferred from extension | One of: `npy`, `mat`, `cfl`, `nifti`, `png`, `tiff`, `gif` |
 | `--meta` | Metadata JSON path | String | `<out>.json` | Custom location for metadata |
 | `--no-meta` | Disable metadata output | Flag | `false` | Skips JSON sidecar creation |
 | `--intensity` | Intensity specification | String/JSON | Default preset | See [Intensity Specification](#intensity-specification) |
@@ -187,7 +190,7 @@ geomphantoms phantom <type> --size <dimensions> --out <path> [options]
 | `nifti` | `.nii`, `.nii.gz` | 2D, 3D, 4D | NIfTI format (compressed supported) |
 | `png` | `.png` | 2D only | PNG image (auto-scaled to 8-bit) |
 | `tiff` | `.tif`, `.tiff` | 2D, 3D, 4D | TIFF format (multi-page for 3D/4D; frame plane controlled by `--plane`) |
-| `gif` | `.gif` | 2D only | GIF image (multi-frame for dynamic phantoms, Linux/macOS only) |
+| `gif` | `.gif` | 2D only | GIF image (multi-frame for dynamic phantoms) |
 
 **Format Inference:** If `--format` is omitted, the format is inferred from the `--out` extension.
 
@@ -223,7 +226,7 @@ The `--mask` option applies masking to the phantom. It accepts:
 
 1. **JSON string**:
    ```bash
-   --mask '{"lv":true,"rv":false}'
+   --mask '{"heart":true,"lung":false}'
    ```
 
 2. **JSON file path**:
@@ -239,7 +242,7 @@ The `--geometry` option (tubes phantom only) customizes geometric parameters:
 
 1. **JSON string**:
    ```bash
-   --geometry '{"outer_radius":10.0,"tube_radius":1.5}'
+   --geometry '{"outer_radius":0.45,"gap_fraction":0.2}'
    ```
 
 2. **JSON file path**:
@@ -270,7 +273,7 @@ The `--stack` option (tubes phantom only) provides a stack of intensity sets:
 **Respiratory Signal:**
 - **CSV**: `t,signal` columns (time first; optional header accepted)
 - **JSON**: `{"signal": [values]}` or `{"t": [times], "signal": [values]}`
-- **NPY**: 1D NumPy array
+- **NPY**: 1D NumPy array, or a file written by `geomphantoms signals respiratory`
 
 **Cardiac Signal:**
 - **CSV**: `t,lv,rv,la,ra` (time first; optional header accepted)
@@ -316,7 +319,7 @@ geomphantoms signals <type> --out <path> [options]
 |--------|-----------|---------|
 | `csv` | `.csv` | Time series with headers |
 | `json` | `.json` | JSON object with named fields |
-| `npy` | `.npy` | NumPy array (respiratory only) |
+| `npy` | `.npy` | NumPy archive with the arrays `t` and `signal` (respiratory only) |
 
 **Respiratory CSV Output:**
 ```csv
@@ -328,9 +331,9 @@ t,signal
 
 **Cardiac CSV Output:**
 ```csv
-lv,rv,la,ra
-85.0,70.0,55.0,45.0
-87.3,71.2,56.1,46.0
+t,lv,rv,la,ra
+0.0,85.0,70.0,55.0,45.0
+0.041667,87.3,71.2,56.1,46.0
 ...
 ```
 
@@ -359,7 +362,7 @@ The `--physiology` option customizes physiological parameters:
 
 1. **JSON string**:
    ```bash
-   --physiology '{"amplitude":1.5,"baseline":0.0}'
+   --physiology '{"minL":1.5,"maxL":4.0}'
    ```
 
 2. **JSON file path**:
@@ -367,17 +370,7 @@ The `--physiology` option customizes physiological parameters:
    --physiology /path/to/physiology.json
    ```
 
-**Respiratory Physiology Keys:**
-- `amplitude` - Signal amplitude
-- `baseline` - Baseline offset
-- Additional model-specific parameters
-
-**Cardiac Physiology Keys:**
-- `lv_systolic`, `lv_diastolic` - Left ventricle volumes
-- `rv_systolic`, `rv_diastolic` - Right ventricle volumes
-- `la_systolic`, `la_diastolic` - Left atrium volumes
-- `ra_systolic`, `ra_diastolic` - Right atrium volumes
-- Additional timing parameters
+The keys are the field names of [`RespiratoryPhysiology`](@ref) and [`CardiacPhysiology`](@ref), for example `minL` and `maxL` for the lung volumes, or `lv_edv` and `lv_esv` for the volumes of the left ventricle. An unknown key is an error, and the message lists all keys.
 
 ---
 
@@ -394,7 +387,7 @@ When metadata is enabled (default), a JSON sidecar file is created with the foll
   "slice_position": 0.0,
   "format": "nifti",
   "output": "/path/to/output.nii.gz",
-  "timestamp": "2026-02-10T15:30:45.123",
+  "timestamp": "2026-02-10T15:30:45",
   "package_version": "2.0.0",
   "julia_version": "1.12.4"
 }
@@ -497,7 +490,7 @@ geomphantoms signals cardiac --duration 10 --fs 100 --rate 75 --out cardiac.json
 
 # Respiratory signal with custom physiology
 geomphantoms signals respiratory --duration 10 --fs 24 \
-  --physiology '{"amplitude":1.5,"baseline":0.5}' --out resp.csv
+  --physiology '{"minL":1.5,"maxL":4.0}' --out resp.csv
 ```
 
 #### Metadata Control

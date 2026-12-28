@@ -2,30 +2,28 @@ module GeometricMedicalPhantomsApp
 
 export main
 
-using ArgParse
-using BartIO
+using CodecZlib: GzipCompressorStream, ZlibCompressor, transcode
 using GeometricMedicalPhantoms
-using PrecompileTools
-@static if !Sys.iswindows()
-    using GIFImages
-end
-using JSON3
-using MAT
-using NIfTI
-using NPZ
-using PNGFiles
-using TiffImages
-using DelimitedFiles
-using Dates
-using ColorTypes
-using FixedPointNumbers
+using PrecompileTools: @compile_workload
+using ThreadingUtilities: ThreadTask
 
 include("constants.jl")
 include("utils.jl")
-include("signals.jl")
+include("json.jl")
+include("options.jl")
+include("npz.jl")
+include("mat.jl")
+include("nifti.jl")
+include("cfl.jl")
+include("images.jl")
 include("io.jl")
+include("signals.jl")
 include("phantoms.jl")
 include("cli.jl")
 include("precompile.jl")
+
+# Polyester starts its worker threads with this method through a `Task`, which trimming does not follow.
+# Without the entry point, the trimmed executable fails when it runs with several threads.
+Base.Experimental.entrypoint(Tuple{ThreadTask})
 
 end

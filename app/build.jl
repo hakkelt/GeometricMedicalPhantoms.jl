@@ -11,7 +11,8 @@ end
 img = ImageRecipe(
     output_type = "--output-exe",
     file = "main.jl",
-    #trim_mode = "safe",
+    # Leaves out unreachable code. Fails if a call cannot be resolved statically.
+    trim_mode = "safe",
     add_ccallables = false,
     verbose = "CI" in keys(ENV) && ENV["CI"] == "true",
 )

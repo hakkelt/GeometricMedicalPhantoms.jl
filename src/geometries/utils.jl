@@ -94,10 +94,15 @@ function render_supersampled(render, supersample::Integer, ::Val{D}) where {D}
     shifts = ((k - (supersample + 1) / 2) / supersample for k in 1:supersample)
     offsets = Iterators.product(ntuple(_ -> shifts, Val(D))...)
     acc = render(first(offsets))
-    for offset in Iterators.drop(offsets, 1)
-        acc .+= render(offset)
+    return mean_rendering!(acc, render, Iterators.drop(offsets, 1), supersample^D)
+end
+
+# Separate function because the type of the first rendering can depend on run-time values.
+function mean_rendering!(acc::A, render, offsets, n) where {A}
+    for offset in offsets
+        acc .+= render(offset)::A
     end
-    acc ./= supersample^D
+    acc ./= n
     return acc
 end
 

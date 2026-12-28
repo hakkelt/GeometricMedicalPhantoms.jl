@@ -48,21 +48,10 @@ jobs:
       - name: Cache Julia packages
         uses: julia-actions/cache@v3
 
-      - name: Install CLI app dependencies (non-Windows)
-        if: runner.os != 'Windows'
+      - name: Install CLI app dependencies
         working-directory: app
         run: |
           julia --project=. -e 'using Pkg; Pkg.instantiate()'
-
-      - name: Instantiate and remove GIFImages (Windows)
-        if: runner.os == 'Windows'
-        working-directory: app
-        env:
-          JULIA_PKG_PRECOMPILE_AUTO: 0
-        run: |
-          # Pkg.rm can leave the unused dependencies of GIFImages in the manifest, and precompilation
-          # fails if they are not installed, so everything is installed before the removal.
-          julia --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.rm("GIFImages"); Pkg.precompile()'
 
       - name: Run CLI tests
         working-directory: app
