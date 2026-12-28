@@ -138,9 +138,7 @@ end
 function draw_torso_shapes!(ctx, lung_volume::Float64, scales::CardiacScales, ti::TissueIntensities)
     draw_torso_static_shapes!(ctx, ti)
     draw_dynamic_shapes!(ctx, motion_parameters(lung_volume, scales), ti)
-    bones = get_intensity(ti, :bones)
-    draw_arm_bones!(ctx, bones)
-    draw_spine!(ctx, bones)
+    draw_static_bones!(ctx, get_intensity(ti, :bones))
     return nothing
 end
 

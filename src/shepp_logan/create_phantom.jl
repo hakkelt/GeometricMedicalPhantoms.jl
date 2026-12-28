@@ -26,16 +26,11 @@ The intensities `ti` can be specified using `CTSheppLoganIntensities()` (default
 function create_shepp_logan_phantom(nx::Int, ny::Int, nz::Int; fov::Tuple{<:Real, <:Real, <:Real} = (20.0, 20.0, 20.0), ti::SheppLoganIntensities = CTSheppLoganIntensities(), eltype::Type{T} = Float32, supersample::Integer = 1) where {T}
     check_supersample_eltype(supersample, ti isa SheppLoganIntensities{Bool})
 
-    Δx, Δy, Δz = fov[1] / nx, fov[2] / ny, fov[3] / nz
     # The closure reads the element type and the mask flag from types, so they stay constants.
     return render_supersampled(supersample, Val(3)) do offset
-        ax_x = (range(-(nx - 1) / 2, (nx - 1) / 2, length = nx) .+ offset[1]) .* Δx
-        ax_y = (range(-(ny - 1) / 2, (ny - 1) / 2, length = ny) .+ offset[2]) .* Δy
-        ax_z = (range(-(nz - 1) / 2, (nz - 1) / 2, length = nz) .+ offset[3]) .* Δz
-
-        ax_xn = ax_x ./ SHEPP_LOGAN_SCALE_CM
-        ax_yn = ax_y ./ SHEPP_LOGAN_SCALE_CM
-        ax_zn = ax_z ./ SHEPP_LOGAN_SCALE_CM
+        ax_xn = voxel_axis(nx, fov[1], offset[1]) ./ SHEPP_LOGAN_SCALE_CM
+        ax_yn = voxel_axis(ny, fov[2], offset[2]) ./ SHEPP_LOGAN_SCALE_CM
+        ax_zn = voxel_axis(nz, fov[3], offset[3]) ./ SHEPP_LOGAN_SCALE_CM
 
         phantom = if ti isa SheppLoganIntensities{Bool}
             falses(nx, ny, nz)
@@ -69,14 +64,10 @@ end
 function _create_shepp_logan_2d(nx::Int, ny::Int, ::Val{A}, ::Type{T}; fov, slice_position, ti::SheppLoganIntensities, supersample::Integer) where {A, T}
     check_supersample_eltype(supersample, ti isa SheppLoganIntensities{Bool})
 
-    Δ1, Δ2 = fov[1] / nx, fov[2] / ny
     ax_3_val = slice_position ./ SHEPP_LOGAN_SCALE_CM
     return render_supersampled(supersample, Val(2)) do offset
-        ax_1 = (range(-(nx - 1) / 2, (nx - 1) / 2, length = nx) .+ offset[1]) .* Δ1
-        ax_2 = (range(-(ny - 1) / 2, (ny - 1) / 2, length = ny) .+ offset[2]) .* Δ2
-
-        ax_1n = ax_1 ./ SHEPP_LOGAN_SCALE_CM
-        ax_2n = ax_2 ./ SHEPP_LOGAN_SCALE_CM
+        ax_1n = voxel_axis(nx, fov[1], offset[1]) ./ SHEPP_LOGAN_SCALE_CM
+        ax_2n = voxel_axis(ny, fov[2], offset[2]) ./ SHEPP_LOGAN_SCALE_CM
 
         phantom = if ti isa SheppLoganIntensities{Bool}
             falses(nx, ny)

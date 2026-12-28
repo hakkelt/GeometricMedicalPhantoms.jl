@@ -31,8 +31,11 @@ end
 # Every motion covers all spins: KomaMRI cannot simulate on several threads when a thread gets only
 # spins without motion (JuliaHealth/KomaMRI.jl#980).
 function koma_motion(m::SpinMotion, keep::Vector{Int})
-    action = Path(m.dx[keep, :], m.dy[keep, :], m.dz[keep, :])
-    return Motion(action, TimeCurve(; t = m.t, t_unit = m.t_unit), AllSpins())
+    # The components of the blood inflow are the same array, which can be large.
+    dx = m.dx[keep, :]
+    dy = m.dy === m.dx ? dx : m.dy[keep, :]
+    dz = m.dz === m.dx ? dx : m.dz[keep, :]
+    return Motion(Path(dx, dy, dz), TimeCurve(; t = m.t, t_unit = m.t_unit), AllSpins())
 end
 
 end

@@ -84,6 +84,9 @@ end
     return nothing
 end
 
+# Voxel centres of an `n`-voxel axis of length `fov` around 0, moved by `offset` voxels
+voxel_axis(n::Int, fov::Real, offset::Real) = (range(-(n - 1) / 2, (n - 1) / 2, length = n) .+ offset) .* (fov / n)
+
 # Area sampling: the mean of `supersample^D` point-sampled renderings, each on the voxel grid
 # shifted by a sub-voxel offset. `render(offset)` returns the phantom with every voxel centre
 # moved by `offset[d]` voxels along dimension `d`; the offsets are the centres of a regular

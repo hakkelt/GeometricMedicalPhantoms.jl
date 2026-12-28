@@ -140,7 +140,6 @@ function motion_parameters(
 
     body_scale = motion_model.body_scale_offset + motion_model.body_scale_gain * scale
     diaphragm_up = motion_model.diaphragm_motion_gain * (lower_rz_scale - 1.0)
-    diaphragm_rscale = lower_rz_scale
     y_offset = motion_model.y_offset_base + body_scale * motion_model.y_offset_body_scale
     y_offset_visc = y_offset * motion_model.viscera_y_offset_scale
     xy_visc_scale = 1.0 + motion_model.viscera_xy_resp_gain * resp_norm
@@ -150,7 +149,6 @@ function motion_parameters(
         lower_rz_scale = lower_rz_scale,
         body_scale = body_scale,
         diaphragm_up = diaphragm_up,
-        diaphragm_rscale = diaphragm_rscale,
         y_offset = y_offset,
         y_offset_visc = y_offset_visc,
         heart = scales,
@@ -165,7 +163,7 @@ No tuple assembly or splatting — each anatomical group is drawn directly.
 function draw_dynamic_shapes!(ctx, motion_params::NamedTuple, ti::AbstractTissueParameters)
     draw_torso_dynamic_parts!(ctx, motion_params.body_scale, motion_params.y_offset, ti)
     draw_lungs!(
-        ctx, motion_params.scale, motion_params.diaphragm_up, motion_params.diaphragm_rscale,
+        ctx, motion_params.scale, motion_params.diaphragm_up,
         motion_params.lower_rz_scale, motion_params.y_offset, ti
     )
     draw_heart_background!(ctx, motion_params.heart.background, motion_params.y_offset_visc, ti)

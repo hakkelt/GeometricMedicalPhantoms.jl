@@ -62,7 +62,7 @@ function DisplacementSolver(
                 top = max(top, other)
             end
         end
-        driver[n] = at_interface ? top : owner[I]
+        driver[n] = top
         at_interface || push!(free[1 + isodd(sum(Tuple(I)))], n)
     end
     spacing = ntuple(d -> fov[d] / size(owner, d) / scale_cm, Val(3))

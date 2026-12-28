@@ -73,10 +73,9 @@ Helper function to define 2D coordinate axes for phantom slice generation.
 Returns (ax_1n, ax_2n, ax_3_val) based on slice orientation.
 """
 function define_phantom_axes_2d(nx::Int, ny::Int, fov::Tuple, slice_position::Real, offset = (0.0, 0.0))
-    # Create axes for the two in-plane dimensions, voxel centres moved by `offset` voxels
-    Δ1, Δ2 = fov[1] / nx, fov[2] / ny
-    ax_1 = (range(-(nx - 1) / 2, (nx - 1) / 2, length = nx) .+ offset[1]) .* Δ1
-    ax_2 = (range(-(ny - 1) / 2, (ny - 1) / 2, length = ny) .+ offset[2]) .* Δ2
+    # Create axes for the two in-plane dimensions
+    ax_1 = voxel_axis(nx, fov[1], offset[1])
+    ax_2 = voxel_axis(ny, fov[2], offset[2])
 
     # Normalize to [-1, 1] range
     ax_1n = @. 2 * ax_1 / TORSO_REFERENCE_FOV_CM
@@ -92,13 +91,4 @@ end
 
 function preallocate_phantom_array(nx, ny, nt, ::Type{T}, ::AbstractTissueParameters) where {T}
     return Array{T, 3}(undef, nx, ny, nt), zeros(T, nx, ny)
-end
-
-"""
-Helper function to draw static bones onto a 2D slice via DrawContext2D.
-"""
-function draw_static_bones!(ctx::DrawContext2D, bone_intensity)
-    draw_arm_bones!(ctx, bone_intensity)
-    draw_spine!(ctx, bone_intensity)
-    return nothing
 end

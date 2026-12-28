@@ -53,7 +53,7 @@ end
 """
 Draw the 6 lung SuperEllipsoids (upper lobe, lower lobe, diaphragm) onto `ctx`.
 """
-function draw_lungs!(ctx, scale::Real, diaphragm_upshift::Real, diaphragm_radius_scale::Real, lower_rz_scale::Real, y_offset::Real, ti::AbstractTissueParameters)
+function draw_lungs!(ctx, scale::Real, diaphragm_upshift::Real, lower_rz_scale::Real, y_offset::Real, ti::AbstractTissueParameters)
     lung_x_offset = 0.32
     lung_l_top_x = lung_x_offset - 0.1
     lung_l_top_radius = 0.25 + 0.22 * scale
@@ -397,5 +397,14 @@ function draw_stomach!(ctx, diaphragm_upshift::Real, y_offset::Real, xy_scale::R
     draw_shape!(ctx, SuperEllipsoid(0.45, 0.0 - y_offset, -0.55 + diaphragm_upshift, 0.176 * xy_scale, 0.176 * xy_scale, 0.3, (2.5, 2.5, 2.5), get_intensity(ti, :stomach)))
     # Pyloric antrum (distal narrower part)
     draw_shape!(ctx, SuperEllipsoid(0.25, -0.02 - y_offset, -0.65 + diaphragm_upshift, 0.12 * xy_scale, 0.115 * xy_scale, 0.16, (2.5, 2.5, 2.5), get_intensity(ti, :stomach)))
+    return nothing
+end
+
+"""
+Draw the bones that do not move.
+"""
+function draw_static_bones!(ctx, bone_intensity)
+    draw_arm_bones!(ctx, bone_intensity)
+    draw_spine!(ctx, bone_intensity)
     return nothing
 end
