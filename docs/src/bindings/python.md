@@ -347,7 +347,7 @@ lib = GMPLib(num_threads=8)  # largest number of threads
 lib.num_threads = 2          # any number from 1 to 8, at any time
 ```
 
-The largest number is fixed when the library is first used in a process. Afterwards, a larger number raises a
+The first `GMPLib` of a process fixes the largest number. Afterwards, a larger number raises a
 `ValueError`. With several threads, Julia handles the signals `SIGSEGV`, `SIGBUS` and `SIGUSR2` of the process.
 Python still handles the other signals, such as the one of Ctrl-C.
 

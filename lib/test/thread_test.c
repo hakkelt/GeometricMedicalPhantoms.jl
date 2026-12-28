@@ -31,7 +31,8 @@ static void render(float *out)
 
 static void *render_in_thread(void *arg)
 {
-    for (int i = 0; i < 20; i++)
+    /* Long enough for the garbage collector to run while the main thread waits. */
+    for (int i = 0; i < 1000; i++)
         render(frames);
     return arg;
 }

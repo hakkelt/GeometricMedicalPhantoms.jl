@@ -41,8 +41,9 @@
  *
  * INITIALISATION
  * --------------
- * The first call of a gmp_* function starts the Julia runtime.  Calling
- * gmp_init() and gmp_cleanup() is optional.
+ * The first call of a gmp_* function starts the Julia runtime.  If the host
+ * program calls the library from more than one thread, this first call has to
+ * be gmp_init() or gmp_set_num_threads().  Otherwise, calls can block forever.
  */
 
 #ifndef GEOMETRIC_MEDICAL_PHANTOMS_H
@@ -202,10 +203,10 @@ typedef struct {
  * ---------------------------------------------------------------------- */
 
 /**
- * gmp_init — register the calling thread with the Julia runtime.
+ * gmp_init — start the Julia runtime.
  *
- * Optional, because every gmp_* function does this when necessary.  Safe to
- * call multiple times.
+ * Optional if the library is used from a single thread, see INITIALISATION.
+ * Safe to call multiple times.
  *
  * Returns 0.
  */

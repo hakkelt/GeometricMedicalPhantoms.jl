@@ -54,6 +54,7 @@ See [MRI Simulation with KomaMRI](komamri.md) for a guide and the limitations.
 
 - C and Python: several threads can render the frames of a torso phantom, see `gmp_set_num_threads` for [C](bindings/c_cpp.md) and `num_threads` for [Python](bindings/python.md). The default is one thread. In Julia, the `max_threads` keyword of [`create_torso_phantom`](@ref) limits the number of threads.
 - C: the parameter structs can be `NULL` to use the defaults, as documented, and passing only some of the four chamber volumes is an error. Both crashed in 1.x. Several frames without a signal, and an invalid duration or sampling frequency in `gmp_signal_length`, are errors too.
+- C and Python: the library no longer blocks forever if it is started in one thread and used in another one. C programs have to call `gmp_init` first for this.
 - Python: `SheppLoganIntensities.mri_default()` had wrong values for `extra_1` and `extra_2`. Signals of different lengths are an error instead of an out-of-bounds read. Python is started again with another `libstdc++` only if the library cannot be loaded without it, and not in interactive sessions.
 - Python: the wheels for Linux and macOS find the Julia runtime, and all wheels install on every supported Python version. The wheels of 1.x failed to load on these systems and required Python 3.12.
 - MATLAB: `signalLength` returns the length of the generated signals also if `duration * fs` is not an integer.

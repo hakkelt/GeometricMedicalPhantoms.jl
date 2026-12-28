@@ -406,7 +406,7 @@ int         gmp_signal_length(double duration, double fs);
 
 | Function | Description |
 |---|---|
-| `gmp_init()` | Optional: starts the Julia runtime and registers the calling thread. The first call of any other function does this too. |
+| `gmp_init()` | Starts the Julia runtime. Optional if the library is used from a single thread. If it is used from several threads, `gmp_init()` or `gmp_set_num_threads()` has to be the first call, or later calls can block forever. |
 | `gmp_cleanup()` | Does nothing: the Julia runtime runs until the process ends. |
 | `gmp_version()` | Returns a null-terminated string with the package version, e.g. `"2.0.0"`. |
 | `gmp_set_num_threads(n)` | Sets the number of threads, see below. Returns `0`, or `-1` if `n` is not available. |

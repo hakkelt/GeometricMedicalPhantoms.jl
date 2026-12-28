@@ -1,5 +1,5 @@
-/* Thread count of the library. This is C code, because calling a Julia function starts Julia, and the
- * number of Julia threads is fixed from then on. */
+/* Start of Julia and thread count of the library. This is C code, because calling a Julia function starts
+ * Julia, and the number of Julia threads is fixed from then on. */
 
 #include <julia.h>
 #include <signal.h>
@@ -19,6 +19,17 @@ extern int gmp_julia_get_max_threads(void);
 /* Several threads need Julia's handler for invalid memory accesses, because the garbage collector uses
  * them to stop the threads. Julia installs all of its signal handlers or none. The others would change
  * how the host program reacts to signals, such as Ctrl-C, so they are replaced with those of the host. */
+/* Starts Julia with the current options. Julia treats the thread that starts it as running Julia code, also
+ * after the return to the host program. The garbage collector would then wait for this thread forever when it
+ * runs in another thread, so the thread is marked as safe for garbage collection. Every Julia function of the
+ * library changes the mark while it runs. */
+static int run_julia(int n)
+{
+    int status = gmp_julia_set_max_threads(n);
+    jl_gc_safe_enter(jl_current_task->ptls);
+    return status;
+}
+
 #ifdef _WIN32
 
 static const int host_signals[] = {SIGFPE, SIGILL, SIGINT, SIGTERM, SIGABRT};
@@ -29,7 +40,7 @@ static int start_julia(int n)
     void (*handlers[N_HOST_SIGNALS])(int);
     for (size_t i = 0; i < N_HOST_SIGNALS; i++)
         handlers[i] = signal(host_signals[i], SIG_DFL);
-    int status = gmp_julia_set_max_threads(n);
+    int status = run_julia(n);
     for (size_t i = 0; i < N_HOST_SIGNALS; i++)
         signal(host_signals[i], handlers[i] == SIG_ERR ? SIG_DFL : handlers[i]);
     return status;
@@ -45,7 +56,7 @@ static int start_julia(int n)
     pthread_sigmask(SIG_SETMASK, NULL, &mask);
     for (int sig = 1; sig < NSIG; sig++)
         saved[sig] = sig != SIGSEGV && sig != SIGBUS && sig != SIGUSR2 && sigaction(sig, NULL, &actions[sig]) == 0;
-    int status = gmp_julia_set_max_threads(n);
+    int status = run_julia(n);
     for (int sig = 1; sig < NSIG; sig++)
         if (saved[sig])
             sigaction(sig, &actions[sig], NULL);
@@ -60,8 +71,10 @@ GMP_EXPORT int gmp_set_num_threads(int n)
     static int16_t threads_per_pool[1];
     if (n < 1 || n > INT16_MAX)
         return -1;
-    if (n == 1 || jl_is_initialized())
+    if (jl_is_initialized())
         return gmp_julia_set_max_threads(n);
+    if (n == 1)
+        return run_julia(1);
     threads_per_pool[0] = (int16_t)n;
     jl_options.nthreadpools = 1;
     jl_options.nthreads = (int16_t)n;
@@ -73,4 +86,10 @@ GMP_EXPORT int gmp_set_num_threads(int n)
 GMP_EXPORT int gmp_get_num_threads(void)
 {
     return jl_is_initialized() ? gmp_julia_get_max_threads() : 1;
+}
+
+GMP_EXPORT int gmp_init(void)
+{
+    /* The call of a Julia function registers the calling thread. */
+    return jl_is_initialized() ? gmp_julia_get_max_threads() < 1 : gmp_set_num_threads(1);
 }

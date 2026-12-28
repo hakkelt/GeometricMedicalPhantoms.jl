@@ -76,11 +76,6 @@ end
 const _VERSION_CSTR = string(pkgversion(GeometricMedicalPhantoms))
 
 # The first call of a function in this file starts Julia, and every function adopts the calling thread.
-# `gmp_init` does both ahead of time, and `gmp_cleanup` has nothing to do.
-Base.@ccallable function gmp_init()::Cint
-    return Cint(0)
-end
-
 Base.@ccallable function gmp_cleanup()::Cvoid
     return nothing
 end
@@ -89,7 +84,7 @@ Base.@ccallable function gmp_version()::Ptr{Cchar}
     return pointer(_VERSION_CSTR)
 end
 
-# threads.c defines `gmp_set_num_threads` and `gmp_get_num_threads` with these functions.
+# threads.c defines `gmp_init`, `gmp_set_num_threads` and `gmp_get_num_threads` with these functions.
 const MAX_THREADS = Threads.Atomic{Cint}(1)
 
 Base.@ccallable function gmp_julia_set_max_threads(n::Cint)::Cint
