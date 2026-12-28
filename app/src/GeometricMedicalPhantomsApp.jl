@@ -2,7 +2,7 @@ module GeometricMedicalPhantomsApp
 
 export main
 
-using CodecZlib: GzipCompressorStream, ZlibCompressor, transcode
+using CodecZlib: DeflateDecompressor, GzipCompressorStream, ZlibCompressor, transcode
 using GeometricMedicalPhantoms
 using PrecompileTools: @compile_workload
 using ThreadingUtilities: ThreadTask

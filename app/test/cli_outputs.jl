@@ -159,6 +159,29 @@ function test_outputs(run_cli)
             @test same_image(read_gif(path("motion.gif")), expected)
         end
 
+        @testset "signal files of other programs" begin
+            signal = [2.4, 2.5, 2.75, 2.6]
+            t = [0.0, 0.25, 0.5, 0.75]
+            rows = ["$a,$b" for (a, b) in zip(t, signal)]
+            write(path("header.csv"), join(["t,signal"; rows], "\r\n"), "\r\n")
+            write(path("no_header.csv"), join(rows, "\r\n"))
+            write(path("column.csv"), join(signal, "\n"))
+            write(path("pretty.json"), "{\r\n  \"signal\": [\r\n    24e-1, 2.5, 2.75E0,\r\n 2.6]\r\n}\r\n")
+            NPZ.npzwrite(path("array.npy"), signal)
+            NPZ.npzwrite(path("archive.npz"), Dict("t" => t, "signal" => signal)) # compressed
+            expected = create_torso_phantom(20, 16, :axial; respiratory_signal = signal)
+            for file in ("header.csv", "no_header.csv", "column.csv", "pretty.json", "array.npy", "archive.npz")
+                @test phantom("torso", "--size", "20,16", "--resp-signal", path(file), "--out", path("other.npy")) == 0
+                @test read_phantom(path("other.npy")) == expected
+            end
+
+            volumes = (; lv = [130.0, 100.0], rv = [140.0, 110.0], la = [40.0, 50.0], ra = [41.0, 51.0])
+            write(path("volumes.csv"), "t,lv,rv,la,ra\r\n0,130,140,40,41\r\n1,100,110,50,51\r\n")
+            args = ["--cardiac-signal", path("volumes.csv")]
+            @test phantom("torso", "--size", "20,16", "--out", path("other.npy"), args...) == 0
+            @test read_phantom(path("other.npy")) == create_torso_phantom(20, 16, :axial; cardiac_volumes = volumes)
+        end
+
         @testset "JSON options" begin
             intensities = [
                 TubesIntensities(outer_cylinder = 0.3, tube_fillings = [0.2, 0.4, 0.6, 0.8, 1.0]),

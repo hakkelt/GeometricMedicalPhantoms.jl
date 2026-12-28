@@ -82,40 +82,46 @@ read_le(data::Vector{UInt8}, ::Type{T}, position::Int) where {T} =
     ltoh(reinterpret(T, data[position:(position + sizeof(T) - 1)])[1])
 
 # Reads a one-dimensional signal from an NPY file, or from the member "signal" (or else the last
-# member) of an uncompressed NPZ archive.
+# member) of an NPZ archive.
 function read_npy_signal(path::String)
     data = read(path)
     length(data) > 30 || fail("Not a NumPy file: $path")
-    read_le(data, UInt32, 1) == 0x04034b50 || return parse_npy(data, 1, path)
+    read_le(data, UInt32, 1) == 0x04034b50 || return parse_npy(data, path)
 
-    start = 0
+    member = UInt8[]
     position = 1
     while position + 30 <= length(data) && read_le(data, UInt32, position) == 0x04034b50
         flags = read_le(data, UInt16, position + 6)
         method = read_le(data, UInt16, position + 8)
+        # The sizes follow the data if bit 3 is set.
+        method in (0x0000, 0x0008) && flags & 0x0008 == 0 || fail("Unsupported kind of NPZ archive: $path")
         bytes = Int(read_le(data, UInt32, position + 18))
         name_length = Int(read_le(data, UInt16, position + 26))
-        method == 0 && flags & 0x0008 == 0 || fail("Compressed NPZ files are not supported: $path")
+        extra_length = Int(read_le(data, UInt16, position + 28))
         name = String(data[(position + 30):(position + 29 + name_length)])
-        extra = Int(read_le(data, UInt16, position + 28))
-        start = position + 30 + name_length + extra
-        name == "signal.npy" && break
-        # numpy.savez stores the sizes in the extra field (ZIP64)
+        # numpy.savez stores the uncompressed and the compressed size in the extra field (ZIP64).
         if bytes == 0xffffffff
-            bytes = Int(read_le(data, UInt64, position + 30 + name_length + 4))
+            bytes = Int(read_le(data, UInt64, position + 30 + name_length + 12))
         end
+        start = position + 30 + name_length + extra_length
         position = start + bytes
+        position <= length(data) || fail("Incomplete NPZ archive: $path")
+        member = data[start:(position - 1)]
+        if method == 0x0008
+            member = transcode(DeflateDecompressor, member)
+        end
+        name == "signal.npy" && break
     end
-    return parse_npy(data, start, path)
+    return parse_npy(member, path)
 end
 
-function parse_npy(data::Vector{UInt8}, start::Int, path::String)
-    if start + 12 > length(data) || data[start:(start + 5)] != UInt8[0x93, 0x4e, 0x55, 0x4d, 0x50, 0x59]
+function parse_npy(data::Vector{UInt8}, path::String)
+    if length(data) < 12 || data[1:6] != UInt8[0x93, 0x4e, 0x55, 0x4d, 0x50, 0x59]
         fail("Not a NumPy file: $path")
     end
-    version1 = data[start + 6] == 0x01
-    header_length = version1 ? Int(read_le(data, UInt16, start + 8)) : Int(read_le(data, UInt32, start + 8))
-    header_start = start + (version1 ? 10 : 12)
+    version1 = data[7] == 0x01
+    header_length = version1 ? Int(read_le(data, UInt16, 9)) : Int(read_le(data, UInt32, 9))
+    header_start = version1 ? 11 : 13
     header = String(data[header_start:(header_start + header_length - 1)])
     shape = match(r"'shape': *\(([^)]*)\)", header)
     shape === nothing && fail("Invalid NumPy header: $path")
@@ -128,13 +134,17 @@ function parse_npy(data::Vector{UInt8}, start::Int, path::String)
         longest = max(longest, d)
     end
     n == longest || fail("The signal in $path must be one-dimensional")
-    first = header_start + header_length
-    occursin("<f8", header) && return read_npy_values(data, Float64, first, n)
-    occursin("<f4", header) && return read_npy_values(data, Float32, first, n)
-    occursin("<i8", header) && return read_npy_values(data, Int64, first, n)
-    occursin("<i4", header) && return read_npy_values(data, Int32, first, n)
+    values = data[(header_start + header_length):end]
+    big_endian = occursin("'>", header)
+    occursin("f8'", header) && return npy_values(values, Float64, n, big_endian)
+    occursin("f4'", header) && return npy_values(values, Float32, n, big_endian)
+    occursin("i8'", header) && return npy_values(values, Int64, n, big_endian)
+    occursin("i4'", header) && return npy_values(values, Int32, n, big_endian)
     return fail("Unsupported data type in $path. Use 32-bit or 64-bit floating-point numbers or integers.")
 end
 
-read_npy_values(data::Vector{UInt8}, ::Type{T}, first::Int, n::Int) where {T} =
-    Float64[read_le(data, T, first + (i - 1) * sizeof(T)) for i in 1:n]
+function npy_values(bytes::Vector{UInt8}, ::Type{T}, n::Int, big_endian::Bool) where {T}
+    length(bytes) >= n * sizeof(T) || fail("Incomplete NumPy file")
+    raw = collect(reinterpret(T, bytes[1:(n * sizeof(T))]))
+    return Float64[big_endian ? ntoh(x) : ltoh(x) for x in raw]
+end

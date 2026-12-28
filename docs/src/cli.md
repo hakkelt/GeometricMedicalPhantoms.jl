@@ -50,7 +50,7 @@ Optionally you can add to your PATH for easier access.
 The CLI is shipped as a separate app in `app/` to avoid adding dependencies to the core package. To build it yourself with Julia 1.12, install [JuliaC.jl](https://github.com/JuliaLang/JuliaC.jl) in the global environment and run:
 
 ```bash
-julia -e 'using Pkg; Pkg.add("JuliaC")'
+julia -e 'using Pkg; Pkg.add(name="JuliaC", version="0.3.1")'
 julia --project=./app -e 'using Pkg; Pkg.instantiate()'
 JULIA_CPU_TARGET=native julia --project=./app app/build.jl
 ```
@@ -273,7 +273,7 @@ The `--stack` option (tubes phantom only) provides a stack of intensity sets:
 **Respiratory Signal:**
 - **CSV**: `t,signal` columns (time first; optional header accepted)
 - **JSON**: `{"signal": [values]}` or `{"t": [times], "signal": [values]}`
-- **NPY**: 1D NumPy array, or a file written by `geomphantoms signals respiratory`
+- **NPY**: 1D NumPy array, or an NPZ archive with the array `signal`, such as the output of `geomphantoms signals respiratory`
 
 **Cardiac Signal:**
 - **CSV**: `t,lv,rv,la,ra` (time first; optional header accepted)

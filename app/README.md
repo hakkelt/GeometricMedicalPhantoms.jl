@@ -27,7 +27,7 @@ bin\geomphantoms.exe info
 Requires Julia 1.12 and [JuliaC.jl](https://github.com/JuliaLang/JuliaC.jl).
 
 ```bash
-julia -e 'using Pkg; Pkg.add("JuliaC")'
+julia -e 'using Pkg; Pkg.add(name="JuliaC", version="0.3.1")'
 julia --project=./app -e 'using Pkg; Pkg.instantiate()'
 JULIA_CPU_TARGET=native julia --project=./app app/build.jl
 ```
