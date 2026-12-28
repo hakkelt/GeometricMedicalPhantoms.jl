@@ -19,6 +19,9 @@ Download the latest release for your platform from the
 !!! info "CPU architecture"
     You need x86_64 binaries for Intel/AMD CPUs and aarch64 binaries for Apple Silicon or ARM-based Linux systems. ARM-based Windows is not currently supported.
 
+!!! info "Linux version"
+    The Linux files need glibc 2.38 or newer, for example Ubuntu 24.04 or Debian 13. `ldd --version` shows the version of a system. On older systems, build the app from source as described below.
+
 !!! tip "Quarantined binary on MacOS"
     Antivirus softwares may quarantine and/or block the downloaded binary on macOS.
     

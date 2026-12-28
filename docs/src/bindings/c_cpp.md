@@ -17,6 +17,8 @@ Pre-built bundles are attached to every
 | macOS arm64   | `geomphantoms-lib-macos-aarch64.tar.xz` |
 | Windows x86-64| `geomphantoms-lib-windows-x86_64.zip` |
 
+The Linux files need glibc 2.38 or newer, for example Ubuntu 24.04 or Debian 13. `ldd --version` shows the version of a system. On older systems, build the library from source as described below.
+
 Extract the archive; the bundle contains only the shared-library build output
 and the public C header:
 
