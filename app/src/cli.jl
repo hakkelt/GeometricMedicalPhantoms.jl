@@ -31,7 +31,20 @@ function run_command(::Val{:info})
     return nothing
 end
 
+function check_supported(options::PhantomOptions)
+    type = options.type
+    check(option::String, value, supported::Bool) =
+        value === nothing || supported || fail("$option does not apply to the $type phantom")
+    check("--mask", options.mask, type != "tubes")
+    check("--geometry", options.geometry, type == "tubes")
+    check("--stack", options.stack, type == "tubes")
+    check("--resp-signal", options.resp_signal, type == "torso")
+    check("--cardiac-signal", options.cardiac_signal, type == "torso")
+    return nothing
+end
+
 function run_command(options::PhantomOptions)
+    check_supported(options)
     request = PhantomRequest(options)
     fov = request.fov
     fov === nothing || length(fov) == length(request.size) ||
@@ -59,7 +72,7 @@ end
 
 two_digits(x::Integer) = string(x < 10 ? "0" : "", x)
 
-# Local time in ISO 8601 format
+# Local time in ISO 8601 format. `Libc.strftime` does not support trimming.
 function timestamp()
     t = Libc.TmStruct(time())
     date = string(t.year + 1900, "-", two_digits(t.month + 1), "-", two_digits(t.mday))

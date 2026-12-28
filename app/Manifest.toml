@@ -2,7 +2,7 @@
 
 julia_version = "1.12.7"
 manifest_format = "2.0"
-project_hash = "6e44b4b54329a13f8a7d870e4dfaec9c2f7a49c3"
+project_hash = "49917bc956ea45852c449d967ff2f01c96fb9603"
 
 [[deps.Accessors]]
 deps = ["CompositionsBase", "ConstructionBase", "Dates", "InverseFunctions", "MacroTools"]
@@ -192,7 +192,7 @@ version = "2.0.0"
     KomaMRIBase = "d0bc0b20-b151-4d03-b2a4-6ca51751cb9c"
 
 [[deps.GeometricMedicalPhantomsApp]]
-deps = ["CodecZlib", "GeometricMedicalPhantoms", "JSON", "NIfTI", "OptParse", "PrecompileTools", "ThreadingUtilities"]
+deps = ["CodecZlib", "GeometricMedicalPhantoms", "JSON", "NIfTI", "OptParse", "PrecompileTools", "ThreadingUtilities", "Zlib_jll"]
 path = "."
 uuid = "f7355b9c-06a5-11f1-a496-717a9f746fdc"
 version = "1.0.0"
