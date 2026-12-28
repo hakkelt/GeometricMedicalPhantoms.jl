@@ -43,8 +43,16 @@ for _ in range(3):
             os.kill(os.getpid(), signal.SIGINT)
         time.sleep(5)
     except KeyboardInterrupt:
-        assert np.array_equal(render(4), reference)
-        continue
-    raise AssertionError("Ctrl-C does not interrupt Python")
+        pass
+    else:
+        raise AssertionError("Ctrl-C does not interrupt Python")
+    try:
+        result = render(4)
+    except KeyboardInterrupt:
+        # On macOS, Julia also reacts to the signal, and Python can see it twice.
+        assert sys.platform == "darwin"
+        print("Interrupted twice")
+        result = render(4)
+    assert np.array_equal(result, reference)
 
 print("=== All Python thread tests passed ===")

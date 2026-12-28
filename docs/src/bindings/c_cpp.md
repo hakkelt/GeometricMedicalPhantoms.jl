@@ -426,7 +426,8 @@ gmp_set_num_threads(2);  /* any number from 1 to 8, at any time */
 
 The first call of a `gmp_*` function starts Julia and fixes the largest number. With several threads, Julia handles the
 signals `SIGSEGV`, `SIGBUS` and `SIGUSR2` of the process, because its garbage collector needs them. The handlers of the host
-program for other signals stay in place.
+program for other signals stay in place. On macOS, however, Julia also receives them, and ends the process on `SIGTERM` and
+`SIGQUIT` even if the host program handles these signals.
 
 ---
 

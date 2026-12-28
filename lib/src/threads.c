@@ -19,13 +19,17 @@ extern int gmp_julia_get_max_threads(void);
 /* Several threads need Julia's handler for invalid memory accesses, because the garbage collector uses
  * them to stop the threads. Julia installs all of its signal handlers or none. The others would change
  * how the host program reacts to signals, such as Ctrl-C, so they are replaced with those of the host. */
-/* Starts Julia with the current options. Julia treats the thread that starts it as running Julia code, also
- * after the return to the host program. The garbage collector would then wait for this thread forever when it
- * runs in another thread, so the thread is marked as safe for garbage collection. Every Julia function of the
- * library changes the mark while it runs. */
+/* Starts Julia with the current options. In a library that is built for several CPU targets, Julia 1.12 treats
+ * the thread that starts it as running Julia code, also after the return to the host program. The garbage
+ * collector would then wait for this thread forever when it runs in another thread, so the thread is marked as
+ * safe for garbage collection. Every Julia function of the library changes the mark while it runs.
+ *
+ * On macOS, Julia receives Ctrl-C in addition to the host program. It must not stop a function of the library,
+ * because other threads can still write to the buffer of the caller, so interrupts are deferred. */
 static int run_julia(int n)
 {
     int status = gmp_julia_set_max_threads(n);
+    jl_current_task->ptls->defer_signal++;
     jl_gc_safe_enter(jl_current_task->ptls);
     return status;
 }
