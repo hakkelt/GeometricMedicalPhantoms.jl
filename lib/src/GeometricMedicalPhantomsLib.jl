@@ -1,6 +1,8 @@
 module GeometricMedicalPhantomsLib
 
 using GeometricMedicalPhantoms
+using GeometricMedicalPhantoms: draw_3D_torso_phantom!
+using ThreadingUtilities: ThreadTask
 
 # ---------------------------------------------------------------------------
 # C-compatible struct definitions
@@ -73,8 +75,8 @@ end
 # Version is read from the bundled package at compile time.
 const _VERSION_CSTR = string(pkgversion(GeometricMedicalPhantoms))
 
-# The library initializes Julia when it is loaded, and every entry point adopts the calling thread.
-# `gmp_init` does the latter ahead of time, and `gmp_cleanup` has nothing to do.
+# The first call of a function in this file starts Julia, and every function adopts the calling thread.
+# `gmp_init` does both ahead of time, and `gmp_cleanup` has nothing to do.
 Base.@ccallable function gmp_init()::Cint
     return Cint(0)
 end
@@ -86,6 +88,22 @@ end
 Base.@ccallable function gmp_version()::Ptr{Cchar}
     return pointer(_VERSION_CSTR)
 end
+
+# threads.c defines `gmp_set_num_threads` and `gmp_get_num_threads` with these functions.
+const MAX_THREADS = Threads.Atomic{Cint}(1)
+
+Base.@ccallable function gmp_julia_set_max_threads(n::Cint)::Cint
+    1 <= n <= Threads.nthreads() || return Cint(-1)
+    MAX_THREADS[] = n
+    return Cint(0)
+end
+
+Base.@ccallable function gmp_julia_get_max_threads()::Cint
+    return MAX_THREADS[]
+end
+
+# Polyester starts its worker threads with this method through a `Task`, which trimming does not follow.
+Base.Experimental.entrypoint(Tuple{ThreadTask})
 
 # ---------------------------------------------------------------------------
 # Default-filler functions
@@ -344,6 +362,7 @@ Base.@ccallable function gmp_create_torso_phantom_3d(
         ti_ptr::Ptr{GmpTissueIntensities},
         out::Ptr{Cfloat},
     )::Cint
+    min(nx, ny, nz) >= 1 || return Cint(-1)
     try
         ti = load_or(ti_ptr, TissueIntensities())
         nf = max(Int(n_frames), 1)
@@ -352,11 +371,10 @@ Base.@ccallable function gmp_create_torso_phantom_3d(
         nf > 1 && resp_signal === nothing && cardiac_volumes === nothing && return Cint(-1)
 
         split_signals(resp_signal, cardiac_volumes) do r, c
-            phantom = create_torso_phantom(
-                Int(nx), Int(ny), Int(nz);
-                respiratory_signal = r, cardiac_volumes = c, ti = ti,
-            )
-            GC.@preserve phantom unsafe_copyto!(out, pointer(phantom), length(phantom))
+            # Renders into the buffer of the caller, because a copy would take as long as rendering.
+            frames = unsafe_wrap(Array, out, (Int(nx), Int(ny), Int(nz), nf))
+            image, bones = zeros(Cfloat, nx, ny, nz), fill(false, nx, ny, nz)
+            draw_3D_torso_phantom!(frames, image, bones, (30, 30, 30), ti, r, c; max_threads = MAX_THREADS[])
             nothing
         end
         return Cint(0)
@@ -392,7 +410,7 @@ Base.@ccallable function gmp_create_torso_phantom_2d(
             phantom = create_torso_phantom(
                 Int(nx), Int(ny), ax;
                 slice_position = Float64(slice_pos),
-                respiratory_signal = r, cardiac_volumes = c, ti = ti,
+                respiratory_signal = r, cardiac_volumes = c, ti = ti, max_threads = MAX_THREADS[],
             )
             GC.@preserve phantom unsafe_copyto!(out, pointer(phantom), length(phantom))
             nothing

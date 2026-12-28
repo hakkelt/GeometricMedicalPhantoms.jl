@@ -206,6 +206,10 @@ int main(void)
         ret = gmp_create_torso_phantom_2d(nx, ny, GMP_AXIS_CORONAL, 0.0, 2,
                                           NULL, NULL, NULL, NULL, NULL, NULL, buf);
         if (ret != -1) { fputs("Several frames without signals are not an error!\n", stderr); return 1; }
+        /* Julia has started with one thread. */
+        if (gmp_get_num_threads() != 1 || gmp_set_num_threads(2) != -1 || gmp_set_num_threads(1) != 0) {
+            fputs("Wrong number of threads!\n", stderr); return 1;
+        }
         printf("[torso_2d] dynamic frames differ\n");
     }
 

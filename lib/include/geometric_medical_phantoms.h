@@ -41,7 +41,7 @@
  *
  * INITIALISATION
  * --------------
- * The library initializes the Julia runtime when it is loaded.  Calling
+ * The first call of a gmp_* function starts the Julia runtime.  Calling
  * gmp_init() and gmp_cleanup() is optional.
  */
 
@@ -217,6 +217,24 @@ int gmp_init(void);
  * The Julia runtime runs until the process ends.
  */
 void gmp_cleanup(void);
+
+/**
+ * gmp_set_num_threads — set the number of threads that render the frames of a
+ * torso phantom with motion signals.  The default is 1.
+ *
+ * The first call of a gmp_* function starts Julia and fixes the largest number
+ * of threads.  To use several threads, call this function with that number
+ * before all other gmp_* functions.  Later calls can select any number up to it.
+ *
+ * With several threads, Julia handles the signals SIGSEGV, SIGBUS and SIGUSR2
+ * of the process.
+ *
+ * Returns 0, or -1 if n is less than 1 or larger than the largest number.
+ */
+int gmp_set_num_threads(int n);
+
+/** Returns the number of threads set with gmp_set_num_threads(). */
+int gmp_get_num_threads(void);
 
 /** Returns a null-terminated version string (e.g. "2.0.0").
  *  The pointer is valid for the lifetime of the loaded library. */

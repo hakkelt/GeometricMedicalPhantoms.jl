@@ -399,17 +399,34 @@ typedef struct {
 int         gmp_init(void);
 void        gmp_cleanup(void);
 const char *gmp_version(void);
+int         gmp_set_num_threads(int n);
+int         gmp_get_num_threads(void);
 int         gmp_signal_length(double duration, double fs);
 ```
 
 | Function | Description |
 |---|---|
-| `gmp_init()` | Optional: registers the calling thread with the Julia runtime. |
+| `gmp_init()` | Optional: starts the Julia runtime and registers the calling thread. The first call of any other function does this too. |
 | `gmp_cleanup()` | Does nothing: the Julia runtime runs until the process ends. |
 | `gmp_version()` | Returns a null-terminated string with the package version, e.g. `"2.0.0"`. |
+| `gmp_set_num_threads(n)` | Sets the number of threads, see below. Returns `0`, or `-1` if `n` is not available. |
+| `gmp_get_num_threads()` | Returns the number of threads. |
 | `gmp_signal_length(duration, fs)` | Returns the number of samples of a signal: the time points `0, 1/fs, 2/fs, …` up to `duration - 1/fs`. Returns `-1` for invalid arguments. |
 
-The library uses one Julia thread. `JULIA_NUM_THREADS` has no effect on it.
+#### Threads
+
+The library uses one thread by default, and `JULIA_NUM_THREADS` has no effect on it. Several threads can render the frames
+of a torso phantom with motion signals:
+
+```c
+gmp_set_num_threads(8);  /* before all other gmp_* functions: largest number of threads */
+/* ... */
+gmp_set_num_threads(2);  /* any number from 1 to 8, at any time */
+```
+
+The first call of a `gmp_*` function starts Julia and fixes the largest number. With several threads, Julia handles the
+signals `SIGSEGV`, `SIGBUS` and `SIGUSR2` of the process, because its garbage collector needs them. The handlers of the host
+program for other signals stay in place.
 
 ---
 

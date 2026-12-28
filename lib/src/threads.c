@@ -1,0 +1,76 @@
+/* Thread count of the library. This is C code, because calling a Julia function starts Julia, and the
+ * number of Julia threads is fixed from then on. */
+
+#include <julia.h>
+#include <signal.h>
+#include <stdint.h>
+
+#ifdef _WIN32
+#define GMP_EXPORT __declspec(dllexport)
+#else
+#include <pthread.h>
+#define GMP_EXPORT __attribute__((visibility("default")))
+#endif
+
+/* Defined in GeometricMedicalPhantomsLib.jl */
+extern int gmp_julia_set_max_threads(int n);
+extern int gmp_julia_get_max_threads(void);
+
+/* Several threads need Julia's handler for invalid memory accesses, because the garbage collector uses
+ * them to stop the threads. Julia installs all of its signal handlers or none. The others would change
+ * how the host program reacts to signals, such as Ctrl-C, so they are replaced with those of the host. */
+#ifdef _WIN32
+
+static const int host_signals[] = {SIGFPE, SIGILL, SIGINT, SIGTERM, SIGABRT};
+#define N_HOST_SIGNALS (sizeof(host_signals) / sizeof(host_signals[0]))
+
+static int start_julia(int n)
+{
+    void (*handlers[N_HOST_SIGNALS])(int);
+    for (size_t i = 0; i < N_HOST_SIGNALS; i++)
+        handlers[i] = signal(host_signals[i], SIG_DFL);
+    int status = gmp_julia_set_max_threads(n);
+    for (size_t i = 0; i < N_HOST_SIGNALS; i++)
+        signal(host_signals[i], handlers[i] == SIG_ERR ? SIG_DFL : handlers[i]);
+    return status;
+}
+
+#else
+
+static int start_julia(int n)
+{
+    struct sigaction actions[NSIG];
+    int saved[NSIG] = {0};
+    sigset_t mask;
+    pthread_sigmask(SIG_SETMASK, NULL, &mask);
+    for (int sig = 1; sig < NSIG; sig++)
+        saved[sig] = sig != SIGSEGV && sig != SIGBUS && sig != SIGUSR2 && sigaction(sig, NULL, &actions[sig]) == 0;
+    int status = gmp_julia_set_max_threads(n);
+    for (int sig = 1; sig < NSIG; sig++)
+        if (saved[sig])
+            sigaction(sig, &actions[sig], NULL);
+    pthread_sigmask(SIG_SETMASK, &mask, NULL);
+    return status;
+}
+
+#endif
+
+GMP_EXPORT int gmp_set_num_threads(int n)
+{
+    static int16_t threads_per_pool[1];
+    if (n < 1 || n > INT16_MAX)
+        return -1;
+    if (n == 1 || jl_is_initialized())
+        return gmp_julia_set_max_threads(n);
+    threads_per_pool[0] = (int16_t)n;
+    jl_options.nthreadpools = 1;
+    jl_options.nthreads = (int16_t)n;
+    jl_options.nthreads_per_pool = threads_per_pool;
+    jl_options.handle_signals = JL_OPTIONS_HANDLE_SIGNALS_ON;
+    return start_julia(n);
+}
+
+GMP_EXPORT int gmp_get_num_threads(void)
+{
+    return jl_is_initialized() ? gmp_julia_get_max_threads() : 1;
+}

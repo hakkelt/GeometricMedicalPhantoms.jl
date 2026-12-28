@@ -537,6 +537,18 @@ using Statistics
             @test_throws ArgumentError create_torso_phantom(64, 64, 64; fov = (30, 30, 30, 30))
         end
 
+        @testset "Number of threads" begin
+            signal = [2.7, 3.0, 3.3]
+            frames = create_torso_phantom(16, 16, 16; respiratory_signal = signal)
+            slices = create_torso_phantom(16, 16, :axial; respiratory_signal = signal)
+            for n in 1:2
+                @test create_torso_phantom(16, 16, 16; respiratory_signal = signal, max_threads = n) == frames
+                @test create_torso_phantom(16, 16, :axial; respiratory_signal = signal, max_threads = n) == slices
+            end
+            @test_throws "max_threads" create_torso_phantom(16, 16, 16; max_threads = 0)
+            @test_throws "max_threads" create_torso_phantom(16, 16, :axial; max_threads = 0)
+        end
+
         @testset "Empty motion signals" begin
             @test_throws "are empty" create_torso_phantom(8, 8, 8; respiratory_signal = Float64[])
             @test_throws "are empty" create_torso_phantom(8, 8, :axial; respiratory_signal = Float64[])

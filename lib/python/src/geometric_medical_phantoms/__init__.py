@@ -392,12 +392,35 @@ class GMPLib:
     lib_path : str, optional
         Path to the shared library.  If omitted the library is searched next
         to this file (see _find_lib).
+    num_threads : int, optional
+        Number of threads that render the frames of a torso phantom with motion
+        signals.  The first ``GMPLib`` that is used in a process fixes the
+        largest number; the default is 1.  See :attr:`num_threads`.
     """
 
-    def __init__(self, lib_path: Optional[str] = None) -> None:
+    def __init__(self, lib_path: Optional[str] = None, num_threads: Optional[int] = None) -> None:
         path = lib_path or _find_lib()
         self._lib = _load_library(path)
         self._setup_signatures()
+        if num_threads is not None:
+            self.num_threads = num_threads
+
+    @property
+    def num_threads(self) -> int:
+        """Number of threads that render the frames of a torso phantom.
+
+        It can be changed at any time, but not above the largest number, which is
+        fixed when the library is first used in the process.
+        """
+        return self._lib.gmp_get_num_threads()
+
+    @num_threads.setter
+    def num_threads(self, n: int) -> None:
+        if self._lib.gmp_set_num_threads(n) != 0:
+            raise ValueError(
+                f"cannot use {n} threads: the number must be at least 1, and at most the number "
+                "that was set before the library was first used in this process"
+            )
 
     # ------------------------------------------------------------------
     # Private helpers
@@ -408,6 +431,12 @@ class GMPLib:
 
         lib.gmp_version.restype  = c_char_p
         lib.gmp_version.argtypes = []
+
+        lib.gmp_set_num_threads.restype  = c_int
+        lib.gmp_set_num_threads.argtypes = [c_int]
+
+        lib.gmp_get_num_threads.restype  = c_int
+        lib.gmp_get_num_threads.argtypes = []
 
         lib.gmp_signal_length.restype  = c_int
         lib.gmp_signal_length.argtypes = [c_double, c_double]

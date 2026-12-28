@@ -328,7 +328,7 @@ Class methods:
 #### Constructor
 
 ```python
-GMPLib(lib_path: str | None = None)
+GMPLib(lib_path: str | None = None, num_threads: int | None = None)
 ```
 
 Loads the shared library.  If `lib_path` is `None`, the library bundled with
@@ -337,6 +337,19 @@ the wheel is used.
 On Linux, the system libstdc++ can be too old for the library. If the process has already loaded it, the constructor
 starts a script again with the bundled version in `LD_PRELOAD`. In an interactive session (REPL or Jupyter), it raises an
 `OSError` that contains the value of `LD_PRELOAD` to start Python with.
+
+#### Threads
+
+The library uses one thread by default. Several threads can render the frames of a torso phantom with motion signals:
+
+```python
+lib = GMPLib(num_threads=8)  # largest number of threads
+lib.num_threads = 2          # any number from 1 to 8, at any time
+```
+
+The largest number is fixed when the library is first used in a process. Afterwards, a larger number raises a
+`ValueError`. With several threads, Julia handles the signals `SIGSEGV`, `SIGBUS` and `SIGUSR2` of the process.
+Python still handles the other signals, such as the one of Ctrl-C.
 
 ---
 
