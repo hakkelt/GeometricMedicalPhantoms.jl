@@ -113,6 +113,10 @@ jobs:
 
       - name: Run compiled binary integration tests
         working-directory: app
+        env:
+          # Compiles only the packages that the test loads, and only for this machine.
+          JULIA_PKG_PRECOMPILE_AUTO: 0
+          JULIA_CPU_TARGET: native
         run: |
           julia --project=test -e 'using Pkg; Pkg.develop([PackageSpec(path = "."), PackageSpec(path = "..")]); Pkg.instantiate()'
           julia --project=test test/test_compiled_binary.jl ./build/bin/${{ matrix.exe-name }}

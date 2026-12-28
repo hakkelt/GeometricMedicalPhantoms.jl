@@ -11,7 +11,12 @@ exe = abspath(ARGS[1])
 
 @testset "compiled geomphantoms binary with $threads thread(s)" for threads in (1, 2)
     command(args) = ignorestatus(addenv(Cmd([exe; args]), "JULIA_NUM_THREADS" => threads))
-    run_cli(args) = run(pipeline(command(args), stdout = devnull)).exitcode
+    function run_cli(args)
+        output = IOBuffer()
+        code = run(pipeline(command(args), stdout = output)).exitcode
+        code == 0 || print(String(take!(output)))
+        return code
+    end
     @test run_cli(["info"]) == 0
     CLIOutputs.test_outputs(run_cli)
 end

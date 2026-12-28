@@ -35,6 +35,8 @@ function error_message(@nospecialize(e))
         return e.message
     elseif e isa SystemError
         return string(e.prefix, ": ", Libc.strerror(e.errnum))
+    elseif e isa TaskFailedException
+        return error_message(e.task.result)
     elseif e isa Union{ArgumentError, ErrorException, Base.IOError}
         message = e.msg
         message isa String && return message
