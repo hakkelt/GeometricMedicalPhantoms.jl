@@ -18,25 +18,21 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            arch: x86_64
             artifact-name: geomphantoms-lib-linux-x86_64.tar.xz
             lib-name: libgeomphantoms.so
             cc: gcc
             julia-cpu-target: "generic;sandybridge,-xsaveopt,clone_all;haswell,-rdrnd,base(1);x86-64-v4,-rdrnd,base(1)"
           - os: macos-15-intel
-            arch: x86_64
             artifact-name: geomphantoms-lib-macos-x86_64.tar.xz
             lib-name: libgeomphantoms.dylib
             cc: clang
             julia-cpu-target: "generic;sandybridge,-xsaveopt,clone_all;haswell,-rdrnd,base(1);x86-64-v4,-rdrnd,base(1)"
           - os: macos-latest
-            arch: aarch64
             artifact-name: geomphantoms-lib-macos-aarch64.tar.xz
             lib-name: libgeomphantoms.dylib
             cc: clang
             julia-cpu-target: "generic;apple-m1,clone_all"
           - os: windows-latest
-            arch: x86_64
             artifact-name: geomphantoms-lib-windows-x86_64.zip
             lib-name: geomphantoms.dll
             cc: cl
@@ -48,23 +44,14 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      # Extract semver from the tag (v1.2.3 → 1.2.3) for use in artifact names.
-      - name: Set version string
-        id: version
-        shell: bash
-        run: |
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            echo "version=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_OUTPUT"
-          else
-            echo "version=dev" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Setup Julia
         uses: julia-actions/setup-julia@v3
         with:
           version: '1.12'
 
       - name: Install JuliaC
+        env:
+          JULIA_CPU_TARGET: native
         run: |
           julia -e 'using Pkg; Pkg.add(Pkg.PackageSpec(name="JuliaC", version="0.3.1"))'
 

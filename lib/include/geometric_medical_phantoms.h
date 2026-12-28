@@ -41,12 +41,8 @@
  *
  * INITIALISATION
  * --------------
- * Call gmp_init() once after loading the library and before calling any
- * other function.  Call gmp_cleanup() when done (optional; the Julia runtime
- * is also cleaned up when the library is unloaded).
- *
- * Failing to call gmp_init() first results in a segfault when the calling
- * thread is not recognised by Julia's threading subsystem.
+ * The library initializes the Julia runtime when it is loaded.  Calling
+ * gmp_init() and gmp_cleanup() is optional.
  */
 
 #ifndef GEOMETRIC_MEDICAL_PHANTOMS_H
@@ -69,9 +65,13 @@ extern "C" {
 /* -------------------------------------------------------------------------
  * Parameter structs
  *
- * Each struct mirrors the corresponding Julia struct in
- * lib/src/GeometricMedicalPhantomsLib.jl.  Field order, types and alignment
- * must match exactly.  All fields are native double / int on 64-bit targets.
+ * Each struct mirrors the Julia struct of the same name without the prefix
+ * (GmpTubesIntensities: the one in lib/src/GeometricMedicalPhantomsLib.jl).
+ * Field order, types and alignment must match exactly.  All fields are native
+ * double / int on 64-bit targets.
+ *
+ * Functions that take a pointer to one of these structs accept NULL for the
+ * defaults (Shepp-Logan: the CT intensities).
  * ---------------------------------------------------------------------- */
 
 /**
@@ -202,21 +202,19 @@ typedef struct {
  * ---------------------------------------------------------------------- */
 
 /**
- * gmp_init — initialise the Julia runtime.
+ * gmp_init — register the calling thread with the Julia runtime.
  *
- * Must be called once after loading the library and before any other
- * gmp_* function.  Safe to call multiple times (subsequent calls are
- * no-ops).
+ * Optional, because every gmp_* function does this when necessary.  Safe to
+ * call multiple times.
  *
- * Returns 0 on success, -1 on error.
+ * Returns 0.
  */
 int gmp_init(void);
 
 /**
- * gmp_cleanup — shut down the Julia runtime.
+ * gmp_cleanup — does nothing.
  *
- * Optional.  Call when the library will no longer be used.  After
- * gmp_cleanup() returns, no gmp_* function may be called.
+ * The Julia runtime runs until the process ends.
  */
 void gmp_cleanup(void);
 
@@ -241,8 +239,8 @@ void gmp_tubes_geometry_default(GmpTubesGeometry *out);
  *
  * @param out         Destination struct.
  * @param fillings_out Caller-allocated array of at least n_tubes doubles.
- *                     Filled with [0.1, 0.3, 0.5, 0.7, 0.9, 1.0] (or fewer
- *                     if n_tubes < 6).  out->tube_fillings is set to this
+ *                     Filled with 0.1, 0.3, 0.5, 0.7, 0.9, 1.0, repeated if
+ *                     n_tubes > 6.  out->tube_fillings is set to this
  *                     pointer; keep the array alive while using the struct.
  * @param n_tubes     Number of tubes (length of fillings_out).
  */
@@ -410,6 +408,7 @@ int gmp_create_tubes_phantom_2d(
  * @param cardiac_rv  RV volume (mL), length n_frames, or NULL.
  * @param cardiac_la  LA volume (mL), length n_frames, or NULL.
  * @param cardiac_ra  RA volume (mL), length n_frames, or NULL.
+ *                    The four volumes must be given together.
  * @param ti          Tissue intensity parameters.
  * @param out         Float buffer, size nx*ny*nz*max(n_frames,1).
  *                    Layout: out[x + nx*(y + ny*(z + nz*t))].

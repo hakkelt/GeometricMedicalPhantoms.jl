@@ -47,6 +47,13 @@ See [MRI Simulation with KomaMRI](komamri.md) for a guide and the limitations.
 - `geomphantoms signals respiratory` writes `.npy` files, which `--resp-signal` accepts.
 - An invalid command line exits with code 2 instead of 1, the names of options cannot be shortened, and an option cannot be repeated. Errors and help are written to stderr. Without arguments, the app shows the help and exits with code 0.
 - Masks are stored as 8-bit integers in NIfTI files instead of single bits, which few programs can read.
+- An option that does not apply to the phantom, such as `--mask` for the tubes phantom, is an error. It was ignored in 1.x.
+
+### Language bindings
+
+- C: the parameter structs can be `NULL` to use the defaults, as documented, and passing only some of the four chamber volumes is an error. Both crashed in 1.x.
+- Python: `SheppLoganIntensities.mri_default()` had wrong values for `extra_1` and `extra_2`. Signals of different lengths are an error instead of an out-of-bounds read. Python is started again with another `libstdc++` only if the library cannot be loaded without it, and not in interactive sessions.
+- MATLAB: `signalLength` returns the length of the generated signals also if `duration * fs` is not an integer.
 
 ### Fixes
 

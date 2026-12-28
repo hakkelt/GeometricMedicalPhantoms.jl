@@ -79,16 +79,10 @@ function version_str = normalize_toolbox_version(raw_version, default_version)
 end
 
 function version_str = read_project_version()
-    version_str = '2.0.0';
-
     project_toml = fullfile(fileparts(fileparts(fileparts(mfilename('fullpath')))), 'Project.toml');
-    if ~isfile(project_toml)
-        return;
-    end
-
     fid = fopen(project_toml, 'r');
     if fid == -1
-        return;
+        error('Unable to open %s', project_toml);
     end
 
     cleaner = onCleanup(@() fclose(fid));
@@ -99,7 +93,8 @@ function version_str = read_project_version()
             continue;
         end
 
-        version_str = normalize_toolbox_version(tokens{1}, version_str);
+        version_str = tokens{1};
         return;
     end
+    error('No version found in %s', project_toml);
 end

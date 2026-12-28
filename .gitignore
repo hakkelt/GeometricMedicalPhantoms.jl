@@ -17,6 +17,5 @@ lib/python/.venv/
 lib/python/uv.lock
 lib/python/temp
 
-# MATLAB toolbox — bundled binary (populated by CI)
-lib/matlab/toolbox/bin/lib/
+# MATLAB toolbox
 *.mltbx
