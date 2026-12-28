@@ -56,14 +56,12 @@ def _find_lib(search_dir: Optional[str] = None) -> str:
     if search_dir:
         candidates.append(os.path.join(search_dir, name))
 
-    # Bundle layout: lib/python/src/geometric_medical_phantoms/ → lib/build/lib/
     here = os.path.dirname(os.path.abspath(__file__))
     candidates += [
-        # Installed binary wheel: libs/ is bundled inside the package directory.
-        os.path.join(here, "libs", name),
-        # Development layout: lib/python/src/geometric_medical_phantoms/ → lib/build/lib/
-        os.path.join(here, "..", "..", "..", "build", "lib", name),
-        os.path.join(here, "..", "..", "build", "lib", name),
+        # Installed binary wheel: lib/ is bundled inside the package directory.
+        os.path.join(here, "lib", name),
+        # Development layout: lib/python/src/geometric_medical_phantoms/ → lib/build/
+        os.path.join(here, "..", "..", "..", "build", "bin" if platform.system() == "Windows" else "lib", name),
         name,  # rely on LD_LIBRARY_PATH / PATH
     ]
     for path in candidates:
@@ -106,6 +104,9 @@ def _load_library(lib_path: str) -> ctypes.CDLL:
             ) from error
         os.environ["LD_PRELOAD"] = preload
         os.environ["_GMP_STDC_PRELOADED"] = "1"
+        # The process is replaced without writing the buffered output.
+        sys.stdout.flush()
+        sys.stderr.flush()
         os.execv(sys.executable, sys.orig_argv if hasattr(sys, "orig_argv") else [sys.executable] + sys.argv)
 
 
@@ -524,7 +525,10 @@ class GMPLib:
 
     def signal_length(self, duration: float, fs: float) -> int:
         """Return the number of samples for a signal with given duration/fs."""
-        return int(self._lib.gmp_signal_length(c_double(duration), c_double(fs)))
+        n = self._lib.gmp_signal_length(duration, fs)
+        if n < 0:
+            raise ValueError(f"invalid duration or sampling frequency: {duration}, {fs}")
+        return n
 
     # ------------------------------------------------------------------
     # Default-filler factory methods

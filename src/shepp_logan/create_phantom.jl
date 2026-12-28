@@ -24,7 +24,7 @@ The intensities `ti` can be specified using `CTSheppLoganIntensities()` (default
   times as long; memory is that of two phantoms. Not available for mask phantoms.
 """
 function create_shepp_logan_phantom(nx::Int, ny::Int, nz::Int; fov::Tuple{<:Real, <:Real, <:Real} = (20.0, 20.0, 20.0), ti::SheppLoganIntensities = CTSheppLoganIntensities(), eltype::Type{T} = Float32, supersample::Integer = 1) where {T}
-    check_supersample_eltype(supersample, ti isa SheppLoganIntensities{Bool})
+    check_supersample_eltype(supersample, ti isa SheppLoganIntensities{Bool}, T)
 
     # The closure reads the element type and the mask flag from types, so they stay constants.
     return render_supersampled(supersample, Val(3)) do offset
@@ -62,7 +62,7 @@ function create_shepp_logan_phantom(nx::Int, ny::Int, axis::Symbol; fov::Tuple{<
 end
 
 function _create_shepp_logan_2d(nx::Int, ny::Int, ::Val{A}, ::Type{T}; fov, slice_position, ti::SheppLoganIntensities, supersample::Integer) where {A, T}
-    check_supersample_eltype(supersample, ti isa SheppLoganIntensities{Bool})
+    check_supersample_eltype(supersample, ti isa SheppLoganIntensities{Bool}, T)
 
     ax_3_val = slice_position ./ SHEPP_LOGAN_SCALE_CM
     return render_supersampled(supersample, Val(2)) do offset

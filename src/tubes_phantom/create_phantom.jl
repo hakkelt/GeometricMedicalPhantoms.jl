@@ -47,7 +47,7 @@ function create_tubes_phantom(
         supersample::Integer = 1
     ) where {T}
     tis = ti isa Vector ? ti : (ti,)
-    check_supersample_eltype(supersample, length(tis) == 1 && tis[1] isa TubesIntensities{Bool})
+    check_supersample_eltype(supersample, any(t -> t isa TubesIntensities{Bool}, tis), T)
     return render_supersampled(supersample, Val(3)) do offset
         if length(tis) == 1
             return _render_tubes_volume(nx, ny, nz, offset, T; fov = fov, tg = tg, ti = tis[1], force_eltype = Val(false))
@@ -70,7 +70,7 @@ function create_tubes_phantom(
         supersample::Integer = 1
     ) where {T}
     tis = ti isa Vector ? ti : (ti,)
-    check_supersample_eltype(supersample, length(tis) == 1 && tis[1] isa TubesIntensities{Bool})
+    check_supersample_eltype(supersample, any(t -> t isa TubesIntensities{Bool}, tis), T)
     return render_supersampled(supersample, Val(2)) do offset
         if length(tis) == 1
             return _render_tubes_slice(nx, ny, offset, T; fov = fov, slice_position = slice_position, tg = tg, ti = tis[1], force_eltype = Val(false), axis = axis)

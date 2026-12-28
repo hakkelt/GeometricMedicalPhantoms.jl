@@ -405,7 +405,9 @@ int         gmp_signal_length(double duration, double fs);
 | `gmp_init()` | Optional: registers the calling thread with the Julia runtime. |
 | `gmp_cleanup()` | Does nothing: the Julia runtime runs until the process ends. |
 | `gmp_version()` | Returns a null-terminated string with the package version, e.g. `"2.0.0"`. |
-| `gmp_signal_length(duration, fs)` | Returns the number of samples of a signal: the time points `0, 1/fs, 2/fs, …` up to `duration - 1/fs`. |
+| `gmp_signal_length(duration, fs)` | Returns the number of samples of a signal: the time points `0, 1/fs, 2/fs, …` up to `duration - 1/fs`. Returns `-1` for invalid arguments. |
+
+The library uses one Julia thread. `JULIA_NUM_THREADS` has no effect on it.
 
 ---
 
@@ -563,5 +565,5 @@ int gmp_create_torso_phantom_2d(
 ```
 
 When `n_frames == 1` and all signal pointers are `NULL`, a static phantom is
-produced.  The volumes of the four chambers must be given together.
+produced.  More frames need at least one signal.  The volumes of the four chambers must be given together.
 Returns `0` on success, `−1` on error.

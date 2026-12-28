@@ -109,8 +109,9 @@ function mean_rendering!(acc::A, render, offsets, n) where {A}
     return acc
 end
 
-function check_supersample_eltype(supersample::Integer, is_mask::Bool)
-    supersample == 1 || !is_mask ||
-        throw(ArgumentError("supersample > 1 averages intensities and does not apply to a mask phantom"))
+function check_supersample_eltype(supersample::Integer, is_mask::Bool, ::Type{T}) where {T}
+    supersample == 1 && return nothing
+    is_mask && throw(ArgumentError("supersample > 1 averages intensities and does not apply to a mask phantom"))
+    T <: Integer && throw(ArgumentError("supersample > 1 averages intensities and does not support the element type $T"))
     return nothing
 end

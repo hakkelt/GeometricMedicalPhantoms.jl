@@ -165,6 +165,13 @@ jobs:
           pip install --quiet build hatchling
           python -m build --wheel --outdir dist/
 
+      - name: Test the installed Python wheel
+        shell: bash
+        run: |
+          pip install lib/python/dist/*.whl
+          cd "$RUNNER_TEMP"
+          python -c "from geometric_medical_phantoms import GMPLib; assert len(GMPLib().generate_respiratory_signal(2.0, 10.0, 15.0)[0]) == 20"
+
       - name: Upload Python wheel as artifact
         uses: actions/upload-artifact@v7
         with:

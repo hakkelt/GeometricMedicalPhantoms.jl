@@ -1,10 +1,10 @@
 """
 hatch_build.py — custom Hatchling build hook for binary wheel creation.
 
-When the environment variable GMP_LIB_DIR is set (or build/lib/ exists relative
-to the repository root), this hook:
-  1. Copies the entire build/lib/ tree into src/geometric_medical_phantoms/libs/.
-  2. Marks the wheel as platform-specific (pure_python=False, infer_tag=True).
+When the environment variable GMP_LIB_DIR is set (or lib/build/ contains the
+library), this hook:
+  1. Copies the directory of the library into src/geometric_medical_phantoms/lib/.
+  2. Marks the wheel as platform-specific (tag py3-none-<platform>).
 
 Without GMP_LIB_DIR the hook is a no-op and a pure-Python sdist / wheel is
 produced instead (useful for the PyPI stub package).
@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 from hatchling.builders.hooks.plugin.interface import BuildHookInterface
+from packaging.tags import sys_tags
 
 
 class CustomBuildHook(BuildHookInterface):
@@ -34,42 +35,40 @@ class CustomBuildHook(BuildHookInterface):
             return
 
         # Copy the entire lib directory (libgeomphantoms + Julia runtime) into
-        # the package so it is self-contained inside the installed wheel.
-        dest = Path(self.root) / "src" / "geometric_medical_phantoms" / "libs"
+        # the package so it is self-contained inside the installed wheel. The library
+        # finds the Julia runtime in $ORIGIN/../lib, so the directory must be named lib.
+        dest = Path(self.root) / "src" / "geometric_medical_phantoms" / "lib"
         if dest.exists():
             shutil.rmtree(dest)
         shutil.copytree(lib_dir, dest, symlinks=True)
 
-        # The libs/ directory is inside the declared package
+        # The lib/ directory is inside the declared package
         # (src/geometric_medical_phantoms/), so Hatchling picks it up
         # automatically via packages = ["src/geometric_medical_phantoms"].
         # We only need to mark the wheel as platform-specific.
         build_data["pure_python"] = False
-        build_data["infer_tag"] = True
+        # The wrapper uses only ctypes, so the wheel works with every Python 3 on this platform.
+        platform_tag = next(t.platform for t in sys_tags() if "manylinux" not in t.platform and "musllinux" not in t.platform)
+        build_data["tag"] = f"py3-none-{platform_tag}"
 
     def finalize(self, version: str, build_data: dict, artifact_path: str) -> None:
-        # Clean up the temporary libs/ copy so it doesn't linger in the source tree.
-        dest = Path(self.root) / "src" / "geometric_medical_phantoms" / "libs"
+        # Clean up the temporary lib/ copy so it doesn't linger in the source tree.
+        dest = Path(self.root) / "src" / "geometric_medical_phantoms" / "lib"
         if dest.exists():
             shutil.rmtree(dest)
 
     # ------------------------------------------------------------------
     def _find_lib_dir(self) -> Path | None:
-        """Return the path to build/lib/ containing the compiled library."""
+        """Return the directory that contains the compiled library."""
         # 1. Explicit override via environment variable.
         env = os.environ.get("GMP_LIB_DIR", "")
         if env and Path(env).is_dir():
             return Path(env)
 
-        # 2. Default: <repo-root>/lib/build/lib/  (two levels up from this file).
-        here = Path(__file__).parent          # lib/python/
-        candidates = [
-            here.parent / "build" / "lib",   # lib/build/lib/
-        ]
-        for c in candidates:
-            lib_name = _lib_name()
-            if (c / lib_name).exists():
-                return c
+        # 2. Default: lib/build/lib/, or lib/build/bin/ on Windows.
+        lib_dir = Path(__file__).parent.parent / "build" / ("bin" if platform.system() == "Windows" else "lib")
+        if (lib_dir / _lib_name()).exists():
+            return lib_dir
         return None
 
 

@@ -151,8 +151,11 @@ end
 Base.@ccallable function gmp_signal_length(duration::Cdouble, fs::Cdouble)::Cint
     # Mirrors the range construction used by generate_respiratory_signal:
     #   t = 0 : (1/fs) : (duration - 1/fs)
-    n = length(range(0.0; step = 1.0 / fs, stop = duration - 1.0 / fs))
-    return Cint(n)
+    try
+        return Cint(length(range(0.0; step = 1.0 / fs, stop = duration - 1.0 / fs)))
+    catch
+        return Cint(-1)
+    end
 end
 
 # ---------------------------------------------------------------------------
@@ -346,6 +349,7 @@ Base.@ccallable function gmp_create_torso_phantom_3d(
         nf = max(Int(n_frames), 1)
         resp_signal = load_respiratory_signal(resp, nf)
         cardiac_volumes = load_cardiac_volumes((cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra), nf)
+        nf > 1 && resp_signal === nothing && cardiac_volumes === nothing && return Cint(-1)
 
         split_signals(resp_signal, cardiac_volumes) do r, c
             phantom = create_torso_phantom(
@@ -382,6 +386,7 @@ Base.@ccallable function gmp_create_torso_phantom_2d(
         nf = max(Int(n_frames), 1)
         resp_signal = load_respiratory_signal(resp, nf)
         cardiac_volumes = load_cardiac_volumes((cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra), nf)
+        nf > 1 && resp_signal === nothing && cardiac_volumes === nothing && return Cint(-1)
 
         split_signals(resp_signal, cardiac_volumes) do r, c
             phantom = create_torso_phantom(

@@ -50,5 +50,5 @@ packages = ["src/geometric_medical_phantoms"]
 
 [tool.hatch.build.targets.sdist]
 exclude = [
-    "src/geometric_medical_phantoms/libs",
+    "src/geometric_medical_phantoms/lib",
 ]

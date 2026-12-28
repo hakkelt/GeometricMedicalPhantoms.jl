@@ -117,6 +117,13 @@ for name, signals in (
     except ValueError:
         check(True, f"{name} are rejected")
 
+for duration, fs in ((10.0, 0.0), (1.0e9, 1.0e9)):
+    try:
+        lib.generate_respiratory_signal(duration, fs, 15.0)
+        check(False, f"duration {duration} and fs {fs} are rejected")
+    except ValueError:
+        check(True, f"duration {duration} and fs {fs} are rejected")
+
 # --- Result ---
 if _failures:
     print(f"\n=== {len(_failures)} smoke test(s) FAILED ===", file=sys.stderr)

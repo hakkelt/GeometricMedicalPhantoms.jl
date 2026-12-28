@@ -67,6 +67,7 @@ function setup_and_validate_motion_signals(
     end
 
     nt = length(respiratory_signal)
+    nt >= 1 || throw(ArgumentError("the motion signals are empty"))
     # Validate lengths
     for f in (:lv, :rv, :la, :ra)
         hasproperty(cardiac_volumes, f) || throw(ArgumentError("cardiac_volumes must have fields :lv,:rv,:la,:ra"))

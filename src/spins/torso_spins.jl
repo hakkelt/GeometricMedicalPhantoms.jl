@@ -47,7 +47,6 @@ function torso_spins(
     respiratory_states >= 2 || throw(ArgumentError("respiratory_states must be at least 2, got $respiratory_states"))
     axes_cm = spin_axes((nx, ny, nz), fov, center)
     signal, volumes, nt = setup_and_validate_motion_signals(respiratory_signal, cardiac_volumes)
-    nt >= 1 || throw(ArgumentError("the motion signals are empty"))
     all(isfinite, signal) && all(chamber -> all(v -> isfinite(v) && v > 0, chamber), (volumes.lv, volumes.rv, volumes.la, volumes.ra)) ||
         throw(ArgumentError("the motion signals must be finite and the chamber volumes positive"))
     t = motion_times(T, time, nt)

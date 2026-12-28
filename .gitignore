@@ -11,7 +11,7 @@ lib/test/__pycache__/
 # Python packaging
 *.pyc
 lib/python/dist/
-lib/python/src/geometric_medical_phantoms/libs/
+lib/python/src/geometric_medical_phantoms/lib/
 lib/python/src/geometric_medical_phantoms/__pycache__/
 lib/python/.venv/
 lib/python/uv.lock

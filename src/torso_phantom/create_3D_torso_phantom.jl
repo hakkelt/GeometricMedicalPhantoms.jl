@@ -55,7 +55,7 @@ function create_torso_phantom(nx::Int = 128, ny::Int = 128, nz::Int = 128; fov =
     resp_length = isnothing(respiratory_signal) ? 1 : length(respiratory_signal)
     cardiac_length = isnothing(cardiac_volumes) ? 1 : length(cardiac_volumes.lv)
     nt = max(resp_length, cardiac_length)
-    check_supersample_eltype(supersample, ti isa TissueMask)
+    check_supersample_eltype(supersample, ti isa TissueMask, T)
     phantom4d = render_supersampled(supersample, Val(3)) do offset
         frames, static_image = preallocate_phantom_array(nx, ny, nz, nt, T, ti)
         static_bones_mask = fill(false, nx, ny, nz)

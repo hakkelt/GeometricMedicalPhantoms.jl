@@ -51,13 +51,15 @@ See [MRI Simulation with KomaMRI](komamri.md) for a guide and the limitations.
 
 ### Language bindings
 
-- C: the parameter structs can be `NULL` to use the defaults, as documented, and passing only some of the four chamber volumes is an error. Both crashed in 1.x.
+- C: the parameter structs can be `NULL` to use the defaults, as documented, and passing only some of the four chamber volumes is an error. Both crashed in 1.x. Several frames without a signal, and an invalid duration or sampling frequency in `gmp_signal_length`, are errors too.
 - Python: `SheppLoganIntensities.mri_default()` had wrong values for `extra_1` and `extra_2`. Signals of different lengths are an error instead of an out-of-bounds read. Python is started again with another `libstdc++` only if the library cannot be loaded without it, and not in interactive sessions.
+- Python: the wheels for Linux and macOS find the Julia runtime, and all wheels install on every supported Python version. The wheels of 1.x failed to load on these systems and required Python 3.12.
 - MATLAB: `signalLength` returns the length of the generated signals also if `duration * fs` is not an integer.
 
 ### Fixes
 
 - Torso phantoms with a respiratory or cardiac signal no longer fail on ARM processors, such as Apple Silicon, when Julia runs with several threads.
+- Empty motion signals, and `supersample > 1` with a stack of masks or an integer element type, are rejected with a clear error.
 - Drawing a cylinder that contains no grid point no longer fails with an assertion error.
 
 ## New in 1.1

@@ -536,5 +536,10 @@ using Statistics
             @test_throws ArgumentError create_torso_phantom(64, 64, 64; fov = (30, 30))
             @test_throws ArgumentError create_torso_phantom(64, 64, 64; fov = (30, 30, 30, 30))
         end
+
+        @testset "Empty motion signals" begin
+            @test_throws "are empty" create_torso_phantom(8, 8, 8; respiratory_signal = Float64[])
+            @test_throws "are empty" create_torso_phantom(8, 8, :axial; respiratory_signal = Float64[])
+        end
     end  # Parameter Tests
 end  # 3D Phantom Tests

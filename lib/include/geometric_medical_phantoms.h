@@ -256,8 +256,8 @@ void gmp_shepp_logan_mri_default(GmpSheppLoganIntensities *out);
  * Signal length helper
  *
  * Returns the number of samples that gmp_generate_*_signal will write for
- * the given duration and sampling frequency.  Use this to pre-allocate the
- * output buffers.
+ * the given duration and sampling frequency, or -1 if they are invalid.  Use
+ * this to pre-allocate the output buffers.
  * ---------------------------------------------------------------------- */
 
 int gmp_signal_length(double duration, double fs);
