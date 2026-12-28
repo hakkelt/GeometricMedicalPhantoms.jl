@@ -48,16 +48,16 @@ function create_shepp_logan_phantom(nx::Int, ny::Int, nz::Int; fov::Tuple{<:Real
 end
 
 
-function create_shepp_logan_phantom(nx::Int, ny::Int, axis::Symbol; fov::Tuple{<:Real, <:Real} = (20.0, 20.0), slice_position::Real = 0.0, ti::SheppLoganIntensities = CTSheppLoganIntensities(), eltype::Type = Float32, supersample::Integer = 1)
+function create_shepp_logan_phantom(nx::Int, ny::Int, axis::Symbol; fov::Tuple{<:Real, <:Real} = (20.0, 20.0), slice_position::Real = 0.0, ti::SheppLoganIntensities = CTSheppLoganIntensities(), eltype::Type{T} = Float32, supersample::Integer = 1) where {T}
     # Use explicit if/elseif with literal Val symbols so JET can infer Val{:axial} etc.
     # The element type is passed positionally: as a keyword it would widen to `DataType`.
     kw = (; fov, slice_position, ti, supersample)
     if axis === :axial
-        return _create_shepp_logan_2d(nx, ny, Val(:axial), eltype; kw...)
+        return _create_shepp_logan_2d(nx, ny, Val(:axial), T; kw...)
     elseif axis === :coronal
-        return _create_shepp_logan_2d(nx, ny, Val(:coronal), eltype; kw...)
+        return _create_shepp_logan_2d(nx, ny, Val(:coronal), T; kw...)
     elseif axis === :sagittal
-        return _create_shepp_logan_2d(nx, ny, Val(:sagittal), eltype; kw...)
+        return _create_shepp_logan_2d(nx, ny, Val(:sagittal), T; kw...)
     else
         throw(ArgumentError("axis must be :axial, :coronal, or :sagittal"))
     end

@@ -40,18 +40,18 @@ function create_tubes_phantom(
         fov::Tuple{<:Real, <:Real, <:Real} = (10.0, 10.0, 10.0),
         tg::TubesGeometry = TubesGeometry(),
         ti::Union{TubesIntensities, Vector{<:TubesIntensities}} = TubesIntensities(),
-        eltype::Type = Float32,
+        eltype::Type{T} = Float32,
         supersample::Integer = 1
-    )
+    ) where {T}
     tis = ti isa Vector ? ti : (ti,)
     check_supersample_eltype(supersample, length(tis) == 1 && tis[1] isa TubesIntensities{Bool})
     return render_supersampled(supersample, Val(3)) do offset
         if length(tis) == 1
-            return _render_tubes_volume(nx, ny, nz, offset; fov = fov, tg = tg, ti = tis[1], eltype = eltype, force_eltype = false)
+            return _render_tubes_volume(nx, ny, nz, offset, T; fov = fov, tg = tg, ti = tis[1], force_eltype = Val(false))
         end
-        result = Array{eltype, 4}(undef, nx, ny, nz, length(tis))
+        result = Array{T, 4}(undef, nx, ny, nz, length(tis))
         for (idx, intensity) in enumerate(tis)
-            result[:, :, :, idx] = _render_tubes_volume(nx, ny, nz, offset; fov = fov, tg = tg, ti = intensity, eltype = eltype, force_eltype = true)
+            result[:, :, :, idx] = _render_tubes_volume(nx, ny, nz, offset, T; fov = fov, tg = tg, ti = intensity, force_eltype = Val(true))
         end
         return result
     end
@@ -63,60 +63,61 @@ function create_tubes_phantom(
         slice_position::Real = 0.0,
         tg::TubesGeometry = TubesGeometry(),
         ti::Union{TubesIntensities, Vector{<:TubesIntensities}} = TubesIntensities(),
-        eltype::Type = Float32,
+        eltype::Type{T} = Float32,
         supersample::Integer = 1
-    )
+    ) where {T}
     tis = ti isa Vector ? ti : (ti,)
     check_supersample_eltype(supersample, length(tis) == 1 && tis[1] isa TubesIntensities{Bool})
     return render_supersampled(supersample, Val(2)) do offset
         if length(tis) == 1
-            return _render_tubes_slice(nx, ny, offset; fov = fov, slice_position = slice_position, tg = tg, ti = tis[1], eltype = eltype, force_eltype = false, axis = axis)
+            return _render_tubes_slice(nx, ny, offset, T; fov = fov, slice_position = slice_position, tg = tg, ti = tis[1], force_eltype = Val(false), axis = axis)
         end
-        result = Array{eltype, 3}(undef, nx, ny, length(tis))
+        result = Array{T, 3}(undef, nx, ny, length(tis))
         for (idx, intensity) in enumerate(tis)
-            result[:, :, idx] = _render_tubes_slice(nx, ny, offset; fov = fov, slice_position = slice_position, tg = tg, ti = intensity, eltype = eltype, force_eltype = true, axis = axis)
+            result[:, :, idx] = _render_tubes_slice(nx, ny, offset, T; fov = fov, slice_position = slice_position, tg = tg, ti = intensity, force_eltype = Val(true), axis = axis)
         end
         return result
     end
 end
 
+_tubes_eltype(::TubesIntensities{Bool}, ::Type{T}, ::Val{false}) where {T} = Bool
+_tubes_eltype(::TubesIntensities, ::Type{T}, ::Val) where {T} = T
+
 # The axes span `-fov/2:fov/2` endpoint to endpoint; `offset` moves every sample by that many
 # grid steps.
 _tubes_axis(fov, n, offset) = collect(range(-fov / 2, fov / 2, length = n) .+ offset * (n > 1 ? fov / (n - 1) : 0.0))
 
-function _render_tubes_volume(nx, ny, nz, offset; fov, tg, ti, eltype, force_eltype)
+function _render_tubes_volume(nx, ny, nz, offset, ::Type{T}; fov, tg, ti, force_eltype) where {T}
     norm_factor = 10.0
     ax_x = _tubes_axis(fov[1], nx, offset[1]) / norm_factor
     ax_y = _tubes_axis(fov[2], ny, offset[2]) / norm_factor
     ax_z = _tubes_axis(fov[3], nz, offset[3]) / norm_factor
-    output_eltype = force_eltype ? eltype : (ti isa TubesIntensities{Bool} ? Bool : eltype)
-    phantom = zeros(output_eltype, nx, ny, nz)
+    phantom = zeros(_tubes_eltype(ti, T, force_eltype), nx, ny, nz)
     ctx = DrawContext3D(phantom, ax_x, ax_y, ax_z)
     draw_tubes_shapes!(ctx, tg, ti)
     return phantom
 end
 
-function _render_tubes_slice(nx, ny, offset; fov, slice_position, tg, ti, eltype, force_eltype, axis)
+function _render_tubes_slice(nx, ny, offset, ::Type{T}; fov, slice_position, tg, ti, force_eltype, axis) where {T}
     # Use explicit if/elseif with literal Val symbols so JET can infer Val{:axial} etc.
-    kw = (; fov, slice_position, tg, ti, eltype, force_eltype)
+    kw = (; fov, slice_position, tg, ti, force_eltype)
     if axis === :axial
-        return _render_tubes_slice_impl(nx, ny, Val(:axial), offset; kw...)
+        return _render_tubes_slice_impl(nx, ny, Val(:axial), offset, T; kw...)
     elseif axis === :coronal
-        return _render_tubes_slice_impl(nx, ny, Val(:coronal), offset; kw...)
+        return _render_tubes_slice_impl(nx, ny, Val(:coronal), offset, T; kw...)
     elseif axis === :sagittal
-        return _render_tubes_slice_impl(nx, ny, Val(:sagittal), offset; kw...)
+        return _render_tubes_slice_impl(nx, ny, Val(:sagittal), offset, T; kw...)
     else
         throw(ArgumentError("axis must be :axial, :coronal, or :sagittal"))
     end
 end
 
-function _render_tubes_slice_impl(nx, ny, ::Val{A}, offset; fov, slice_position, tg, ti, eltype, force_eltype) where {A}
+function _render_tubes_slice_impl(nx, ny, ::Val{A}, offset, ::Type{T}; fov, slice_position, tg, ti, force_eltype) where {A, T}
     norm_factor = 10.0
     ax_1 = _tubes_axis(fov[1], nx, offset[1]) / norm_factor
     ax_2 = _tubes_axis(fov[2], ny, offset[2]) / norm_factor
     slice_pos_norm = slice_position / norm_factor
-    output_eltype = force_eltype ? eltype : (ti isa TubesIntensities{Bool} ? Bool : eltype)
-    phantom = zeros(output_eltype, nx, ny)
+    phantom = zeros(_tubes_eltype(ti, T, force_eltype), nx, ny)
     # A is a compile-time constant here — DrawContext2D{A} is fully typed.
     ctx = DrawContext2D{A}(phantom, ax_1, ax_2, slice_pos_norm)
     draw_tubes_shapes!(ctx, tg, ti)

@@ -8,19 +8,14 @@ if isdir("build")
     rm("build"; recursive = true, force = true)
 end
 
-# Build the shared library.
-#
-# Trim strategy (best → good → fallback):
-#   1. --trim=safe  — static verifier ensures no dead stubs; fails when Polyester's
-#      @batch macro generates type-unstable threading code (known limitation).
-#   2. --trim=on    — removes dead code without the strict verifier; smaller than
-#      untrimmed but skips the safety check.
-#   3. no trim      — full Julia runtime + all precompiled methods bundled.
-function do_build(; trim_mode::Union{String, Nothing})
+# `--trim=safe` leaves out all code that is not reachable from the `@ccallable` functions, and the
+# build fails if the compiler finds a call that it cannot resolve statically. All code reachable from
+# these functions therefore has to be type-stable.
+function do_build()
     img = ImageRecipe(
         output_type = "--output-lib",
         file = "src/GeometricMedicalPhantomsLib.jl",
-        trim_mode = trim_mode,
+        trim_mode = "safe",
         add_ccallables = true,
         verbose = false,
     )
@@ -45,16 +40,6 @@ function do_build(; trim_mode::Union{String, Nothing})
     return
 end
 
-function clean_build()
-    if isdir("build")
-        rm("build"; recursive = true, force = true)
-    end
-    return
-end
-
-# --trim=safe and --trim=on both fail for this library because Polyester's
-# @batch macro generates type-unstable thread-dispatch code that the static
-# verifier cannot resolve.  Skip trimming to keep build times short.
-@info "Building shared library (no trimming) ..."
-do_build(trim_mode = nothing)
-@info "Build complete (untrimmed)."
+@info "Building shared library ..."
+do_build()
+@info "Build complete."
