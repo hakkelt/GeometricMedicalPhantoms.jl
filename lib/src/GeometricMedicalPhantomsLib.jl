@@ -1,7 +1,7 @@
 module GeometricMedicalPhantomsLib
 
 using GeometricMedicalPhantoms
-using GeometricMedicalPhantoms: draw_3D_torso_phantom!
+using GeometricMedicalPhantoms: DEFAULT_TORSO_FOV_CM, draw_3D_torso_phantom!
 using ThreadingUtilities: ThreadTask
 
 # ---------------------------------------------------------------------------
@@ -369,7 +369,7 @@ Base.@ccallable function gmp_create_torso_phantom_3d(
             # Renders into the buffer of the caller, because a copy would take as long as rendering.
             frames = unsafe_wrap(Array, out, (Int(nx), Int(ny), Int(nz), nf))
             image, bones = zeros(Cfloat, nx, ny, nz), fill(false, nx, ny, nz)
-            draw_3D_torso_phantom!(frames, image, bones, (30, 30, 30), ti, r, c; max_threads = MAX_THREADS[])
+            draw_3D_torso_phantom!(frames, image, bones, DEFAULT_TORSO_FOV_CM, ti, r, c; max_threads = MAX_THREADS[])
             nothing
         end
         return Cint(0)

@@ -228,7 +228,9 @@ void gmp_cleanup(void);
  * before all other gmp_* functions.  Later calls can select any number up to it.
  *
  * With several threads, Julia handles the signals SIGSEGV, SIGBUS and SIGUSR2
- * of the process.
+ * of the process.  On macOS, it also ends the process on SIGTERM and SIGQUIT.
+ * On Windows, it keeps console events such as Ctrl-C from the host program;
+ * call SetConsoleCtrlHandler() after this function to receive them.
  *
  * Returns 0, or -1 if n is less than 1 or larger than the largest number.
  */

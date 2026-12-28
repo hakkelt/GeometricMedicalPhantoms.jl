@@ -349,7 +349,11 @@ lib.num_threads = 2          # any number from 1 to 8, at any time
 
 The first `GMPLib` of a process fixes the largest number. Afterwards, a larger number raises a
 `ValueError`. With several threads, Julia handles the signals `SIGSEGV`, `SIGBUS` and `SIGUSR2` of the process.
-Python still handles the other signals, such as the one of Ctrl-C. On macOS, Ctrl-C can raise `KeyboardInterrupt` twice.
+Python still handles Ctrl-C. On macOS, Ctrl-C can raise `KeyboardInterrupt` twice, and Julia ends the process on
+`SIGTERM` and `SIGQUIT` even if Python handles these signals.
+
+The library can be used from any Python thread, but not from two at the same time. Protect the calls with a
+`threading.Lock` if necessary.
 
 ---
 

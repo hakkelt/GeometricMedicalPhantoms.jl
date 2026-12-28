@@ -32,6 +32,7 @@ from __future__ import annotations
 import ctypes
 import os
 import platform
+import signal
 import sys
 from ctypes import POINTER, c_double, c_float, c_int, c_char_p
 from dataclasses import astuple, dataclass, field
@@ -108,6 +109,30 @@ def _load_library(lib_path: str) -> ctypes.CDLL:
         sys.stdout.flush()
         sys.stderr.flush()
         os.execv(sys.executable, sys.orig_argv if hasattr(sys, "orig_argv") else [sys.executable] + sys.argv)
+
+
+_console_handler = None  # keeps the callback of _forward_console_events alive
+
+
+def _forward_console_events() -> None:
+    """Make Python handle Ctrl-C and Ctrl-Break in a Windows console again.
+
+    With several threads, Julia installs a console handler that keeps these events from Python.
+    """
+    global _console_handler
+    if platform.system() != "Windows" or _console_handler is not None:
+        return
+    signals = {0: signal.SIGINT, 1: signal.SIGBREAK}  # by CTRL_C_EVENT and CTRL_BREAK_EVENT
+
+    @ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_ulong)
+    def handler(event):
+        if event not in signals:
+            return 0
+        signal.raise_signal(signals[event])
+        return 1
+
+    if ctypes.WinDLL("kernel32").SetConsoleCtrlHandler(handler, 1):
+        _console_handler = handler
 
 
 # ---------------------------------------------------------------------------
@@ -422,6 +447,8 @@ class GMPLib:
                 f"cannot use {n} threads: the number must be at least 1, and at most the number "
                 "of the first GMPLib of this process"
             )
+        if n > 1:
+            _forward_console_events()
 
     # ------------------------------------------------------------------
     # Private helpers

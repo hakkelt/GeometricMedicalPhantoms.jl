@@ -5,6 +5,7 @@ Usage: python thread_test_python.py <directory of the library>
 
 import os
 import signal
+import subprocess
 import sys
 import time
 
@@ -25,6 +26,16 @@ def render(n):
 
 
 reference = render(1)
+
+if "--console" in sys.argv:
+    # Runs in its own console, where Ctrl-C reaches only this process.
+    try:
+        os.kill(0, signal.CTRL_C_EVENT)
+        time.sleep(10)
+    except KeyboardInterrupt:
+        sys.exit(0 if np.array_equal(render(4), reference) else 2)
+    sys.exit(3)
+
 for i in range(100):
     assert np.array_equal(render(1 + i % 4), reference)
 
@@ -54,5 +65,11 @@ for _ in range(3):
         print("Interrupted twice")
         result = render(4)
     assert np.array_equal(result, reference)
+
+if sys.platform == "win32":
+    child = subprocess.run(
+        [sys.executable, __file__, sys.argv[1], "--console"], creationflags=subprocess.CREATE_NEW_CONSOLE, timeout=60
+    )
+    assert child.returncode == 0, f"Ctrl-C in a console: exit code {child.returncode}"
 
 print("=== All Python thread tests passed ===")

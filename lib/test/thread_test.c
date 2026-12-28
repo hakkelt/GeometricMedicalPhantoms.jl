@@ -24,17 +24,24 @@
 static double resp[FRAMES];
 static float *reference, *frames;
 
-static void render(float *out)
+static void render(float *out, int n_frames)
 {
-    CHECK(gmp_create_torso_phantom_3d(N, N, N, FRAMES, resp, NULL, NULL, NULL, NULL, NULL, out) == 0);
+    CHECK(gmp_create_torso_phantom_3d(N, N, N, n_frames, resp, NULL, NULL, NULL, NULL, NULL, out) == 0);
 }
 
 static void *render_in_thread(void *arg)
 {
-    /* Long enough for the garbage collector to run while the main thread waits. */
-    for (int i = 0; i < 1000; i++)
-        render(frames);
+    /* Often enough for the garbage collector to run while the main thread waits. */
+    for (int i = 0; i < 3000; i++)
+        render(frames, 4);
     return arg;
+}
+
+static void check_other_thread(void)
+{
+    pthread_t thread;
+    CHECK(pthread_create(&thread, NULL, render_in_thread, NULL) == 0);
+    CHECK(pthread_join(thread, NULL) == 0);
 }
 
 static void on_interrupt(int sig) { (void)sig; }
@@ -47,6 +54,15 @@ int main(int argc, char **argv)
     reference = malloc(VALUES * sizeof(float));
     frames = malloc(VALUES * sizeof(float));
 
+    if (argc > 1 && strcmp(argv[1], "single") == 0) {
+        /* Julia starts in this thread, with one Julia thread, and runs in another one. */
+        CHECK(gmp_init() == 0);
+        check_other_thread();
+        CHECK(gmp_get_num_threads() == 1);
+        printf("=== Test with one Julia thread passed ===\n");
+        return 0;
+    }
+
     signal(SIGINT, on_interrupt);
     CHECK(gmp_get_num_threads() == 1);
     CHECK(gmp_set_num_threads(0) == -1);
@@ -56,19 +72,17 @@ int main(int argc, char **argv)
     CHECK(signal(SIGINT, on_interrupt) == on_interrupt);
 
     CHECK(gmp_set_num_threads(1) == 0);
-    render(reference);
+    render(reference, FRAMES);
     for (int i = 0; i < repeats; i++) {
         CHECK(gmp_set_num_threads(1 + i % 4) == 0);
         memset(frames, 0, VALUES * sizeof(float));
-        render(frames);
+        render(frames, FRAMES);
         CHECK(memcmp(frames, reference, VALUES * sizeof(float)) == 0);
     }
 
-    pthread_t thread;
     CHECK(gmp_set_num_threads(4) == 0);
-    CHECK(pthread_create(&thread, NULL, render_in_thread, NULL) == 0);
-    CHECK(pthread_join(thread, NULL) == 0);
-    CHECK(memcmp(frames, reference, VALUES * sizeof(float)) == 0);
+    check_other_thread();
+    CHECK(memcmp(frames, reference, N * N * N * 4 * sizeof(float)) == 0);
 
     printf("=== All thread tests passed ===\n");
     return 0;
