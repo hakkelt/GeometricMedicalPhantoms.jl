@@ -6,12 +6,22 @@ authors = ["Tamas Hakkel <hakkelt@gmail.com>"]
 [deps]
 CodecZlib = "944b1d66-785c-5afd-91f1-9de20f533193"
 GeometricMedicalPhantoms = "c297bd51-60f5-42e7-80e4-f985777cb71a"
+JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
+NIfTI = "a3a9e032-41b5-5fc4-967a-a6b7a19844d3"
+OptParse = "1244ff17-1aa7-4121-9347-f4ead108e58f"
 PrecompileTools = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
 ThreadingUtilities = "8290d209-cae3-49c0-8002-c8c24d57dab5"
 
 [compat]
 CodecZlib = "0.7"
 GeometricMedicalPhantoms = "2"
+JSON = "1.15"
+NIfTI = "0.6.5"
+OptParse = "0.5.1"
 PrecompileTools = "1"
 ThreadingUtilities = "0.5"
 julia = "1.12"
+
+# Makes OptParse use the implementation that supports trimming.
+[preferences.OptParse]
+juliac = true

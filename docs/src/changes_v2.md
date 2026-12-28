@@ -45,6 +45,7 @@ See [MRI Simulation with KomaMRI](komamri.md) for a guide and the limitations.
 - The app writes GIF files on Windows too.
 - The `--stack` option of the tubes phantom works. It failed with an error in 1.x.
 - `geomphantoms signals respiratory` writes `.npy` files, which `--resp-signal` accepts.
+- An invalid command line exits with code 2 instead of 1, the names of options cannot be shortened, and an option cannot be repeated. Errors and help are written to stderr. Without arguments, the app shows the help and exits with code 0.
 - Masks are stored as 8-bit integers in NIfTI files instead of single bits, which few programs can read.
 
 ### Fixes

@@ -45,22 +45,8 @@ parse_size(value::String) = parse_dimensions(Int, value, "--size")
 parse_fov(value::String) = parse_dimensions(Float64, value, "--fov")
 parse_fov(::Nothing) = nothing
 
-parse_plane(::Nothing) = nothing
-
-function parse_plane(value::String)
-    key = lowercase(strip(value))
-    key == "axial" && return :axial
-    key == "coronal" && return :coronal
-    key == "sagittal" && return :sagittal
-    return fail("Unsupported plane: $value")
-end
-
 function resolve_format(format::Union{Nothing, String}, out_path::String)
-    if format !== nothing
-        key = String(lowercase(strip(format)))
-        haskey(FORMAT_ALIASES, key) || fail("Unsupported output format: $format")
-        return FORMAT_ALIASES[key]
-    end
+    format === nothing || return FORMAT_ALIASES[format]
     endswith(lowercase(out_path), ".nii.gz") && return "nifti"
     extension = String(lstrip(lowercase(splitext(out_path)[2]), '.'))
     # BART files are given without an extension, so the format cannot be inferred.
@@ -71,11 +57,7 @@ function resolve_format(format::Union{Nothing, String}, out_path::String)
 end
 
 function resolve_signal_format(format::Union{Nothing, String}, out_path::String)
-    if format !== nothing
-        key = String(lowercase(strip(format)))
-        key in ("csv", "json", "npy") || fail("Unsupported signal output format: $format")
-        return key
-    end
+    format === nothing || return format
     extension = lowercase(splitext(out_path)[2])
     extension == ".json" && return "json"
     extension == ".npy" && return "npy"

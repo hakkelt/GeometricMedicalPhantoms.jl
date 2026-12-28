@@ -4,7 +4,7 @@ to_array(data::Array) = data
 
 function save_output(path::String, format::String, data::AbstractArray; plane::Union{Nothing, Symbol} = nothing)
     if format == "npy"
-        save_npz(path, ["phantom"], [to_array(data)])
+        save_npz(path, (; phantom = to_array(data)))
     elseif format == "mat"
         save_mat(path, "phantom", to_array(data))
     elseif format == "cfl"

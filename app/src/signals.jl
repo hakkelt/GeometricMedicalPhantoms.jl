@@ -30,10 +30,10 @@ function load_signal_vector(path::String)
     extension = lowercase(splitext(path)[2])
     if extension == ".json"
         json = parse_json(read(path, String))
-        json.kind === :array && return json_vector(json, "signal")
-        signal = json.kind === :object ? lookup(json, "signal") : nothing
-        signal === nothing && fail("Respiratory JSON must be an array or include a 'signal' field")
-        return json_vector(signal, "signal")
+        is_json_type(json, JSON.JSONTypes.OBJECT) || return json_value(Vector{Float64}, json, "signal")
+        fields = json_fields(json)
+        haskey(fields, "signal") || fail("Respiratory JSON must be an array or include a 'signal' field")
+        return json_value(Vector{Float64}, fields["signal"], "signal")
     elseif extension == ".csv"
         data, header = read_numeric_csv(path)
         column = findfirst(==("signal"), header)
@@ -52,11 +52,10 @@ load_cardiac_volumes(::Nothing) = nothing
 function load_cardiac_volumes(path::String)
     extension = lowercase(splitext(path)[2])
     if extension == ".json"
-        json = parse_json(read(path, String))
-        volume(name) = begin
-            v = json.kind === :object ? lookup(json, name) : nothing
-            v === nothing && fail("Cardiac JSON must be an object with lv, rv, la, ra fields")
-            json_vector(v, name)
+        fields = json_fields(parse_json(read(path, String)))
+        function volume(name)
+            haskey(fields, name) || fail("Cardiac JSON must be an object with lv, rv, la, ra fields")
+            return json_value(Vector{Float64}, fields[name], name)
         end
         return CardiacVolumes((volume("lv"), volume("rv"), volume("la"), volume("ra")))
     elseif extension == ".csv"
@@ -73,23 +72,19 @@ function load_cardiac_volumes(path::String)
 end
 
 function parse_physiology(defaults, value::Union{Nothing, String})
-    return value === nothing ? defaults : replace_fields(defaults, Float64, read_json_option(value))
+    return value === nothing ? defaults : replace_fields(defaults, read_json_option(value))
 end
 
-function save_signal(path::String, format::String, names::Vector{String}, series::Vector{Vector{Float64}})
+# All series are vectors of the same length.
+function save_signal(path::String, format::String, series::NamedTuple)
     if format == "npy"
-        save_npz(path, names, series)
-        return nothing
-    end
-    write_file(path) do io
-        if format == "json"
-            for (i, name) in enumerate(names)
-                write_json(io, name, series[i], i == 1 ? '{' : ',')
-            end
-            print(io, '}')
-        else
-            println(io, join(names, ','))
-            for row in eachindex(series[1])
+        save_npz(path, series)
+    elseif format == "json"
+        write_file(io -> print(io, JSON.json(series)), path)
+    else
+        write_file(path) do io
+            println(io, join(keys(series), ','))
+            for row in eachindex(series...)
                 for (i, values) in enumerate(series)
                     i > 1 && print(io, ',')
                     print(io, values[row])

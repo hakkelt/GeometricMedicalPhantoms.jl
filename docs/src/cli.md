@@ -67,6 +67,8 @@ geomphantoms phantom shepp-logan --size 256,256 --plane axial --out shepp.npy
 geomphantoms phantom shepp-logan --size 256,256 --fov 24,24 --plane axial --out shepp_zoomed.npy
 ```
 
+Run `geomphantoms --help` for the list of commands, and `geomphantoms phantom --help` or `geomphantoms signals --help` for the options. The help is written to stderr. Options can be given in any order, as `--option value` or `--option=value`. Each option can be given only once, and its name must be written in full.
+
 ## Phantom Generation
 
 ```bash
@@ -412,7 +414,10 @@ When metadata is enabled (default), a JSON sidecar file is created with the foll
 | Code | Meaning |
 |------|---------|
 | `0` | Success |
-| `1` | Error (invalid arguments, unsupported format, file I/O error, etc.) |
+| `1` | Error while running the command, for example an unsupported combination of options, invalid JSON or a file that cannot be read or written |
+| `2` | Invalid command line, for example an unknown or missing option, or a value of the wrong type |
+
+Error messages are written to stderr.
 
 ---
 

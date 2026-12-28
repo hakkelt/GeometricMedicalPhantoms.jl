@@ -561,7 +561,8 @@ classdef GeometricMedicalPhantoms
             for i = 1:numel(args)
                 quoted{i + 1} = GeometricMedicalPhantoms.shellQuote(char(args{i}));
             end
-            cmd = [GeometricMedicalPhantoms.runtimeEnvPrefix(executable), strjoin(quoted, ' ')];
+            % The CLI writes errors to stderr.
+            cmd = [GeometricMedicalPhantoms.runtimeEnvPrefix(executable), strjoin(quoted, ' '), ' 2>&1'];
         end
 
         function prefix = runtimeEnvPrefix(executable)

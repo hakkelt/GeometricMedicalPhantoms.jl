@@ -196,6 +196,20 @@ function test_outputs(run_cli)
             @test phantom("tubes", "--size", "24,20,6", "--stack", path("stack.json"), "--out", out) == 0
             @test read_phantom(out) == create_tubes_phantom(24, 20, 6; ti = intensities)
 
+            # MATLAB writes vectors with one element as numbers.
+            @test phantom("tubes", "--size", "24,20", "--intensity", """{"tube_fillings": 0.7}""", "--out", out) == 0
+            @test read_phantom(out) == create_tubes_phantom(24, 20, :axial; ti = TubesIntensities(tube_fillings = [0.7]))
+            write(path("one_resp.json"), "2.5")
+            write(path("one_cardiac.json"), """{"lv": 130, "rv": 140, "la": 40, "ra": 41}""")
+            args = ["--resp-signal", path("one_resp.json"), "--cardiac-signal", path("one_cardiac.json")]
+            @test phantom("torso", "--size", "24,20", "--out", out, args...) == 0
+            volumes = (; lv = [130.0], rv = [140.0], la = [40.0], ra = [41.0])
+            @test read_phantom(out) ==
+                create_torso_phantom(24, 20, :axial; respiratory_signal = [2.5], cardiac_volumes = volumes)
+
+            @test phantom("torso", "--size", "24,20", "--mask", """{"heart": 1, "lung": 0}""", "--out", out) == 0
+            @test read_phantom(out) == create_torso_phantom(24, 20, :axial; ti = TissueMask(heart = true))
+
             @test phantom("tubes", "--size", "24,20", "--geometry", """{"outer_radius": 0.3}""", "--out", out) == 0
             @test read_phantom(out) == create_tubes_phantom(24, 20, :axial; tg = TubesGeometry(outer_radius = 0.3))
         end
@@ -212,18 +226,36 @@ function test_outputs(run_cli)
             @test meta.package_version == string(pkgversion(GeometricMedicalPhantoms))
 
             @test run_cli(["phantom", "--help"]) == 0
+            @test run_cli(["phantom", "-h"]) == 0
+            @test run_cli(String[]) == 0
+
+            torso(args...) = ["phantom", "torso", "--size", "12,10", "--out", path("bad.npy"), args...]
+            # The command line does not match the options.
+            for args in (
+                    ["nope"],
+                    ["phantom", "nope", "--size", "12,10", "--out", path("bad.npy")],
+                    ["phantom", "torso", "--size", "12,10"],
+                    torso("--bogus", "1"),
+                    torso("--slice-position", "a"),
+                    torso("--plane", "oblique"),
+                    torso("--format", "bmp"),
+                )
+                @test run_cli(args) == 2
+            end
+            # The options have values that do not work.
             for args in (
                     ["phantom", "torso", "--size", "12", "--out", path("bad.npy")],
-                    ["phantom", "nope", "--size", "12,10", "--out", path("bad.npy")],
                     ["phantom", "torso", "--size", "12,10", "--out", path("bad.xyz")],
-                    ["phantom", "torso", "--size", "12,10", "--bogus", "1", "--out", path("bad.npy")],
-                    ["phantom", "torso", "--size", "12,10", "--slice-position", "a", "--out", path("bad.npy")],
-                    ["phantom", "torso", "--size", "12,10", "--mask", """{"nope": true}""", "--out", path("bad.npy")],
-                    ["phantom", "torso", "--size", "12,10", "--mask", "{", "--out", path("bad.npy")],
                     ["phantom", "torso", "--size", "12,10,8", "--out", path("bad.gif")],
-                    ["phantom", "torso", "--size", "12,10"],
-                    ["nope"],
-                    String[],
+                    torso("--fov", "30,30,30"),
+                    torso("--mask", """{"nope": true}"""),
+                    torso("--mask", """{"heart": null}"""),
+                    torso("--mask", """{"heart": 2}"""),
+                    torso("--mask", "[1]"),
+                    torso("--mask", "{"),
+                    torso("--mask", """{"heart": true} x"""),
+                    torso("--intensity", """{"lung": "a"}"""),
+                    torso("--resp-signal", path("missing.json")),
                 )
                 @test run_cli(args) == 1
             end

@@ -1,7 +1,4 @@
-const PHANTOM_TYPES = ["shepp-logan", "torso", "tubes"]
-const SIGNAL_TYPES = ["respiratory", "cardiac"]
-const SUPPORTED_OUTPUT_FORMATS = ["npy", "mat", "cfl", "nifti", "png", "tiff", "gif"]
-
+# Accepted values of `--format`, which are also the file extensions, and the formats that they mean
 const FORMAT_ALIASES = Dict(
     "npy" => "npy",
     "mat" => "mat",

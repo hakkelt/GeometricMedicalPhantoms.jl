@@ -9,6 +9,10 @@ end
 
 rows(image::AbstractMatrix{UInt8}) = vec(permutedims(image))
 
+const PNG_SIGNATURE = UInt8[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+# Bit depth 8, color type 0 (grayscale), and the only or default compression, filter and interlace methods
+const PNG_GRAY8 = UInt8[8, 0, 0, 0, 0]
+
 function png_chunk(io::IO, type::String, body::Vector{UInt8})
     write_all(io, hton(UInt32(length(body))), type, body)
     write(io, hton(crc32(body, crc32(codeunits(type)))))
@@ -23,9 +27,9 @@ function save_png(path::String, data::AbstractMatrix)
     # Each row starts with its filter type, 0 for no filter.
     scanlines = vec(vcat(zeros(UInt8, 1, height), permutedims(image)))
     header = IOBuffer()
-    write_all(header, hton(UInt32(width)), hton(UInt32(height)), UInt8[8, 0, 0, 0, 0])
+    write_all(header, hton(UInt32(width)), hton(UInt32(height)), PNG_GRAY8)
     write_file(path) do io
-        write(io, UInt8[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+        write(io, PNG_SIGNATURE)
         png_chunk(io, "IHDR", take!(header))
         png_chunk(io, "IDAT", transcode(ZlibCompressor, scanlines))
         png_chunk(io, "IEND", UInt8[])
@@ -58,27 +62,35 @@ function tiff_frames(volume::Array{UInt8, 3}, plane::Union{Nothing, Symbol})
     return volume
 end
 
+# Data types of TIFF directory entries
 const TIFF_SHORT = UInt16(3)
 const TIFF_LONG = UInt16(4)
 const TIFF_RATIONAL = UInt16(5)
+
+const TIFF_MAGIC = UInt16(42)
+const TIFF_FILE_HEADER_SIZE = 8
+const TIFF_ENTRY_SIZE = 12
+const TIFF_N_ENTRIES = 13 # per page
 
 function write_tiff(path::String, frames::Array{UInt8, 3})
     height, width, n = size(frames)
     pixels = height * width
     padding = isodd(pixels) ? 1 : 0 # directories start at even offsets
-    n_entries = 13
-    directory_size = 2 + 12 * n_entries + 4 + 8
-    8 + n * (pixels + padding + directory_size) < typemax(UInt32) || fail("TIFF output is limited to 4 GB.")
+    # Number of entries (2 bytes), entries, offset of the next directory (4 bytes), and the resolution as a
+    # fraction of two 4-byte integers
+    resolution_position = 2 + TIFF_N_ENTRIES * TIFF_ENTRY_SIZE + 4
+    directory_size = resolution_position + 8
+    TIFF_FILE_HEADER_SIZE + n * (pixels + padding + directory_size) < typemax(UInt32) || fail("TIFF output is limited to 4 GB.")
     write_file(path) do io
-        write(io, "II")
-        write_le(io, UInt16(42), UInt32(8 + pixels + padding))
+        write(io, "II") # little-endian
+        write_le(io, TIFF_MAGIC, UInt32(TIFF_FILE_HEADER_SIZE + pixels + padding))
         for frame in axes(frames, 3)
             data_offset = position(io)
             write_all(io, rows(view(frames, :, :, frame)), zeros(UInt8, padding))
             directory_offset = position(io)
-            resolution_offset = directory_offset + directory_size - 8
+            resolution_offset = directory_offset + resolution_position
             next = frame == n ? 0 : directory_offset + directory_size + pixels + padding
-            write_le(io, UInt16(n_entries))
+            write_le(io, UInt16(TIFF_N_ENTRIES))
             for (tag, type, value) in (
                     (254, TIFF_LONG, n > 1 ? 2 : 0), # page of a multi-page image
                     (256, TIFF_LONG, width),
@@ -86,23 +98,32 @@ function write_tiff(path::String, frames::Array{UInt8, 3})
                     (258, TIFF_SHORT, 8), # bits per sample
                     (259, TIFF_SHORT, 1), # no compression
                     (262, TIFF_SHORT, 1), # zero is black
-                    (273, TIFF_LONG, data_offset),
+                    (273, TIFF_LONG, data_offset), # strip offset
                     (277, TIFF_SHORT, 1), # samples per pixel
                     (278, TIFF_LONG, height), # rows per strip
                     (279, TIFF_LONG, pixels), # bytes per strip
-                    (282, TIFF_RATIONAL, resolution_offset),
-                    (283, TIFF_RATIONAL, resolution_offset),
+                    (282, TIFF_RATIONAL, resolution_offset), # horizontal resolution
+                    (283, TIFF_RATIONAL, resolution_offset), # vertical resolution
                     (296, TIFF_SHORT, 1), # resolution without a unit
                 )
                 write_le(io, UInt16(tag), type, UInt32(1), UInt32(value))
             end
-            write_le(io, UInt32(next), UInt32(1), UInt32(1))
+            write_le(io, UInt32(next), UInt32(1), UInt32(1)) # resolution 1/1
         end
     end
     return nothing
 end
 
 const GIF_FRAME_DELAY = 0x0004 # in 1/100 s
+const GIF_EXTENSION = 0x21
+const GIF_GRAPHIC_CONTROL = 0xf9
+const GIF_APPLICATION = 0xff
+const GIF_IMAGE = 0x2c
+const GIF_END = 0x3b
+const GIF_COLOR_TABLE_256 = 0xf7 # global color table with 256 colors of 8 bits per channel
+const GIF_MAX_BLOCK = 255 # bytes per data block
+const GIF_COLOR_BITS = 8
+const GIF_MAX_CODES = 4096 # LZW codes have at most 12 bits
 
 save_gif(::String, data::AbstractArray) =
     fail("GIF output requires a 3D array (x, y, time) or a 4D array (x, y, 1, time). Got a $(ndims(data))D array.")
@@ -120,25 +141,26 @@ function save_gif(path::String, data::AbstractArray{<:Real, 3})
     max(height, width) <= typemax(UInt16) || fail("GIF images are limited to 65535 pixels per side.")
     write_file(path) do io
         write(io, "GIF89a")
-        write_le(io, UInt16(width), UInt16(height), 0xf7, 0x00, 0x00) # global table of 256 colors
+        write_le(io, UInt16(width), UInt16(height), GIF_COLOR_TABLE_256, 0x00, 0x00) # background color, aspect ratio
         for level in 0x00:0xff
             write_all(io, level, level, level)
         end
-        # Repeat forever
-        write_all(io, 0x21, 0xff, 0x0b, "NETSCAPE2.0", 0x03, 0x01, 0x00, 0x00, 0x00)
+        # The application extension NETSCAPE2.0 with the number of repetitions, 0 for endless
+        write_all(io, GIF_EXTENSION, GIF_APPLICATION, 0x0b, "NETSCAPE2.0", 0x03, 0x01, 0x00, 0x00, 0x00)
         for frame in axes(frames, 3)
-            write_all(io, 0x21, 0xf9, 0x04, 0x00)
-            write_le(io, GIF_FRAME_DELAY, 0x00, 0x00)
-            write(io, 0x2c)
-            write_le(io, 0x0000, 0x0000, UInt16(width), UInt16(height), 0x00, 0x08)
+            write_all(io, GIF_EXTENSION, GIF_GRAPHIC_CONTROL, 0x04, 0x00) # 4 bytes, no flags
+            write_le(io, GIF_FRAME_DELAY, 0x00, 0x00) # no transparent color, end of the extension
+            write(io, GIF_IMAGE)
+            write_le(io, 0x0000, 0x0000, UInt16(width), UInt16(height), 0x00) # position, size, no flags
+            write(io, UInt8(GIF_COLOR_BITS))
             codes = gif_lzw(rows(view(frames, :, :, frame)))
-            for first in 1:255:length(codes)
-                block = codes[first:min(first + 254, end)]
+            for first in 1:GIF_MAX_BLOCK:length(codes)
+                block = codes[first:min(first + GIF_MAX_BLOCK - 1, end)]
                 write_all(io, UInt8(length(block)), block)
             end
-            write(io, 0x00)
+            write(io, 0x00) # end of the image data
         end
-        write(io, 0x3b)
+        write(io, GIF_END)
     end
     return nothing
 end
@@ -162,12 +184,13 @@ end
 
 # LZW compression of 8-bit pixels with the variable code length of GIF
 function gif_lzw(pixels::Vector{UInt8})
-    clear = 256
-    stop = 257
+    # The codes below `clear` stand for single pixels.
+    clear = 1 << GIF_COLOR_BITS
+    stop = clear + 1
     w = BitWriter(UInt8[], 0, 0)
-    children = zeros(UInt16, 256, 4096) # code of each known string extended by one pixel, or 0
+    children = zeros(UInt16, clear, GIF_MAX_CODES) # code of each known string extended by one pixel, or 0
     next = stop + 1
-    width = 9
+    width = GIF_COLOR_BITS + 1
     write_bits!(w, clear, width)
     prefix = Int(pixels[1])
     for k in 2:length(pixels)
@@ -178,7 +201,7 @@ function gif_lzw(pixels::Vector{UInt8})
             continue
         end
         write_bits!(w, prefix, width)
-        if next < 4096
+        if next < GIF_MAX_CODES
             children[pixel + 1, prefix + 1] = next
             next > (1 << width) - 1 && (width += 1)
             next += 1
@@ -186,13 +209,13 @@ function gif_lzw(pixels::Vector{UInt8})
             write_bits!(w, clear, width)
             fill!(children, 0x0000)
             next = stop + 1
-            width = 9
+            width = GIF_COLOR_BITS + 1
         end
         prefix = pixel
     end
     write_bits!(w, prefix, width)
     # The decoder adds a string for the last code too, which can increase the code length.
-    next < 4096 && next > (1 << width) - 1 && (width += 1)
+    next < GIF_MAX_CODES && next > (1 << width) - 1 && (width += 1)
     write_bits!(w, stop, width)
     w.n > 0 && push!(w.bytes, w.buffer % UInt8)
     return w.bytes

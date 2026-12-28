@@ -13,7 +13,7 @@ exe = abspath(ARGS[1])
     command(args) = ignorestatus(addenv(Cmd([exe; args]), "JULIA_NUM_THREADS" => threads))
     function run_cli(args)
         output = IOBuffer()
-        code = run(pipeline(command(args), stdout = output)).exitcode
+        code = run(pipeline(command(args), stdout = output, stderr = output)).exitcode
         code == 0 || print(String(take!(output)))
         return code
     end

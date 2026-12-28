@@ -4,6 +4,9 @@ export main
 
 using CodecZlib: DeflateDecompressor, GzipCompressorStream, ZlibCompressor, transcode
 using GeometricMedicalPhantoms
+using JSON: JSON
+using NIfTI: NIVolume
+using OptParse
 using PrecompileTools: @compile_workload
 using ThreadingUtilities: ThreadTask
 
@@ -11,6 +14,7 @@ include("constants.jl")
 include("utils.jl")
 include("json.jl")
 include("options.jl")
+include("binary.jl")
 include("npz.jl")
 include("mat.jl")
 include("nifti.jl")
