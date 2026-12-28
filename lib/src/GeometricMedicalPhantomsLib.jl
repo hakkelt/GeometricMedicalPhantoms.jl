@@ -468,7 +468,7 @@ Base.@ccallable function gmp_create_shepp_logan_phantom_3d(
     )::Cint
     try
         ti = to_julia(unsafe_load(ti_ptr))
-        phantom = create_shepp_logan_phantom(Int(nx), Int(ny), Int(nz); ti = ti, eltype = Float32)
+        phantom = create_shepp_logan_phantom(Int(nx), Int(ny), Int(nz); ti = ti)
         n = Int(nx) * Int(ny) * Int(nz)
         GC.@preserve phantom unsafe_copyto!(out, pointer(phantom), n)
         return Cint(0)
@@ -490,7 +490,7 @@ Base.@ccallable function gmp_create_shepp_logan_phantom_2d(
         ax = axis_from_cint(axis)
         ax === nothing && return Cint(-2)
         ti = to_julia(unsafe_load(ti_ptr))
-        phantom = create_shepp_logan_phantom(Int(nx), Int(ny), ax; slice_position = Float64(slice_pos), ti = ti, eltype = Float32)
+        phantom = create_shepp_logan_phantom(Int(nx), Int(ny), ax; slice_position = Float64(slice_pos), ti = ti)
         n = Int(nx) * Int(ny)
         GC.@preserve phantom unsafe_copyto!(out, pointer(phantom), n)
         return Cint(0)
@@ -514,7 +514,7 @@ Base.@ccallable function gmp_create_tubes_phantom_3d(
     try
         tg = to_julia(unsafe_load(tg_ptr))
         ti = to_julia(unsafe_load(ti_ptr))
-        phantom = create_tubes_phantom(Int(nx), Int(ny), Int(nz); tg = tg, ti = ti, eltype = Float32)
+        phantom = create_tubes_phantom(Int(nx), Int(ny), Int(nz); tg = tg, ti = ti)
         n = Int(nx) * Int(ny) * Int(nz)
         GC.@preserve phantom unsafe_copyto!(out, pointer(phantom), n)
         return Cint(0)
@@ -537,13 +537,26 @@ Base.@ccallable function gmp_create_tubes_phantom_2d(
         ax === nothing && return Cint(-2)
         tg = to_julia(unsafe_load(tg_ptr))
         ti = to_julia(unsafe_load(ti_ptr))
-        phantom = create_tubes_phantom(Int(nx), Int(ny), ax; slice_position = Float64(slice_pos), tg = tg, ti = ti, eltype = Float32)
+        phantom = create_tubes_phantom(Int(nx), Int(ny), ax; slice_position = Float64(slice_pos), tg = tg, ti = ti)
         n = Int(nx) * Int(ny)
         GC.@preserve phantom unsafe_copyto!(out, pointer(phantom), n)
         return Cint(0)
     catch
         return Cint(-1)
     end
+end
+
+# ---------------------------------------------------------------------------
+# Optional signals helper
+# ---------------------------------------------------------------------------
+
+# Call `f` with the concrete types of the optional signals. Trimming needs calls that can be resolved
+# statically, and keyword arguments of type `Union{Nothing, ...}` prevent that.
+@inline function split_signals(f::F, r, c) where {F}
+    if r === nothing
+        return c === nothing ? f(nothing, nothing) : f(nothing, c)
+    end
+    return c === nothing ? f(r, nothing) : f(r, c)
 end
 
 # ---------------------------------------------------------------------------
@@ -593,15 +606,14 @@ Base.@ccallable function gmp_create_torso_phantom_3d(
             )
         end
 
-        phantom = create_torso_phantom(
-            Int(nx), Int(ny), Int(nz);
-            respiratory_signal = resp_signal,
-            cardiac_volumes = cardiac_volumes,
-            ti = ti,
-            eltype = Float32,
-        )
-        n = Int(nx) * Int(ny) * Int(nz) * size(phantom, 4)
-        GC.@preserve phantom unsafe_copyto!(out, pointer(phantom), n)
+        split_signals(resp_signal, cardiac_volumes) do r, c
+            phantom = create_torso_phantom(
+                Int(nx), Int(ny), Int(nz);
+                respiratory_signal = r, cardiac_volumes = c, ti = ti,
+            )
+            GC.@preserve phantom unsafe_copyto!(out, pointer(phantom), length(phantom))
+            nothing
+        end
         return Cint(0)
     catch
         return Cint(-1)
@@ -645,17 +657,15 @@ Base.@ccallable function gmp_create_torso_phantom_2d(
             )
         end
 
-        phantom = create_torso_phantom(
-            Int(nx), Int(ny), ax;
-            fov = (30, 30),
-            slice_position = Float64(slice_pos),
-            respiratory_signal = resp_signal,
-            cardiac_volumes = cardiac_volumes,
-            ti = ti,
-            eltype = Float32,
-        )
-        n = Int(nx) * Int(ny) * size(phantom, 3)
-        GC.@preserve phantom unsafe_copyto!(out, pointer(phantom), n)
+        split_signals(resp_signal, cardiac_volumes) do r, c
+            phantom = create_torso_phantom(
+                Int(nx), Int(ny), ax;
+                fov = (30, 30), slice_position = Float64(slice_pos),
+                respiratory_signal = r, cardiac_volumes = c, ti = ti,
+            )
+            GC.@preserve phantom unsafe_copyto!(out, pointer(phantom), length(phantom))
+            nothing
+        end
         return Cint(0)
     catch
         return Cint(-1)
@@ -667,7 +677,7 @@ end
 #
 # Calling the @ccallable entry points here with concrete types forces Julia to
 # specialise all downstream phantom-generation paths (eltype=Float32), which
-# improves cold-start latency of the untrimmed build.
+# improves cold-start latency.
 # ---------------------------------------------------------------------------
 let
     # --- lifecycle ---

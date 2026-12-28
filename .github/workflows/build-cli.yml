@@ -131,7 +131,7 @@ jobs:
         if: runner.os != 'Windows'
         working-directory: app
         run: |
-          tar -cjf ../${{ matrix.artifact-name }} build 
+          tar -cJf ../${{ matrix.artifact-name }} build
 
       - name: Package artifact (Windows)
         if: runner.os == 'Windows'
