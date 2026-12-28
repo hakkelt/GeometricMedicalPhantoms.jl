@@ -41,7 +41,7 @@ See [MRI Simulation with KomaMRI](komamri.md) for a guide and the limitations.
 
 ### Command-line app and shared library
 
-- The downloads are much smaller, because the code that the app and the library do not use is left out. The Linux version of the app shrinks from 284 MB to 23 MB, and that of the library from 122 MB to 21 MB.
+- The downloads are much smaller, because the code that the app and the library do not use is left out. The Linux version of the app shrinks from 284 MB to about 20 MB, and that of the library from 122 MB to about 20 MB.
 - The app writes GIF files on Windows too.
 - The `--stack` option of the tubes phantom works. It failed with an error in 1.x.
 - `geomphantoms signals respiratory` writes `.npy` files, which `--resp-signal` accepts.
