@@ -12,8 +12,7 @@ Pre-built wheels containing the compiled shared library are published to each
 [GitHub release](https://github.com/hakkelt/GeometricMedicalPhantoms.jl/releases/latest).
 Install the wheel for your platform directly with `pip`: `pip install "<path of *.whl>"`.
 
-The Linux files need glibc 2.38 or newer, for example Ubuntu 24.04 or Debian 13. `ldd --version` shows the version of a system. On older systems, install from source as described below. The number in the file name of a macOS wheel,
-such as `macosx_15_0`, is the oldest macOS version on which it can be installed.
+The Linux files need glibc 2.28 or newer, for example Debian 10, Ubuntu 20.04 or RHEL 8. The macOS files need macOS 11 or newer. On older systems, install from source as described below.
 
 ### Pure-Python stub from PyPI
 

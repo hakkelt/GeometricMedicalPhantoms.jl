@@ -48,7 +48,13 @@ class CustomBuildHook(BuildHookInterface):
         # We only need to mark the wheel as platform-specific.
         build_data["pure_python"] = False
         # The wrapper uses only ctypes, so the wheel works with every Python 3 on this platform.
-        platform_tag = next(t.platform for t in sys_tags() if "manylinux" not in t.platform and "musllinux" not in t.platform)
+        target = os.environ.get("MACOSX_DEPLOYMENT_TARGET")
+        if platform.system() == "Darwin" and target:
+            platform_tag = f"macosx_{target.replace('.', '_')}_{platform.machine()}"
+        else:
+            platform_tag = next(
+                t.platform for t in sys_tags() if not t.platform.startswith(("manylinux", "musllinux"))
+            )
         build_data["tag"] = f"py3-none-{platform_tag}"
 
     def finalize(self, version: str, build_data: dict, artifact_path: str) -> None:

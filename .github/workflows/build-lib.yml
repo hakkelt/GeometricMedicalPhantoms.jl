@@ -18,6 +18,8 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
+            # Provides glibc 2.28, so that the binaries run on older distributions.
+            container: quay.io/pypa/manylinux_2_28_x86_64
             artifact-name: geomphantoms-lib-linux-x86_64.tar.xz
             lib-name: libgeomphantoms.so
             cc: gcc
@@ -38,8 +40,11 @@ jobs:
             cc: cl
             julia-cpu-target: "generic;sandybridge,-xsaveopt,clone_all;haswell,-rdrnd,base(1);x86-64-v4,-rdrnd,base(1)"
 
+    container: ${{ matrix.container }}
+
     env:
       JULIA_CPU_TARGET: ${{ matrix.julia-cpu-target }}
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
 
     steps:
       - uses: actions/checkout@v6
@@ -64,6 +69,11 @@ jobs:
         working-directory: lib
         run: |
           julia --project=. build.jl
+
+      - name: Check system requirements
+        if: runner.os != 'Windows'
+        run: |
+          bash .github/scripts/check_system_requirements.sh lib/build
 
       - name: Verify library file exists (Unix)
         if: runner.os != 'Windows'
@@ -122,9 +132,15 @@ jobs:
       # ----------------------------------------------------------------
 
       - name: Setup Python
+        if: runner.os != 'Linux'
         uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+
+      # The container includes its own Python versions.
+      - name: Setup Python (Linux)
+        if: runner.os == 'Linux'
+        run: echo /opt/python/cp312-cp312/bin >> "$GITHUB_PATH"
 
       - name: Install Python wrapper
         run: pip install --quiet numpy
