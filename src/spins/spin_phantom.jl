@@ -87,6 +87,8 @@ function koma_phantom_hint(io::IO, exc, argtypes, kwargs)
     return nothing
 end
 
+const CM_PER_M = 100
+
 # Grid of candidate spins in cm: voxel centres of an `n`-voxel axis of length `fov`.
 spin_axis(n::Int, fov::Real, center::Real) =
     collect(Float64, range(-(n - 1) / 2, (n - 1) / 2, length = n) .* (fov / n) .+ center)
@@ -162,6 +164,6 @@ function spin_phantom(
         motion::Vector{SpinMotion{T}} = SpinMotion{T}[]
     ) where {T}
     voxels = findall(!iszero, owner)
-    x, y, z = ntuple(d -> T[axes_cm[d][I[d]] / 100 for I in voxels], Val(3))
+    x, y, z = ntuple(d -> T[axes_cm[d][I[d]] / CM_PER_M for I in voxels], Val(3))
     return SpinPhantom{T}(x, y, z, Int32[shape_tissue[owner[I]] for I in voxels], names, motion)
 end

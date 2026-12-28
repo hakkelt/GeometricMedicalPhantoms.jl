@@ -12,8 +12,9 @@ drawn ellipsoid that contains it.
 """
 function shepp_logan_spins(nx::Int, ny::Int, nz::Int; fov = (20, 20, 20), center = (0, 0, 0), eltype::Type{T} = Float32) where {T <: AbstractFloat}
     axes_cm = spin_axes((nx, ny, nz), fov, center)
-    owner, tissue = shape_owners(axes_cm, 8) do ctx
-        draw_shepp_logan_shapes!(ctx, SheppLoganIntensities((1.0:12.0)...))
+    owner, tissue = shape_owners(axes_cm, SHEPP_LOGAN_SCALE_CM) do ctx
+        # The intensity of each tissue is its index.
+        draw_shepp_logan_shapes!(ctx, SheppLoganIntensities((1.0:fieldcount(SheppLoganIntensities))...))
     end
     return spin_phantom(T, owner, tissue, axes_cm, tissue_names(SheppLoganTissueProperties))
 end
@@ -37,8 +38,9 @@ function tubes_spins(
     ) where {T <: AbstractFloat}
     n_tubes >= 1 || throw(ArgumentError("n_tubes must be at least 1, got $n_tubes"))
     axes_cm = spin_axes((nx, ny, nz), fov, center)
+    # The intensity of each tissue is its index.
     ids = TubesIntensities(outer_cylinder = 1.0, tube_wall = 2.0, tube_fillings = collect(3.0:(n_tubes + 2)))
-    owner, tissue = shape_owners(axes_cm, 10) do ctx
+    owner, tissue = shape_owners(axes_cm, TUBES_SCALE_CM) do ctx
         draw_tubes_shapes!(ctx, tg, ids)
     end
     return spin_phantom(T, owner, tissue, axes_cm, tissue_names(TubesTissueProperties, n_tubes))

@@ -57,7 +57,8 @@ function torso_spins(
 
     reference_volume = sum(extrema(lung_volume)) / 2
     unit_scales = cardiac_scales((1.0, 1.0, 1.0, 1.0))
-    ids = TissueIntensities((1.0:11.0)...)
+    # The intensity of each tissue is its index.
+    ids = TissueIntensities((1.0:fieldcount(TissueIntensities))...)
     owner, tissue = shape_owners(axes_cm, TORSO_SCALE_CM) do ctx
         draw_torso_shapes!(ctx, reference_volume, unit_scales, ids)
     end
@@ -72,7 +73,7 @@ function torso_spins(
         push!(parts, (chamber_scales[c], poses))
     end
     heart(s) = CardiacScales(unit_scales.cavity, unit_scales.wall, s)
-    push!(parts, (background, [torso_poses(reference_volume, heart(s)) for s in states(background, 2)]))
+    push!(parts, (background, [torso_poses(reference_volume, heart(s)) for s in states(background, BACKGROUND_STATES)]))
     filter!(part -> maximum(part[1]) > minimum(part[1]), parts)
 
     motion = SpinMotion{T}[]
@@ -91,12 +92,14 @@ function torso_spins(
     end
     spins = spin_phantom(T, owner, tissue, axes_cm, tissue_names(TorsoTissueProperties), motion)
     blood_inflow || return spins
-    return add_blood_inflow(spins, chamber_scales, t, ntuple(d -> fov[d] / size(owner, d) / 100, Val(3)))
+    return add_blood_inflow(spins, chamber_scales, t, ntuple(d -> fov[d] / size(owner, d) / CM_PER_M, Val(3)))
 end
 
 # Number of chamber sizes between which the displacement is interpolated. The wall is not a linear function of
 # the cavity, but with 3 states the interpolation error stays far below the voxel size.
 const CHAMBER_STATES = 3
+# The poses are linear in the size of the background.
+const BACKGROUND_STATES = 2
 
 # Heart with one chamber resized and everything else, including the background, in the reference state
 function chamber_only(chamber::Int, scale::Float64)
@@ -126,7 +129,7 @@ displacement_arrays(::Type{T}, u::Matrix{Float64}, nstates::Integer) where {T} =
 # Column `k` of the displacements, converted to meters
 function store_displacement!(fields::NTuple{3, Matrix{T}}, k::Int, u::Matrix{Float64}) where {T}
     for d in 1:3, n in axes(u, 2)
-        fields[d][n, k] = u[d, n] * TORSO_SCALE_CM / 100
+        fields[d][n, k] = u[d, n] * TORSO_SCALE_CM / CM_PER_M
     end
     return nothing
 end

@@ -98,6 +98,7 @@ function draw_heart_chambers!(ctx, heart::CardiacScales, y_offset::Real, ti::Abs
     s_rv_c = s_rv * 1.06
     s_la_c = s_la * 0.95
     s_ra_c = s_ra * 1.0
+    # Distance by which a ventricle moves away from the septum, relative to the growth of its radius
     sep_factor = 0.25
     dx_lv = sep_factor * 0.251 * (s_lv - 1.0)
     dx_rv = sep_factor * 0.209 * (s_rv - 1.0)

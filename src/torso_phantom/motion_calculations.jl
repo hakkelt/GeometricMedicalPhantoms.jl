@@ -6,7 +6,8 @@ struct CardiacScales
     background::Float64
 end
 
-# Normalized radii of the shape that encloses the heart, at the mean chamber volumes
+# Normalized radii of the shape that encloses the heart, at the mean chamber volumes. They are 1.35,
+# 1.35 * 0.8 and 1.65 times the largest radii of the wall of the left ventricle (0.251 and 0.242).
 const HEART_BACKGROUND_RADII = (0.33885, 0.27108, 0.3993)
 
 Base.@kwdef struct TorsoMotionModel

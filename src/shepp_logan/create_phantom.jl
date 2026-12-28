@@ -1,3 +1,6 @@
+# Length in cm of one unit of the normalized coordinates in which the shapes are defined
+const SHEPP_LOGAN_SCALE_CM = 8
+
 """
     create_shepp_logan_phantom(nx, ny, nz; fov=(20,20,20), ti=CTSheppLoganIntensities(), eltype=Float32, supersample=1)
     create_shepp_logan_phantom(nx, ny, axis; fov=(20,20), slice_position=0.0, ti=CTSheppLoganIntensities(), eltype=Float32, supersample=1)
@@ -30,9 +33,9 @@ function create_shepp_logan_phantom(nx::Int, ny::Int, nz::Int; fov::Tuple{<:Real
         ax_y = (range(-(ny - 1) / 2, (ny - 1) / 2, length = ny) .+ offset[2]) .* Δy
         ax_z = (range(-(nz - 1) / 2, (nz - 1) / 2, length = nz) .+ offset[3]) .* Δz
 
-        ax_xn = ax_x ./ 8
-        ax_yn = ax_y ./ 8
-        ax_zn = ax_z ./ 8
+        ax_xn = ax_x ./ SHEPP_LOGAN_SCALE_CM
+        ax_yn = ax_y ./ SHEPP_LOGAN_SCALE_CM
+        ax_zn = ax_z ./ SHEPP_LOGAN_SCALE_CM
 
         phantom = if ti isa SheppLoganIntensities{Bool}
             falses(nx, ny, nz)
@@ -67,13 +70,13 @@ function _create_shepp_logan_2d(nx::Int, ny::Int, ::Val{A}, ::Type{T}; fov, slic
     check_supersample_eltype(supersample, ti isa SheppLoganIntensities{Bool})
 
     Δ1, Δ2 = fov[1] / nx, fov[2] / ny
-    ax_3_val = slice_position ./ 8
+    ax_3_val = slice_position ./ SHEPP_LOGAN_SCALE_CM
     return render_supersampled(supersample, Val(2)) do offset
         ax_1 = (range(-(nx - 1) / 2, (nx - 1) / 2, length = nx) .+ offset[1]) .* Δ1
         ax_2 = (range(-(ny - 1) / 2, (ny - 1) / 2, length = ny) .+ offset[2]) .* Δ2
 
-        ax_1n = ax_1 ./ 8
-        ax_2n = ax_2 ./ 8
+        ax_1n = ax_1 ./ SHEPP_LOGAN_SCALE_CM
+        ax_2n = ax_2 ./ SHEPP_LOGAN_SCALE_CM
 
         phantom = if ti isa SheppLoganIntensities{Bool}
             falses(nx, ny)

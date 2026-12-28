@@ -3,6 +3,8 @@ module GeometricMedicalPhantomsKomaMRIBaseExt
 using GeometricMedicalPhantoms: GeometricMedicalPhantoms, AbstractTissueProperties, SpinMotion, SpinPhantom, tissue_list, tissue_names
 using KomaMRIBase: AllSpins, Motion, MotionList, Path, Phantom, TimeCurve, γ
 
+const PPM = 1.0e-6
+
 function GeometricMedicalPhantoms.koma_phantom(spins::SpinPhantom{T}, props::AbstractTissueProperties; B0::Union{Nothing, Real} = nothing, name::AbstractString = "phantom") where {T}
     names = tissue_names(props)
     names == spins.tissue_names || throw(
@@ -21,7 +23,7 @@ function GeometricMedicalPhantoms.koma_phantom(spins::SpinPhantom{T}, props::Abs
         name = String(name),
         x = spins.x[keep], y = spins.y[keep], z = spins.z[keep],
         ρ = values(p -> p.ρ), T1 = values(p -> p.T1), T2 = values(p -> p.T2), T2s = values(p -> p.T2s),
-        Δw = values(p -> 2π * γ * field * p.shift_ppm * 1.0e-6),
+        Δw = values(p -> 2π * γ * field * p.shift_ppm * PPM),
         motion = MotionList((koma_motion(m, keep) for m in spins.motion)...),
     )
 end
