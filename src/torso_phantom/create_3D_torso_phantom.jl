@@ -102,17 +102,24 @@ function draw_3D_torso_phantom!(phantom4d, static_image, static_bones_mask, fov,
         static_image[static_bones_indices] .= ti.bones  # Draw bones last to overlay
         phantom4d[:, :, :, 1] .= static_image
     else
-        @batch threadlocal = similar(static_image) for m in 1:nt
-            motion_params = calculate_motion_parameters(respiratory_signal[m], scales[m])
-            frame = threadlocal
-            copyto!(frame, static_image)
-            draw_dynamic_shapes!(DrawContext3D(frame, ax_xn, ax_yn, ax_zn), motion_params, ti)
-            frame[static_bones_indices] .= ti.bones  # Draw bones last to overlay
-            phantom4d[:, :, :, m] .= frame
+        # No `threadlocal` here: its closure would capture `static_image`, which fails on ARM processors.
+        nchunks = min(nt, Threads.nthreads())
+        @batch for c in 1:nchunks
+            frame = frame_buffer(static_image)
+            for m in ((c - 1) * nt ÷ nchunks + 1):(c * nt ÷ nchunks)
+                motion_params = calculate_motion_parameters(respiratory_signal[m], scales[m])
+                copyto!(frame, static_image)
+                draw_dynamic_shapes!(DrawContext3D(frame, ax_xn, ax_yn, ax_zn), motion_params, ti)
+                frame[static_bones_indices] .= ti.bones  # Draw bones last to overlay
+                phantom4d[:, :, :, m] .= frame
+            end
         end
     end
     return
 end
+
+# Polyester passes arrays as pointer-backed wrappers, for which `similar` does not return an `Array`.
+frame_buffer(image::AbstractArray{T, N}) where {T, N} = Array{T, N}(undef, size(image))
 
 """
 Helper function to define coordinate axes for phantom generation.

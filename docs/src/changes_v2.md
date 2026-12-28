@@ -49,6 +49,7 @@ See [MRI Simulation with KomaMRI](komamri.md) for a guide and the limitations.
 
 ### Fixes
 
+- Torso phantoms with a respiratory or cardiac signal no longer fail on ARM processors, such as Apple Silicon, when Julia runs with several threads.
 - Drawing a cylinder that contains no grid point no longer fails with an assertion error.
 
 ## New in 1.1

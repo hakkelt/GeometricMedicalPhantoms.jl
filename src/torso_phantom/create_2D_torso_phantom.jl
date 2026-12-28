@@ -52,13 +52,17 @@ function _render_torso_phantom_2d(nx::Int, ny::Int, ::Val{A}, eltype::Type{T}, o
         static_image[static_bones_indices] .= ti.bones  # Draw bones last to overlay
         phantom3d[:, :, 1] .= static_image
     else
-        @batch threadlocal = similar(static_image) for m in 1:nt
-            motion_params = calculate_motion_parameters(respiratory_signal[m], scales[m])
-            frame = threadlocal
-            copyto!(frame, static_image)
-            draw_dynamic_shapes!(DrawContext2D{A}(frame, ax_1n, ax_2n, ax_3_val), motion_params, ti)
-            frame[static_bones_indices] .= ti.bones  # Draw bones last to overlay
-            phantom3d[:, :, m] .= frame
+        # No `threadlocal` here: its closure would capture `static_image`, which fails on ARM processors.
+        nchunks = min(nt, Threads.nthreads())
+        @batch for c in 1:nchunks
+            frame = frame_buffer(static_image)
+            for m in ((c - 1) * nt ÷ nchunks + 1):(c * nt ÷ nchunks)
+                motion_params = calculate_motion_parameters(respiratory_signal[m], scales[m])
+                copyto!(frame, static_image)
+                draw_dynamic_shapes!(DrawContext2D{A}(frame, ax_1n, ax_2n, ax_3_val), motion_params, ti)
+                frame[static_bones_indices] .= ti.bones  # Draw bones last to overlay
+                phantom3d[:, :, m] .= frame
+            end
         end
     end
     return to_bitarray_if_mask(phantom3d, ti)
