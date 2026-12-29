@@ -84,7 +84,7 @@ Base.@ccallable function gmp_version()::Ptr{Cchar}
     return pointer(_VERSION_CSTR)
 end
 
-# threads.c defines `gmp_init`, `gmp_set_num_threads` and `gmp_get_num_threads` with these functions.
+# threads.c defines `gmp_init` and the functions for the number of threads with these functions.
 const MAX_THREADS = Threads.Atomic{Cint}(1)
 
 Base.@ccallable function gmp_julia_set_max_threads(n::Cint)::Cint
@@ -95,6 +95,10 @@ end
 
 Base.@ccallable function gmp_julia_get_max_threads()::Cint
     return MAX_THREADS[]
+end
+
+Base.@ccallable function gmp_julia_get_pool_size()::Cint
+    return Threads.nthreads()
 end
 
 # Polyester starts its worker threads with this method through a `Task`, which trimming does not follow.

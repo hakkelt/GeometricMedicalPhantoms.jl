@@ -115,6 +115,8 @@ jobs:
             -Wl,-rpath,"$PWD/../build/lib" -lm -lpthread -o thread_test
           ./thread_test
           ./thread_test single
+          ./thread_test auto
+          if [ "$RUNNER_OS" = Linux ]; then taskset -c 0,1 ./thread_test auto 2; fi
 
       - name: Compile smoke test (Windows)
         if: runner.os == 'Windows'
@@ -138,6 +140,8 @@ jobs:
           .\thread_test.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           .\thread_test.exe single
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\thread_test.exe auto
 
       # ----------------------------------------------------------------
       # Python smoke test

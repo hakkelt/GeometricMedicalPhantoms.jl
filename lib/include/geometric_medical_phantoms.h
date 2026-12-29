@@ -43,7 +43,8 @@
  * --------------
  * The first call of a gmp_* function starts the Julia runtime.  If the host
  * program calls the library from more than one thread, this first call has to
- * be gmp_init() or gmp_set_num_threads().  Otherwise, calls can block forever.
+ * be gmp_init(), gmp_set_num_threads() or gmp_set_max_threads().  Otherwise,
+ * calls can block forever.
  */
 
 #ifndef GEOMETRIC_MEDICAL_PHANTOMS_H
@@ -224,17 +225,35 @@ void gmp_cleanup(void);
  * torso phantom with motion signals.  The default is 1.
  *
  * The first call of a gmp_* function starts Julia and fixes the largest number
- * of threads.  To use several threads, call this function with that number
- * before all other gmp_* functions.  Later calls can select any number up to it.
+ * of threads.  To use several threads, call this function or
+ * gmp_set_max_threads() before all other gmp_* functions.  If n is larger than 1
+ * in this first call, the largest number is the number of cores that the process
+ * may use, or n if that is larger.  Later calls can select any number up to it.
  *
- * With several threads, Julia handles the signals SIGSEGV, SIGBUS and SIGUSR2
- * of the process.  On macOS, it also ends the process on SIGTERM and SIGQUIT.
+ * If the largest number is above 1, Julia handles the signals SIGSEGV, SIGBUS
+ * and SIGUSR2 of the process.  On macOS, it also ends the process on SIGTERM and SIGQUIT.
  * On Windows, it keeps console events such as Ctrl-C from the host program;
- * call SetConsoleCtrlHandler() after this function to receive them.
+ * call SetConsoleCtrlHandler() after the first call to receive them.
  *
  * Returns 0, or -1 if n is less than 1 or larger than the largest number.
  */
 int gmp_set_num_threads(int n);
+
+/**
+ * gmp_set_max_threads — start Julia with n as the largest number of threads.
+ *
+ * Use it instead of a first call of gmp_set_num_threads() to limit the number of
+ * threads that the process creates, or to start with one thread and use more
+ * later.  Unused threads sleep.  The number of threads in use remains 1 until
+ * gmp_set_num_threads() changes it.
+ *
+ * Returns 0, or -1 if n is less than 1, or if Julia has already started with a
+ * different largest number.
+ */
+int gmp_set_max_threads(int n);
+
+/** Returns the largest number of threads, or 0 if Julia has not started. */
+int gmp_get_max_threads(void);
 
 /** Returns the number of threads set with gmp_set_num_threads(). */
 int gmp_get_num_threads(void);

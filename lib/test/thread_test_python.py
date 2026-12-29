@@ -14,8 +14,9 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "python", "src"))
 from geometric_medical_phantoms import GMPLib, _find_lib
 
-lib = GMPLib(_find_lib(sys.argv[1]), num_threads=4)
-assert lib.num_threads == 4
+lib_path = _find_lib(sys.argv[1])
+lib = GMPLib(lib_path, max_threads=4)
+assert (lib.num_threads, lib.max_threads) == (1, 4)
 
 resp = 2.7 + 0.6 * np.sin(0.3 * np.arange(40))
 
@@ -45,6 +46,14 @@ for n in (0, 5):
     except ValueError:
         continue
     raise AssertionError(f"{n} threads are accepted")
+
+assert GMPLib(lib_path, num_threads=3, max_threads=4).num_threads == 3
+for arguments in ({"max_threads": 5}, {"max_threads": 0}, {"num_threads": 5}):
+    try:
+        GMPLib(lib_path, **arguments)
+    except ValueError:
+        continue
+    raise AssertionError(f"{arguments} is accepted")
 
 for _ in range(3):
     try:

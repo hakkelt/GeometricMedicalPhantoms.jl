@@ -401,16 +401,20 @@ void        gmp_cleanup(void);
 const char *gmp_version(void);
 int         gmp_set_num_threads(int n);
 int         gmp_get_num_threads(void);
+int         gmp_set_max_threads(int n);
+int         gmp_get_max_threads(void);
 int         gmp_signal_length(double duration, double fs);
 ```
 
 | Function | Description |
 |---|---|
-| `gmp_init()` | Starts the Julia runtime. Optional if the library is used from a single thread. If it is used from several threads, `gmp_init()` or `gmp_set_num_threads()` has to be the first call, or later calls can block forever. |
+| `gmp_init()` | Starts the Julia runtime. Optional if the library is used from a single thread. If it is used from several threads, `gmp_init()`, `gmp_set_num_threads()` or `gmp_set_max_threads()` has to be the first call, or later calls can block forever. |
 | `gmp_cleanup()` | Does nothing: the Julia runtime runs until the process ends. |
 | `gmp_version()` | Returns a null-terminated string with the package version, e.g. `"2.0.0"`. |
 | `gmp_set_num_threads(n)` | Sets the number of threads, see below. Returns `0`, or `-1` if `n` is not available. |
 | `gmp_get_num_threads()` | Returns the number of threads. |
+| `gmp_set_max_threads(n)` | Starts Julia with `n` as the largest number of threads, see below. Returns `0`, or `-1` if `n` is invalid or Julia has already started with a different number. |
+| `gmp_get_max_threads()` | Returns the largest number of threads, or `0` if Julia has not started. |
 | `gmp_signal_length(duration, fs)` | Returns the number of samples of a signal: the time points `0, 1/fs, 2/fs, …` up to `duration - 1/fs`. Returns `-1` for invalid arguments. |
 
 #### Threads
@@ -419,16 +423,26 @@ The library uses one thread by default, and `JULIA_NUM_THREADS` has no effect on
 of a torso phantom with motion signals:
 
 ```c
-gmp_set_num_threads(8);  /* before all other gmp_* functions: largest number of threads */
+gmp_set_num_threads(2);  /* before all other gmp_* functions */
 /* ... */
-gmp_set_num_threads(2);  /* any number from 1 to 8, at any time */
+gmp_set_num_threads(8);  /* any number from 1 to gmp_get_max_threads(), at any time */
 ```
 
-The first call of a `gmp_*` function starts Julia and fixes the largest number. With several threads, Julia handles the
-signals `SIGSEGV`, `SIGBUS` and `SIGUSR2` of the process, because its garbage collector needs them. The handlers of the host
-program for other signals stay in place. On macOS, however, Julia also receives them, and ends the process on `SIGTERM` and
+The first call of a `gmp_*` function starts Julia and fixes the largest number of threads:
+
+| First call | Largest number |
+|---|---|
+| `gmp_set_num_threads(n)` with `n > 1` | Number of cores that the process may use, or `n` if that is larger |
+| `gmp_set_max_threads(n)` | `n` |
+| Any other | 1 |
+
+Julia creates all of these threads at the start, and the unused ones sleep. Call `gmp_set_max_threads` first if the system
+limits the number of threads of a user, or to start with one thread and use more later.
+
+If the largest number is above 1, Julia handles the signals `SIGSEGV`, `SIGBUS` and `SIGUSR2` of the process, because its
+garbage collector needs them. The handlers of the host program for other signals stay in place. On macOS, however, Julia also receives them, and ends the process on `SIGTERM` and
 `SIGQUIT` even if the host program handles these signals. On Windows, Julia keeps console events such as Ctrl-C from the
-host program. To receive them, call `SetConsoleCtrlHandler` after `gmp_set_num_threads`.
+host program. To receive them, call `SetConsoleCtrlHandler` after the first call.
 
 ---
 

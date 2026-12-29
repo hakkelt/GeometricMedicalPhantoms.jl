@@ -419,24 +419,40 @@ class GMPLib:
         to this file (see _find_lib).
     num_threads : int, optional
         Number of threads that render the frames of a torso phantom with motion
-        signals.  The first ``GMPLib`` of a process fixes the largest number;
-        the default is 1.  See :attr:`num_threads`.
+        signals.  The default is 1.  See :attr:`num_threads`.
+    max_threads : int, optional
+        Largest value that :attr:`num_threads` can have.  The first ``GMPLib`` of
+        a process fixes it.  By default, it is 1 if that ``GMPLib`` uses one
+        thread, and otherwise the number of available cores, or ``num_threads``
+        if that is larger.
     """
 
-    def __init__(self, lib_path: Optional[str] = None, num_threads: Optional[int] = None) -> None:
+    def __init__(
+        self,
+        lib_path: Optional[str] = None,
+        num_threads: Optional[int] = None,
+        max_threads: Optional[int] = None,
+    ) -> None:
         path = lib_path or _find_lib()
         self._lib = _load_library(path)
         self._setup_signatures()
+        if max_threads is not None:
+            if self._lib.gmp_set_max_threads(max_threads) != 0:
+                raise ValueError(
+                    f"max_threads cannot be {max_threads}: it must be at least 1, and it cannot "
+                    "change after the first GMPLib of this process"
+                )
+            self._forward_console_events_if_threaded()
         if num_threads is not None:
             self.num_threads = num_threads
         self._lib.gmp_init()
+        self._forward_console_events_if_threaded()
 
     @property
     def num_threads(self) -> int:
         """Number of threads that render the frames of a torso phantom.
 
-        It can be changed at any time, but not above the largest number, which the
-        first ``GMPLib`` of the process fixes.
+        It can be changed at any time, from 1 to :attr:`max_threads`.
         """
         return self._lib.gmp_get_num_threads()
 
@@ -444,15 +460,22 @@ class GMPLib:
     def num_threads(self, n: int) -> None:
         if self._lib.gmp_set_num_threads(n) != 0:
             raise ValueError(
-                f"cannot use {n} threads: the number must be at least 1, and at most the number "
-                "of the first GMPLib of this process"
+                f"cannot use {n} threads: the number must be at least 1 and at most max_threads. "
+                "The first GMPLib of a process fixes the largest number, see its max_threads argument"
             )
-        if n > 1:
-            _forward_console_events()
+
+    @property
+    def max_threads(self) -> int:
+        """Largest value of :attr:`num_threads`, fixed for the process."""
+        return self._lib.gmp_get_max_threads()
 
     # ------------------------------------------------------------------
     # Private helpers
     # ------------------------------------------------------------------
+
+    def _forward_console_events_if_threaded(self) -> None:
+        if self.max_threads > 1:
+            _forward_console_events()
 
     def _setup_signatures(self) -> None:
         lib = self._lib
@@ -468,6 +491,12 @@ class GMPLib:
 
         lib.gmp_get_num_threads.restype  = c_int
         lib.gmp_get_num_threads.argtypes = []
+
+        lib.gmp_set_max_threads.restype  = c_int
+        lib.gmp_set_max_threads.argtypes = [c_int]
+
+        lib.gmp_get_max_threads.restype  = c_int
+        lib.gmp_get_max_threads.argtypes = []
 
         lib.gmp_signal_length.restype  = c_int
         lib.gmp_signal_length.argtypes = [c_double, c_double]
