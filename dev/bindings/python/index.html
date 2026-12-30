@@ -92,22 +92,22 @@ lib.shepp_logan_mri_default()        -&gt; SheppLoganIntensities</code></pre><hr
     physiology: CardiacPhysiology | None = None,
 ) -&gt; tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]</code></pre><p>Returns <code>(t, lv, rv, la, ra)</code> — all <code>float64</code> arrays of length <code>signal_length(duration, fs)</code>.</p><hr/><h4 id="Shepp-Logan-phantom-2"><a class="docs-heading-anchor" href="#Shepp-Logan-phantom-2">Shepp-Logan phantom</a><a class="docs-heading-anchor-permalink" href="#Shepp-Logan-phantom-2" title="Permalink"></a></h4><pre><code class="language-python hljs">lib.create_shepp_logan_phantom_3d(
     nx: int, ny: int, nz: int,
-    intensities: SheppLoganIntensities | None = None,
+    intensities: SheppLoganIntensities | SheppLoganMask | None = None,
 ) -&gt; np.ndarray   # float32, shape (nx, ny, nz), Fortran order</code></pre><pre><code class="language-python hljs">lib.create_shepp_logan_phantom_2d(
     nx: int, ny: int,
     axis: int = AXIS_AXIAL,
     slice_position: float = 0.0,
-    intensities: SheppLoganIntensities | None = None,
+    intensities: SheppLoganIntensities | SheppLoganMask | None = None,
 ) -&gt; np.ndarray   # float32, shape (nx, ny)</code></pre><hr/><h4 id="Tubes-phantom-2"><a class="docs-heading-anchor" href="#Tubes-phantom-2">Tubes phantom</a><a class="docs-heading-anchor-permalink" href="#Tubes-phantom-2" title="Permalink"></a></h4><pre><code class="language-python hljs">lib.create_tubes_phantom_3d(
     nx: int, ny: int, nz: int,
     geometry: TubesGeometry | None = None,
-    intensities: TubesIntensities | None = None,
+    intensities: TubesIntensities | TubesMask | None = None,
 ) -&gt; np.ndarray   # float32, shape (nx, ny, nz), Fortran order</code></pre><pre><code class="language-python hljs">lib.create_tubes_phantom_2d(
     nx: int, ny: int,
     axis: int = AXIS_AXIAL,
     slice_position: float = 0.0,
     geometry: TubesGeometry | None = None,
-    intensities: TubesIntensities | None = None,
+    intensities: TubesIntensities | TubesMask | None = None,
 ) -&gt; np.ndarray   # float32, shape (nx, ny)</code></pre><hr/><h4 id="Torso-phantom"><a class="docs-heading-anchor" href="#Torso-phantom">Torso phantom</a><a id="Torso-phantom-1"></a><a class="docs-heading-anchor-permalink" href="#Torso-phantom" title="Permalink"></a></h4><pre><code class="language-python hljs">lib.create_torso_phantom_3d(
     nx: int, ny: int, nz: int,
     resp_signal: np.ndarray | None = None,
@@ -115,7 +115,7 @@ lib.shepp_logan_mri_default()        -&gt; SheppLoganIntensities</code></pre><hr
     cardiac_rv: np.ndarray | None = None,
     cardiac_la: np.ndarray | None = None,
     cardiac_ra: np.ndarray | None = None,
-    tissue: TissueIntensities | None = None,
+    tissue: TissueIntensities | TissueMask | None = None,
 ) -&gt; np.ndarray   # float32, shape (nx, ny, nz) or (nx, ny, nz, n_frames)</code></pre><pre><code class="language-python hljs">lib.create_torso_phantom_2d(
     nx: int, ny: int,
     axis: int = AXIS_AXIAL,
@@ -125,5 +125,11 @@ lib.shepp_logan_mri_default()        -&gt; SheppLoganIntensities</code></pre><hr
     cardiac_rv: np.ndarray | None = None,
     cardiac_la: np.ndarray | None = None,
     cardiac_ra: np.ndarray | None = None,
-    tissue: TissueIntensities | None = None,
-) -&gt; np.ndarray   # float32, shape (nx, ny) or (nx, ny, n_frames)</code></pre><p>When any signal vector is provided, <code>n_frames</code> equals the length of that vector and a 4-D (3-D) array is returned.  All provided signal vectors must have the same length.</p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../c_cpp/">« C / C++</a><a class="docs-footer-nextpage" href="../matlab/">MATLAB »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Wednesday 30 December 2026 16:17">Wednesday 30 December 2026</span>. Using Julia version 1.13.6.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+    tissue: TissueIntensities | TissueMask | None = None,
+) -&gt; np.ndarray   # float32, shape (nx, ny) or (nx, ny, n_frames)</code></pre><p>When any signal vector is provided, <code>n_frames</code> equals the length of that vector and a 4-D (3-D) array is returned.  All provided signal vectors must have the same length.</p><hr/><h4 id="Masks"><a class="docs-heading-anchor" href="#Masks">Masks</a><a id="Masks-1"></a><a class="docs-heading-anchor-permalink" href="#Masks" title="Permalink"></a></h4><p>With a <code>SheppLoganMask</code>, <code>TubesMask</code> or <code>TissueMask</code> in place of the intensities, the methods return an array with the dtype <code>bool</code>, which is <code>True</code> for the voxels of the selected parts. The masks have the fields of the intensities. All fields are <code>False</code> by default:</p><pre><code class="language-python hljs">from geometric_medical_phantoms import GMPLib, TissueMask, TubesMask
+
+lib = GMPLib()
+lungs = lib.create_torso_phantom_3d(64, 64, 64, tissue=TissueMask(lung=True))
+second_tube = lib.create_tubes_phantom_2d(
+    128, 128, intensities=TubesMask(tube_fillings=[False, True, False, False, False, False])
+)</code></pre><p>The length of <code>tube_fillings</code> sets the number of tubes, so it has to be the same as for the phantom.</p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../c_cpp/">« C / C++</a><a class="docs-footer-nextpage" href="../matlab/">MATLAB »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Wednesday 30 December 2026 18:05">Wednesday 30 December 2026</span>. Using Julia version 1.13.6.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
