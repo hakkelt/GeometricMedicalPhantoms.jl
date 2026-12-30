@@ -35,7 +35,8 @@ function check_supported(options::PhantomOptions)
     type = options.type
     check(option::String, value, supported::Bool) =
         value === nothing || supported || fail("$option does not apply to the $type phantom")
-    check("--mask", options.mask, type != "tubes")
+    (options.intensity !== nothing) + (options.mask !== nothing) + (options.stack !== nothing) <= 1 ||
+        fail("--intensity, --mask and --stack cannot be combined")
     check("--geometry", options.geometry, type == "tubes")
     check("--stack", options.stack, type == "tubes")
     check("--resp-signal", options.resp_signal, type == "torso")

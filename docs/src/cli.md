@@ -179,9 +179,9 @@ geomphantoms phantom <type> --size <dimensions> --out <path> [options]
 | `--meta` | Metadata JSON path | String | `<out>.json` | Custom location for metadata |
 | `--no-meta` | Disable metadata output | Flag | `false` | Skips JSON sidecar creation |
 | `--intensity` | Intensity specification | String/JSON | Default preset | See [Intensity Specification](#intensity-specification) |
-| `--mask` | Mask specification | String/JSON | No masking | Shepp-Logan and torso only, see [Mask Specification](#mask-specification) |
+| `--mask` | Mask specification | String/JSON | No masking | See [Mask Specification](#mask-specification). Cannot be combined with `--intensity` |
 | `--geometry` | Geometry specification | String/JSON | Default geometry | See [Geometry Specification](#geometry-specification) |
-| `--stack` | Stack of intensity sets | String/JSON | Single intensity | See [Stack Specification](#stack-specification) |
+| `--stack` | Stack of intensity sets | String/JSON | Single intensity | See [Stack Specification](#stack-specification). Cannot be combined with `--intensity` or `--mask` |
 | `--resp-signal` | Respiratory signal file | File path | No motion | CSV, JSON, or NPY file |
 | `--cardiac-signal` | Cardiac volumes file | File path | No motion | CSV or JSON file |
 
@@ -227,7 +227,7 @@ The `--intensity` option controls tissue intensities. It accepts:
 
 #### Mask Specification
 
-The `--mask` option (Shepp-Logan and torso phantoms) applies masking to the phantom. It accepts:
+The `--mask` option creates a mask of the selected parts instead of an intensity image. It accepts:
 
 1. **JSON string**:
    ```bash
@@ -239,7 +239,11 @@ The `--mask` option (Shepp-Logan and torso phantoms) applies masking to the phan
    --mask /path/to/mask.json
    ```
 
-**Format:** JSON object with boolean values for each phantom component.
+**Format:** JSON object with the fields of the intensities and boolean values. Parts that are not given are not selected.
+
+For the tubes phantom, `tube_fillings` is an array with one value for each tube, for example
+`{"tube_fillings": [false, true, false, false, false, false]}`. Its length sets the number of tubes, which is 6 if the
+field is not given.
 
 #### Geometry Specification
 

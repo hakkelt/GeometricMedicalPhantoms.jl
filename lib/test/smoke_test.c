@@ -28,6 +28,22 @@
         }                                                        \
     } while (0)
 
+/* Whether the mask selects some voxels, and exactly those with the given intensity */
+static int same_voxels(const float *image, const bool *mask, int n, double intensity)
+{
+    int selected = 0;
+    for (int i = 0; i < n; i++) {
+        if (mask[i] != (image[i] == (float)intensity)) {
+            fprintf(stderr, "Mask differs from the phantom at element %d!\n", i);
+            return 0;
+        }
+        selected += mask[i];
+    }
+    if (selected == 0)
+        fputs("Mask is empty!\n", stderr);
+    return selected > 0;
+}
+
 int main(void)
 {
     int ret;
@@ -211,6 +227,61 @@ int main(void)
             fputs("Wrong number of threads!\n", stderr); return 1;
         }
         printf("[torso_2d] dynamic frames differ\n");
+    }
+
+    /* --- Masks ------------------------------------------------------------ */
+    {
+        enum { NX = 24, NY = 20, NZ = 16, FRAMES = 2, N = NX * NY * NZ * FRAMES };
+        static float image[N];
+        static bool mask[N];
+        const double resp[FRAMES] = {2.4, 3.0};
+
+        /* A mask selects the voxels that have the intensity of the part. */
+        GmpTissueIntensities tissue;
+        gmp_tissue_intensities_default(&tissue);
+        GmpTissueMask lung = {0};
+        lung.lung = true;
+        CHECK(gmp_create_torso_phantom_3d(NX, NY, NZ, FRAMES, resp, NULL, NULL, NULL, NULL, &tissue, image),
+              "create_torso_phantom_3d");
+        CHECK(gmp_create_torso_mask_3d(NX, NY, NZ, FRAMES, resp, NULL, NULL, NULL, NULL, &lung, mask),
+              "create_torso_mask_3d");
+        if (!same_voxels(image, mask, N, tissue.lung)) return 1;
+        CHECK(gmp_create_torso_phantom_2d(NX, NY, GMP_AXIS_CORONAL, 0.0, FRAMES, resp, NULL, NULL, NULL, NULL, &tissue, image),
+              "create_torso_phantom_2d");
+        CHECK(gmp_create_torso_mask_2d(NX, NY, GMP_AXIS_CORONAL, 0.0, FRAMES, resp, NULL, NULL, NULL, NULL, &lung, mask),
+              "create_torso_mask_2d");
+        if (!same_voxels(image, mask, NX * NY * FRAMES, tissue.lung)) return 1;
+
+        const double fillings[3] = {0.5, 0.75, 1.0};
+        const bool second[3] = {false, true, false};
+        const GmpTubesIntensities tubes = {0.25, 0.0, fillings, 3};
+        const GmpTubesMask tube = {false, false, second, 3};
+        CHECK(gmp_create_tubes_phantom_3d(NX, NY, NZ, NULL, &tubes, image), "create_tubes_phantom_3d");
+        CHECK(gmp_create_tubes_mask_3d(NX, NY, NZ, NULL, &tube, mask), "create_tubes_mask_3d");
+        if (!same_voxels(image, mask, NX * NY * NZ, fillings[1])) return 1;
+        CHECK(gmp_create_tubes_phantom_2d(NX, NY, GMP_AXIS_AXIAL, 0.0, NULL, &tubes, image), "create_tubes_phantom_2d");
+        CHECK(gmp_create_tubes_mask_2d(NX, NY, GMP_AXIS_AXIAL, 0.0, NULL, &tube, mask), "create_tubes_mask_2d");
+        if (!same_voxels(image, mask, NX * NY, fillings[1])) return 1;
+
+        /* Only the skull has the intensity 2 in the CT phantom. */
+        GmpSheppLoganMask skull = {0};
+        skull.skull = true;
+        CHECK(gmp_create_shepp_logan_phantom_3d(NX, NY, NZ, NULL, image), "create_shepp_logan_phantom_3d");
+        CHECK(gmp_create_shepp_logan_mask_3d(NX, NY, NZ, &skull, mask), "create_shepp_logan_mask_3d");
+        if (!same_voxels(image, mask, NX * NY * NZ, 2.0)) return 1;
+        CHECK(gmp_create_shepp_logan_phantom_2d(NX, NY, GMP_AXIS_AXIAL, 0.0, NULL, image), "create_shepp_logan_phantom_2d");
+        CHECK(gmp_create_shepp_logan_mask_2d(NX, NY, GMP_AXIS_AXIAL, 0.0, &skull, mask), "create_shepp_logan_mask_2d");
+        if (!same_voxels(image, mask, NX * NY, 2.0)) return 1;
+
+        if (gmp_create_shepp_logan_mask_2d(NX, NY, GMP_AXIS_AXIAL, 0.0, NULL, mask) != -1 ||
+            gmp_create_torso_mask_2d(NX, NY, 3, 0.0, 1, NULL, NULL, NULL, NULL, NULL, &lung, mask) != -2) {
+            fputs("Invalid arguments of masks are not an error!\n", stderr); return 1;
+        }
+        const GmpTubesMask no_fillings = {true, false, NULL, 6};
+        if (gmp_create_tubes_mask_2d(NX, NY, GMP_AXIS_AXIAL, 0.0, NULL, &no_fillings, mask) != -1) {
+            fputs("Missing tube_fillings are not an error!\n", stderr); return 1;
+        }
+        puts("[masks] match the phantoms");
     }
 
     puts("\n=== All smoke tests passed ===");

@@ -19,6 +19,9 @@ classdef GeometricMedicalPhantoms
 %   ti = lib.sheppLoganCtDefault();
 %   phantom = lib.createSheppLoganPhantom3D(128, 128, 128, ti);
 %
+%   % A mask is a struct with the parts to select. The result is logical.
+%   lungs = lib.createTorsoPhantom3D(64, 64, 64, 'mask', struct('lung', true));
+%
 %   phys = lib.respiratoryPhysiologyDefault();
 %   [t, sig] = lib.generateRespiratorySignal(60.0, 50.0, 15.0, phys);
 
@@ -171,40 +174,48 @@ classdef GeometricMedicalPhantoms
             ra = double(data.ra(:)');
         end
 
-        function phantom = createSheppLoganPhantom3D(obj, nx, ny, nz, ti)
+        function phantom = createSheppLoganPhantom3D(obj, nx, ny, nz, ti, mask)
             if nargin < 5; ti = []; end
+            if nargin < 6; mask = []; end
             phantom = obj.runPhantomCommand('shepp-logan', [nx, ny, nz], ...
-                'intensity', obj.structToJson(ti, obj.SL_FIELDS));
+                'intensity', obj.structToJson(ti, obj.SL_FIELDS), ...
+                'mask', mask);
         end
 
-        function slice = createSheppLoganPhantom2D(obj, nx, ny, axis, slice_pos, ti)
+        function slice = createSheppLoganPhantom2D(obj, nx, ny, axis, slice_pos, ti, mask)
             if nargin < 4 || isempty(axis); axis = obj.AXIS_AXIAL; end
             if nargin < 5 || isempty(slice_pos); slice_pos = 0.0; end
             if nargin < 6; ti = []; end
+            if nargin < 7; mask = []; end
             slice = obj.runPhantomCommand('shepp-logan', [nx, ny], ...
                 'plane', GeometricMedicalPhantoms.axisToPlane(axis), ...
                 'slice_position', slice_pos, ...
-                'intensity', obj.structToJson(ti, obj.SL_FIELDS));
+                'intensity', obj.structToJson(ti, obj.SL_FIELDS), ...
+                'mask', mask);
         end
 
-        function phantom = createTubesPhantom3D(obj, nx, ny, nz, tg, ti)
+        function phantom = createTubesPhantom3D(obj, nx, ny, nz, tg, ti, mask)
             if nargin < 5; tg = []; end
             if nargin < 6; ti = []; end
+            if nargin < 7; mask = []; end
             phantom = obj.runPhantomCommand('tubes', [nx, ny, nz], ...
                 'geometry', obj.structToJson(tg, obj.TGEOM_FIELDS), ...
-                'intensity', GeometricMedicalPhantoms.tubesIntensitiesToJson(ti));
+                'intensity', GeometricMedicalPhantoms.tubesIntensitiesToJson(ti), ...
+                'mask', mask);
         end
 
-        function slice = createTubesPhantom2D(obj, nx, ny, axis, slice_pos, tg, ti)
+        function slice = createTubesPhantom2D(obj, nx, ny, axis, slice_pos, tg, ti, mask)
             if nargin < 4 || isempty(axis); axis = obj.AXIS_AXIAL; end
             if nargin < 5 || isempty(slice_pos); slice_pos = 0.0; end
             if nargin < 6; tg = []; end
             if nargin < 7; ti = []; end
+            if nargin < 8; mask = []; end
             slice = obj.runPhantomCommand('tubes', [nx, ny], ...
                 'plane', GeometricMedicalPhantoms.axisToPlane(axis), ...
                 'slice_position', slice_pos, ...
                 'geometry', obj.structToJson(tg, obj.TGEOM_FIELDS), ...
-                'intensity', GeometricMedicalPhantoms.tubesIntensitiesToJson(ti));
+                'intensity', GeometricMedicalPhantoms.tubesIntensitiesToJson(ti), ...
+                'mask', mask);
         end
 
         function phantom = createTorsoPhantom3D(obj, nx, ny, nz, varargin)
@@ -215,11 +226,15 @@ classdef GeometricMedicalPhantoms
             addParameter(p, 'cardiac_la', []);
             addParameter(p, 'cardiac_ra', []);
             addParameter(p, 'tissue', []);
+            addParameter(p, 'mask', []);
             parse(p, varargin{:});
 
-            phantom = obj.runTorsoCommand([nx, ny, nz], [], 0.0, ...
-                p.Results.resp_signal, p.Results.cardiac_lv, p.Results.cardiac_rv, ...
-                p.Results.cardiac_la, p.Results.cardiac_ra, p.Results.tissue);
+            phantom = obj.runPhantomCommand('torso', [nx, ny, nz], ...
+                'intensity', obj.structToJson(p.Results.tissue, obj.TISSUE_FIELDS), ...
+                'mask', p.Results.mask, ...
+                'resp_signal', double(p.Results.resp_signal(:)'), ...
+                'cardiac_signal', GeometricMedicalPhantoms.makeCardiacPayload( ...
+                p.Results.cardiac_lv, p.Results.cardiac_rv, p.Results.cardiac_la, p.Results.cardiac_ra));
         end
 
         function phantom = createTorsoPhantom2D(obj, nx, ny, axis, slice_pos, varargin)
@@ -233,11 +248,17 @@ classdef GeometricMedicalPhantoms
             addParameter(p, 'cardiac_la', []);
             addParameter(p, 'cardiac_ra', []);
             addParameter(p, 'tissue', []);
+            addParameter(p, 'mask', []);
             parse(p, varargin{:});
 
-            phantom = obj.runTorsoCommand([nx, ny], GeometricMedicalPhantoms.axisToPlane(axis), slice_pos, ...
-                p.Results.resp_signal, p.Results.cardiac_lv, p.Results.cardiac_rv, ...
-                p.Results.cardiac_la, p.Results.cardiac_ra, p.Results.tissue);
+            phantom = obj.runPhantomCommand('torso', [nx, ny], ...
+                'plane', GeometricMedicalPhantoms.axisToPlane(axis), ...
+                'slice_position', slice_pos, ...
+                'intensity', obj.structToJson(p.Results.tissue, obj.TISSUE_FIELDS), ...
+                'mask', p.Results.mask, ...
+                'resp_signal', double(p.Results.resp_signal(:)'), ...
+                'cardiac_signal', GeometricMedicalPhantoms.makeCardiacPayload( ...
+                p.Results.cardiac_lv, p.Results.cardiac_rv, p.Results.cardiac_la, p.Results.cardiac_ra));
         end
 
     end
@@ -269,7 +290,10 @@ classdef GeometricMedicalPhantoms
             addParameter(p, 'plane', '');
             addParameter(p, 'slice_position', []);
             addParameter(p, 'intensity', []);
+            addParameter(p, 'mask', []);
             addParameter(p, 'geometry', []);
+            addParameter(p, 'resp_signal', []);
+            addParameter(p, 'cardiac_signal', []);
             parse(p, varargin{:});
 
             out_path = GeometricMedicalPhantoms.tempPath('.mat');
@@ -282,48 +306,13 @@ classdef GeometricMedicalPhantoms
             if ~isempty(p.Results.slice_position)
                 args = [args, {'--slice-position', GeometricMedicalPhantoms.numToCli(p.Results.slice_position)}]; %#ok<AGROW>
             end
-            if ~isempty(p.Results.intensity)
-                intensity_path = GeometricMedicalPhantoms.writeJsonTemp(p.Results.intensity, '.json');
-                temp_paths{end+1} = intensity_path; %#ok<AGROW>
-                args = [args, {'--intensity', intensity_path}]; %#ok<AGROW>
-            end
-            if ~isempty(p.Results.geometry)
-                geometry_path = GeometricMedicalPhantoms.writeJsonTemp(p.Results.geometry, '.json');
-                temp_paths{end+1} = geometry_path; %#ok<AGROW>
-                args = [args, {'--geometry', geometry_path}]; %#ok<AGROW>
-            end
-
-            cleanup = onCleanup(@() GeometricMedicalPhantoms.cleanupPaths(temp_paths)); %#ok<NASGU>
-            obj.runCli(args);
-            phantom = GeometricMedicalPhantoms.readPhantomOutput(out_path);
-        end
-
-        function phantom = runTorsoCommand(obj, size_vec, plane, slice_pos, resp_signal, cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra, tissue)
-            out_path = GeometricMedicalPhantoms.tempPath('.mat');
-            temp_paths = {out_path};
-            args = {'phantom', 'torso', '--size', GeometricMedicalPhantoms.sizeToCli(size_vec), '--format', 'mat', '--no-meta', '--out', out_path};
-
-            if ~isempty(tissue)
-                tissue_path = GeometricMedicalPhantoms.writeJsonTemp(obj.structToJson(tissue, obj.TISSUE_FIELDS), '.json');
-                temp_paths{end + 1} = tissue_path; %#ok<AGROW>
-                args = [args, {'--intensity', tissue_path}]; %#ok<AGROW>
-            end
-
-            if ~isempty(plane)
-                args = [args, {'--plane', plane, '--slice-position', GeometricMedicalPhantoms.numToCli(slice_pos)}]; %#ok<AGROW>
-            end
-
-            if ~isempty(resp_signal)
-                resp_path = GeometricMedicalPhantoms.writeJsonTemp(double(resp_signal(:)'), '.json');
-                temp_paths{end+1} = resp_path; %#ok<AGROW>
-                args = [args, {'--resp-signal', resp_path}]; %#ok<AGROW>
-            end
-
-            cardiac = GeometricMedicalPhantoms.makeCardiacPayload(cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra);
-            if ~isempty(cardiac)
-                card_path = GeometricMedicalPhantoms.writeJsonTemp(cardiac, '.json');
-                temp_paths{end+1} = card_path; %#ok<AGROW>
-                args = [args, {'--cardiac-signal', card_path}]; %#ok<AGROW>
+            for name = {'intensity', 'mask', 'geometry', 'resp_signal', 'cardiac_signal'}
+                value = p.Results.(name{1});
+                if ~isempty(value)
+                    path = GeometricMedicalPhantoms.writeJsonTemp(value, '.json');
+                    temp_paths{end+1} = path; %#ok<AGROW>
+                    args = [args, {['--', strrep(name{1}, '_', '-')], path}]; %#ok<AGROW>
+                end
             end
 
             cleanup = onCleanup(@() GeometricMedicalPhantoms.cleanupPaths(temp_paths)); %#ok<NASGU>

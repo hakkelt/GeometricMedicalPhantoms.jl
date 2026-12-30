@@ -5,7 +5,7 @@ Pure-ctypes Python bindings for the GeometricMedicalPhantoms shared library.
 
 Usage example::
 
-    from geometric_medical_phantoms import GMPLib
+    from geometric_medical_phantoms import GMPLib, TissueMask
     import numpy as np
 
     lib = GMPLib("path/to/build/lib/libgeomphantoms.so")  # .dylib / .dll on other platforms
@@ -22,6 +22,9 @@ Usage example::
     ti = lib.tissue_intensities_default()
     torso = lib.create_torso_phantom_3d(64, 64, 64, resp_signal=sig, tissue=ti)
 
+    # Mask of the lungs (dtype bool)
+    lungs = lib.create_torso_phantom_3d(64, 64, 64, tissue=TissueMask(lung=True))
+
 The library data layout uses column-major (Fortran/Julia) order in memory.
 numpy arrays returned by this module follow that convention: the first index
 varies fastest.  For conventional (C-order) access transpose as needed.
@@ -34,9 +37,9 @@ import os
 import platform
 import signal
 import sys
-from ctypes import POINTER, c_double, c_float, c_int, c_char_p
+from ctypes import POINTER, c_bool, c_double, c_float, c_int, c_char_p
 from dataclasses import astuple, dataclass, field
-from typing import Optional, Tuple
+from typing import Optional, Tuple, Union
 
 import numpy as np
 
@@ -246,6 +249,23 @@ class _SheppLoganIntensities(ctypes.Structure):
     ]
 
 
+class _TissueMask(ctypes.Structure):
+    _fields_ = [(name, c_bool) for name, _ in _TissueIntensities._fields_]
+
+
+class _TubesMask(ctypes.Structure):
+    _fields_ = [
+        ("outer_cylinder", c_bool),
+        ("tube_wall",      c_bool),
+        ("tube_fillings",  POINTER(c_bool)),
+        ("n_tubes",        c_int),
+    ]
+
+
+class _SheppLoganMask(ctypes.Structure):
+    _fields_ = [(name, c_bool) for name, _ in _SheppLoganIntensities._fields_]
+
+
 # ---------------------------------------------------------------------------
 # Public dataclasses (user-facing)
 #
@@ -404,6 +424,66 @@ AXIS_CORONAL  = 1
 AXIS_SAGITTAL = 2
 
 
+@dataclass
+class TissueMask:
+    """Selects tissues of the torso phantom."""
+
+    lung: bool = False
+    heart: bool = False
+    vessels_blood: bool = False
+    bones: bool = False
+    liver: bool = False
+    stomach: bool = False
+    body: bool = False
+    lv_blood: bool = False
+    rv_blood: bool = False
+    la_blood: bool = False
+    ra_blood: bool = False
+
+    def _to_c(self) -> _TissueMask:
+        return _TissueMask(*astuple(self))
+
+
+@dataclass
+class TubesMask:
+    """Selects parts of the tubes phantom.
+
+    The number of tubes is the length of ``tube_fillings``, so it has to be the same
+    as in the :class:`TubesIntensities` of the phantom that the mask belongs to.
+    """
+
+    outer_cylinder: bool = False
+    tube_wall: bool = False
+    tube_fillings: list = field(default_factory=lambda: [False] * 6)
+
+    def _to_c(self):
+        """Returns (struct, backing_array) — keep both alive during the call."""
+        n = len(self.tube_fillings)
+        arr = (c_bool * n)(*self.tube_fillings)
+        return _TubesMask(self.outer_cylinder, self.tube_wall, arr, n), arr
+
+
+@dataclass
+class SheppLoganMask:
+    """Selects ellipsoids of the Shepp-Logan phantom."""
+
+    skull: bool = False
+    brain: bool = False
+    right_big: bool = False
+    left_big: bool = False
+    top: bool = False
+    middle_high: bool = False
+    bottom_left: bool = False
+    middle_low: bool = False
+    bottom_center: bool = False
+    bottom_right: bool = False
+    extra_1: bool = False
+    extra_2: bool = False
+
+    def _to_c(self) -> _SheppLoganMask:
+        return _SheppLoganMask(*astuple(self))
+
+
 # ---------------------------------------------------------------------------
 # Main wrapper class
 # ---------------------------------------------------------------------------
@@ -539,50 +619,38 @@ class GMPLib:
             POINTER(c_double), POINTER(c_double), c_int,
         ]
 
-        lib.gmp_create_shepp_logan_phantom_3d.restype  = c_int
-        lib.gmp_create_shepp_logan_phantom_3d.argtypes = [
-            c_int, c_int, c_int,
-            POINTER(_SheppLoganIntensities), POINTER(c_float),
-        ]
-
-        lib.gmp_create_shepp_logan_phantom_2d.restype  = c_int
-        lib.gmp_create_shepp_logan_phantom_2d.argtypes = [
-            c_int, c_int, c_int, c_double,
-            POINTER(_SheppLoganIntensities), POINTER(c_float),
-        ]
-
-        lib.gmp_create_tubes_phantom_3d.restype  = c_int
-        lib.gmp_create_tubes_phantom_3d.argtypes = [
-            c_int, c_int, c_int,
-            POINTER(_TubesGeometry), POINTER(_TubesIntensities), POINTER(c_float),
-        ]
-
-        lib.gmp_create_tubes_phantom_2d.restype  = c_int
-        lib.gmp_create_tubes_phantom_2d.argtypes = [
-            c_int, c_int, c_int, c_double,
-            POINTER(_TubesGeometry), POINTER(_TubesIntensities), POINTER(c_float),
-        ]
-
-        lib.gmp_create_torso_phantom_3d.restype  = c_int
-        lib.gmp_create_torso_phantom_3d.argtypes = [
-            c_int, c_int, c_int, c_int,
-            POINTER(c_double), POINTER(c_double), POINTER(c_double),
-            POINTER(c_double), POINTER(c_double),
-            POINTER(_TissueIntensities), POINTER(c_float),
-        ]
-
-        lib.gmp_create_torso_phantom_2d.restype  = c_int
-        lib.gmp_create_torso_phantom_2d.argtypes = [
-            c_int, c_int, c_int, c_double, c_int,
-            POINTER(c_double), POINTER(c_double), POINTER(c_double),
-            POINTER(c_double), POINTER(c_double),
-            POINTER(_TissueIntensities), POINTER(c_float),
-        ]
+        # The functions for masks take a mask instead of the intensities and write bool values.
+        sizes = {"3d": [c_int, c_int, c_int], "2d": [c_int, c_int, c_int, c_double]}
+        signals = [c_int] + [POINTER(c_double)] * 5
+        for kind, value, shepp_logan, tubes, torso in (
+            ("phantom", c_float, _SheppLoganIntensities, _TubesIntensities, _TissueIntensities),
+            ("mask", c_bool, _SheppLoganMask, _TubesMask, _TissueMask),
+        ):
+            for dims, size in sizes.items():
+                for phantom, arguments in (
+                    ("shepp_logan", [POINTER(shepp_logan)]),
+                    ("tubes", [POINTER(_TubesGeometry), POINTER(tubes)]),
+                    ("torso", signals + [POINTER(torso)]),
+                ):
+                    function = getattr(lib, f"gmp_create_{phantom}_{kind}_{dims}")
+                    function.restype = c_int
+                    function.argtypes = size + arguments + [POINTER(value)]
 
     @staticmethod
     def _check(ret: int, name: str) -> None:
         if ret != 0:
             raise RuntimeError(f"{name} returned error code {ret}")
+
+    def _create(self, phantom: str, dims: str, shape: tuple, parts: ctypes.Structure, *args) -> np.ndarray:
+        """Call gmp_create_<phantom>_<phantom or mask>_<dims> with the intensities or the mask and a new array."""
+        is_mask = isinstance(parts, (_SheppLoganMask, _TubesMask, _TissueMask))
+        kind, dtype = ("mask", np.bool_) if is_mask else ("phantom", np.float32)
+        name = f"gmp_create_{phantom}_{kind}_{dims}"
+        array = np.empty(shape, dtype=dtype, order="F")
+        function = getattr(self._lib, name)
+        ret = function(*args, ctypes.byref(parts), array.ctypes.data_as(function.argtypes[-1]))
+        self._check(ret, name)
+        return array
 
     @staticmethod
     def _read_default(filler, struct_type, dataclass_type):
@@ -712,7 +780,9 @@ class GMPLib:
         return tuple(bufs)  # type: ignore[return-value]
 
     # ------------------------------------------------------------------
-    # Shepp-Logan phantom
+    # Phantoms
+    #
+    # With a mask in place of the intensities, the result has the dtype bool.
     # ------------------------------------------------------------------
 
     def create_shepp_logan_phantom_3d(
@@ -720,18 +790,14 @@ class GMPLib:
         nx: int,
         ny: int,
         nz: int,
-        intensities: Optional[SheppLoganIntensities] = None,
+        intensities: Union[SheppLoganIntensities, SheppLoganMask, None] = None,
     ) -> np.ndarray:
-        """Create a 3-D Shepp-Logan phantom.  Returns array of shape (nx, ny, nz)."""
+        """Create a 3-D Shepp-Logan phantom or mask.  Returns array of shape (nx, ny, nz)."""
         ti = (intensities or SheppLoganIntensities.ct_default())._to_c()
-        buf = np.empty(nx * ny * nz, dtype=np.float32)
-        ret = self._lib.gmp_create_shepp_logan_phantom_3d(
-            c_int(nx), c_int(ny), c_int(nz),
-            ctypes.byref(ti),
-            buf.ctypes.data_as(POINTER(c_float)),
+        return self._create(
+            "shepp_logan", "3d", (nx, ny, nz), ti,
+            nx, ny, nz,
         )
-        self._check(ret, "gmp_create_shepp_logan_phantom_3d")
-        return buf.reshape((nx, ny, nz), order="F")
 
     def create_shepp_logan_phantom_2d(
         self,
@@ -739,22 +805,14 @@ class GMPLib:
         ny: int,
         axis: int = AXIS_AXIAL,
         slice_position: float = 0.0,
-        intensities: Optional[SheppLoganIntensities] = None,
+        intensities: Union[SheppLoganIntensities, SheppLoganMask, None] = None,
     ) -> np.ndarray:
-        """Create a 2-D Shepp-Logan slice.  Returns array of shape (nx, ny)."""
+        """Create a 2-D Shepp-Logan slice or its mask.  Returns array of shape (nx, ny)."""
         ti = (intensities or SheppLoganIntensities.ct_default())._to_c()
-        buf = np.empty(nx * ny, dtype=np.float32)
-        ret = self._lib.gmp_create_shepp_logan_phantom_2d(
-            c_int(nx), c_int(ny), c_int(axis), c_double(slice_position),
-            ctypes.byref(ti),
-            buf.ctypes.data_as(POINTER(c_float)),
+        return self._create(
+            "shepp_logan", "2d", (nx, ny), ti,
+            nx, ny, axis, slice_position,
         )
-        self._check(ret, "gmp_create_shepp_logan_phantom_2d")
-        return buf.reshape((nx, ny), order="F")
-
-    # ------------------------------------------------------------------
-    # Tubes phantom
-    # ------------------------------------------------------------------
 
     def create_tubes_phantom_3d(
         self,
@@ -762,19 +820,15 @@ class GMPLib:
         ny: int,
         nz: int,
         geometry: Optional[TubesGeometry] = None,
-        intensities: Optional[TubesIntensities] = None,
+        intensities: Union[TubesIntensities, TubesMask, None] = None,
     ) -> np.ndarray:
-        """Create a 3-D tubes phantom.  Returns array of shape (nx, ny, nz)."""
+        """Create a 3-D tubes phantom or mask.  Returns array of shape (nx, ny, nz)."""
         tg = (geometry or TubesGeometry())._to_c()
-        ti, ti_arr = (intensities or TubesIntensities())._to_c()
-        buf = np.empty(nx * ny * nz, dtype=np.float32)
-        ret = self._lib.gmp_create_tubes_phantom_3d(
-            c_int(nx), c_int(ny), c_int(nz),
-            ctypes.byref(tg), ctypes.byref(ti),
-            buf.ctypes.data_as(POINTER(c_float)),
+        ti, _ti_arr = (intensities or TubesIntensities())._to_c()
+        return self._create(
+            "tubes", "3d", (nx, ny, nz), ti,
+            nx, ny, nz, ctypes.byref(tg),
         )
-        self._check(ret, "gmp_create_tubes_phantom_3d")
-        return buf.reshape((nx, ny, nz), order="F")
 
     def create_tubes_phantom_2d(
         self,
@@ -783,23 +837,15 @@ class GMPLib:
         axis: int = AXIS_AXIAL,
         slice_position: float = 0.0,
         geometry: Optional[TubesGeometry] = None,
-        intensities: Optional[TubesIntensities] = None,
+        intensities: Union[TubesIntensities, TubesMask, None] = None,
     ) -> np.ndarray:
-        """Create a 2-D tubes phantom slice.  Returns array of shape (nx, ny)."""
+        """Create a 2-D tubes phantom slice or its mask.  Returns array of shape (nx, ny)."""
         tg = (geometry or TubesGeometry())._to_c()
-        ti, ti_arr = (intensities or TubesIntensities())._to_c()
-        buf = np.empty(nx * ny, dtype=np.float32)
-        ret = self._lib.gmp_create_tubes_phantom_2d(
-            c_int(nx), c_int(ny), c_int(axis), c_double(slice_position),
-            ctypes.byref(tg), ctypes.byref(ti),
-            buf.ctypes.data_as(POINTER(c_float)),
+        ti, _ti_arr = (intensities or TubesIntensities())._to_c()
+        return self._create(
+            "tubes", "2d", (nx, ny), ti,
+            nx, ny, axis, slice_position, ctypes.byref(tg),
         )
-        self._check(ret, "gmp_create_tubes_phantom_2d")
-        return buf.reshape((nx, ny), order="F")
-
-    # ------------------------------------------------------------------
-    # Torso phantom
-    # ------------------------------------------------------------------
 
     def create_torso_phantom_3d(
         self,
@@ -811,28 +857,21 @@ class GMPLib:
         cardiac_rv: Optional[np.ndarray] = None,
         cardiac_la: Optional[np.ndarray] = None,
         cardiac_ra: Optional[np.ndarray] = None,
-        tissue: Optional[TissueIntensities] = None,
+        tissue: Union[TissueIntensities, TissueMask, None] = None,
     ) -> np.ndarray:
         """
-        Create a 3-D (or 4-D) torso phantom.
+        Create a 3-D (or 4-D) torso phantom or mask.
 
         If resp_signal / cardiac_* are provided, the output has shape
         (nx, ny, nz, n_frames); otherwise (nx, ny, nz, 1) for a static phantom.
         """
         ti = (tissue or TissueIntensities())._to_c()
-
         nf, signals = self._signal_args(resp_signal, cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra)
         signal_ptrs = [None if a is None else a.ctypes.data_as(POINTER(c_double)) for a in signals]
-
-        buf = np.empty(nx * ny * nz * nf, dtype=np.float32)
-        ret = self._lib.gmp_create_torso_phantom_3d(
-            c_int(nx), c_int(ny), c_int(nz), c_int(nf),
-            *signal_ptrs,
-            ctypes.byref(ti),
-            buf.ctypes.data_as(POINTER(c_float)),
+        return self._create(
+            "torso", "3d", (nx, ny, nz, nf), ti,
+            nx, ny, nz, nf, *signal_ptrs,
         )
-        self._check(ret, "gmp_create_torso_phantom_3d")
-        return buf.reshape((nx, ny, nz, nf), order="F")
 
     def create_torso_phantom_2d(
         self,
@@ -845,25 +884,17 @@ class GMPLib:
         cardiac_rv: Optional[np.ndarray] = None,
         cardiac_la: Optional[np.ndarray] = None,
         cardiac_ra: Optional[np.ndarray] = None,
-        tissue: Optional[TissueIntensities] = None,
+        tissue: Union[TissueIntensities, TissueMask, None] = None,
     ) -> np.ndarray:
         """
-        Create a 2-D torso phantom slice (or 3-D with time).
+        Create a 2-D torso phantom slice (or 3-D with time), or its mask.
 
         Returns shape (nx, ny, n_frames) where n_frames >= 1.
         """
         ti = (tissue or TissueIntensities())._to_c()
-
         nf, signals = self._signal_args(resp_signal, cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra)
         signal_ptrs = [None if a is None else a.ctypes.data_as(POINTER(c_double)) for a in signals]
-
-        buf = np.empty(nx * ny * nf, dtype=np.float32)
-        ret = self._lib.gmp_create_torso_phantom_2d(
-            c_int(nx), c_int(ny), c_int(axis), c_double(slice_position),
-            c_int(nf),
-            *signal_ptrs,
-            ctypes.byref(ti),
-            buf.ctypes.data_as(POINTER(c_float)),
+        return self._create(
+            "torso", "2d", (nx, ny, nf), ti,
+            nx, ny, axis, slice_position, nf, *signal_ptrs,
         )
-        self._check(ret, "gmp_create_torso_phantom_2d")
-        return buf.reshape((nx, ny, nf), order="F")

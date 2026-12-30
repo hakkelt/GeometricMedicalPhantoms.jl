@@ -4,11 +4,12 @@ This page lists the changes between versions 1.0.0 and 2.0.0 that matter to user
 
 ## Upgrading
 
-No function was removed or renamed in 2.0. The major version was increased because the images of torso phantoms with a cardiac signal differ from those of 1.x.
+The major version was increased because the images of torso phantoms with a cardiac signal differ from those of 1.x. The only removed function is `gmp_cleanup` of the C library, which had no effect. Delete the calls of it.
 
 | Upgrading from | What to check |
 |----------------|---------------|
-| Any 1.x version | Torso phantoms with several frames and `cardiac_volumes` changed (see [Heart and lung volumes](@ref)). Regenerate stored reference images. All other images are the same as in 1.1. |
+| Any 1.x version | Torso phantoms with several frames and `cardiac_volumes` changed (see [Heart and lung volumes](@ref)). Regenerate stored reference images. Except for tubes phantoms with a single tube, all other images are the same as in 1.1. |
+| Any 1.x version | `TubesMask()` selects no part by default, like the masks of the other phantoms. It selected all parts in 1.x. Pass the parts to select, for example `TubesMask(outer_cylinder = true, tube_wall = true, tube_fillings = fill(true, 6))`. |
 | 1.0.2 or older | `generate_cardiac_signals` varies the heart rate by 3 % by default. For a constant heart rate, pass `physiology = CardiacPhysiology(hr_var_amp = 0.0)`. |
 | 1.0.1 or older | The keyword `fovs` of the `create_*_phantom` functions is now called `fov`. |
 | 1.0.0 | The anatomy of the torso changed, including the position of the liver and the stomach, so all torso images differ. |
@@ -47,11 +48,13 @@ See [MRI Simulation with KomaMRI](komamri.md) for a guide and the limitations.
 - `geomphantoms signals respiratory` writes `.npy` files, which `--resp-signal` accepts.
 - An invalid command line exits with code 2 instead of 1, the names of options cannot be shortened, and an option cannot be repeated. Errors and help are written to stderr. Without arguments, the app shows the help and exits with code 0.
 - Masks are stored as 8-bit integers in NIfTI files instead of single bits, which few programs can read.
-- An option that does not apply to the phantom, such as `--mask` for the tubes phantom, is an error. It was ignored in 1.x.
+- `--mask` works for the tubes phantom too. It was ignored in 1.x.
+- An option that does not apply to the phantom, such as `--stack` for the torso phantom, is an error. It was ignored in 1.x. Only one of `--intensity`, `--mask` and `--stack` can be given.
 - The Linux files need glibc 2.28 instead of 2.38, and the macOS files need macOS 11. This also applies to the shared library and the Python wheels.
 
 ### Language bindings
 
+- C, Python and MATLAB: masks of all phantoms. See the [C](bindings/c_cpp.md), [Python](bindings/python.md) and [MATLAB](bindings/matlab.md) pages.
 - C and Python: several threads can render the frames of a torso phantom, see `gmp_set_num_threads` for [C](bindings/c_cpp.md) and `num_threads` for [Python](bindings/python.md). The default is one thread, and the number can change between calls. In Julia, the `max_threads` keyword of [`create_torso_phantom`](@ref) limits the number of threads.
 - C: the parameter structs can be `NULL` to use the defaults, as documented, and passing only some of the four chamber volumes is an error. Both crashed in 1.x. Several frames without a signal, and an invalid duration or sampling frequency in `gmp_signal_length`, are errors too.
 - C and Python: the library no longer blocks forever if it is started in one thread and used in another one. C programs have to call `gmp_init` first for this.
@@ -62,6 +65,8 @@ See [MRI Simulation with KomaMRI](komamri.md) for a guide and the limitations.
 ### Fixes
 
 - Torso phantoms with a respiratory or cardiac signal no longer fail on ARM processors, such as Apple Silicon, when Julia runs with several threads.
+- A tubes phantom with a single tube contains the tube, in the center of the outer cylinder. The tube had no volume in 1.x, so it was missing.
+- [`create_tubes_phantom`](@ref) returns `Bool` values for a vector of masks, as for a single mask, instead of numbers.
 - Empty motion signals, and `supersample > 1` with a stack of masks or an integer element type, are rejected with a clear error.
 - Drawing a cylinder that contains no grid point no longer fails with an assertion error.
 
