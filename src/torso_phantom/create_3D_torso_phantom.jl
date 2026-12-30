@@ -52,41 +52,26 @@ function create_torso_phantom(nx::Int = 128, ny::Int = 128, nz::Int = 128; fov =
     fov_cm = check_grid((nx, ny, nz), fov)
     max_threads >= 1 || throw(ArgumentError("max_threads must be at least 1"))
     signal, volumes, nt = setup_and_validate_motion_signals(respiratory_signal, cardiac_volumes)
-    check_supersample_eltype(supersample, ti isa TissueIntensities{Bool}, T)
+    scales = precompute_cardiac_scales(volumes, nt)
+    check_supersample_eltype(supersample, has_mask(ti), T)
 
     # 2) Allocate output phantom array
     phantom4d = render_supersampled(supersample, Val(3)) do offset
-        frames, static_image = preallocate_phantom_array(nx, ny, nz, nt, T, ti)
+        E = phantom_eltype(ti, T)
+        frames, static_image = Array{E}(undef, nx, ny, nz, nt), zeros(E, nx, ny, nz)
         static_bones_mask = fill(false, nx, ny, nz)
-        draw_3D_torso_phantom!(frames, static_image, static_bones_mask, fov_cm, ti, signal, volumes, offset; max_threads)
+        draw_3D_torso_phantom!(frames, static_image, static_bones_mask, fov_cm, ti, signal, scales, offset; max_threads)
         frames
     end
     is_static = isnothing(respiratory_signal) && isnothing(cardiac_volumes)
     return to_bitarray_if_mask(is_static ? reshape(phantom4d, nx, ny, nz) : phantom4d, ti)
 end
 
-function preallocate_phantom_array(nx, ny, nz, nt, ::Type{T}, ::TissueIntensities{Bool}) where {T}
-    return Array{Bool, 4}(undef, nx, ny, nz, nt), fill(false, nx, ny, nz)
-end
-
-function preallocate_phantom_array(nx, ny, nz, nt, ::Type{T}, ::TissueIntensities) where {T}
-    return Array{T, 4}(undef, nx, ny, nz, nt), zeros(T, nx, ny, nz)
-end
-
-function to_bitarray_if_mask(phantom, ::TissueIntensities{Bool})
-    return BitArray(phantom)
-end
-
-function to_bitarray_if_mask(phantom, ::TissueIntensities)
-    return phantom
-end
-
-function draw_3D_torso_phantom!(phantom4d, static_image, static_bones_mask, fov, ti, respiratory_signal, cardiac_volumes, offset = (0.0, 0.0, 0.0); max_threads = Threads.nthreads())
-    # 3) Setup motion signals and parameters
+# `signal` and `scales` hold the lung volume and the scales of the heart in every frame.
+function draw_3D_torso_phantom!(phantom4d, static_image, static_bones_mask, fov, ti, signal, scales, offset = (0.0, 0.0, 0.0); max_threads = Threads.nthreads())
+    # 3) Define axes
     nx, ny, nz, nt = size(phantom4d)
     ax_xn, ax_yn, ax_zn = define_phantom_axes(nx, ny, nz, fov, offset)
-    respiratory_signal, cardiac_volumes, nt = setup_and_validate_motion_signals(respiratory_signal, cardiac_volumes)
-    scales = precompute_cardiac_scales(cardiac_volumes, nt)
 
     # 4) Draw static structures once
     ctx = DrawContext3D(static_image, ax_xn, ax_yn, ax_zn)
@@ -97,7 +82,7 @@ function draw_3D_torso_phantom!(phantom4d, static_image, static_bones_mask, fov,
 
     # 5) Draw dynamic structures for each time frame
     if nt == 1
-        motion_params = calculate_motion_parameters(respiratory_signal[1], scales[1])
+        motion_params = calculate_motion_parameters(signal[1], scales[1])
         draw_dynamic_shapes!(DrawContext3D(static_image, ax_xn, ax_yn, ax_zn), motion_params, ti)
         static_image[static_bones_indices] .= ti.bones  # Draw bones last to overlay
         phantom4d[:, :, :, 1] .= static_image
@@ -107,7 +92,7 @@ function draw_3D_torso_phantom!(phantom4d, static_image, static_bones_mask, fov,
         @batch for c in 1:nchunks
             frame = frame_buffer(static_image)
             for m in ((c - 1) * nt ÷ nchunks + 1):(c * nt ÷ nchunks)
-                motion_params = calculate_motion_parameters(respiratory_signal[m], scales[m])
+                motion_params = calculate_motion_parameters(signal[m], scales[m])
                 copyto!(frame, static_image)
                 draw_dynamic_shapes!(DrawContext3D(frame, ax_xn, ax_yn, ax_zn), motion_params, ti)
                 frame[static_bones_indices] .= ti.bones  # Draw bones last to overlay

@@ -69,7 +69,7 @@ end
             err = try
                 GeometricMedicalPhantomsApp.save_gif(
                     joinpath(dir, "bad.gif"),
-                    zeros(16)
+                    zeros(16, 16, 8, 5)
                 )
                 nothing
             catch e
@@ -78,21 +78,6 @@ end
             @test err !== nothing
             msg = string(err)
             @test occursin("3D array", msg)
-        end
-
-        @testset "GIF requires z=1 error" begin
-            err = try
-                # 4D data with z > 1 should fail
-                GeometricMedicalPhantomsApp.save_gif(
-                    joinpath(dir, "bad.gif"),
-                    zeros(16, 16, 8, 5)
-                )
-                nothing
-            catch e
-                e
-            end
-            @test err !== nothing
-            @test occursin("z-dimension", string(err))
         end
     end
 

@@ -89,9 +89,8 @@ end
 
 const CM_PER_M = 100
 
-# Grid of candidate spins in cm: voxel centres of an `n`-voxel axis of length `fov`.
-spin_axis(n::Int, fov::Real, center::Real) =
-    collect(Float64, range(-(n - 1) / 2, (n - 1) / 2, length = n) .* (fov / n) .+ center)
+# Grid of candidate spins in cm: the voxel centers of a phantom, moved to `center`
+spin_axis(n::Int, fov::Real, center::Real) = collect(Float64, voxel_axis(n, fov, 0.0) .+ center)
 
 function spin_axes(ns::NTuple{3, Int}, fov, center)
     fov_cm = check_grid(ns, fov)

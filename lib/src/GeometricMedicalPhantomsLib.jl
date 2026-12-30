@@ -1,7 +1,8 @@
 module GeometricMedicalPhantomsLib
 
 using GeometricMedicalPhantoms
-using GeometricMedicalPhantoms: DEFAULT_TORSO_FOV_CM, draw_3D_torso_phantom!, signal_times
+using GeometricMedicalPhantoms: DEFAULT_TORSO_FOV_CM, draw_3D_torso_phantom!, precompute_cardiac_scales,
+    setup_and_validate_motion_signals, signal_times
 using ThreadingUtilities: ThreadTask
 
 # ---------------------------------------------------------------------------
@@ -428,7 +429,9 @@ function torso_3d(nx, ny, nz, n_frames, resp, chambers, ti_ptr, out::Ptr{T}) whe
             # Renders into the buffer of the caller, because a copy would take as long as rendering.
             frames = unsafe_wrap(Array, out, (Int(nx), Int(ny), Int(nz), nf))
             image, bones = zeros(T, nx, ny, nz), fill(false, nx, ny, nz)
-            draw_3D_torso_phantom!(frames, image, bones, DEFAULT_TORSO_FOV_CM, ti, r, c; max_threads = MAX_THREADS[])
+            signal, volumes, _ = setup_and_validate_motion_signals(r, c)
+            scales = precompute_cardiac_scales(volumes, nf)
+            draw_3D_torso_phantom!(frames, image, bones, DEFAULT_TORSO_FOV_CM, ti, signal, scales; max_threads = MAX_THREADS[])
             nothing
         end
     end

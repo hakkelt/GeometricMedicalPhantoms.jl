@@ -660,7 +660,7 @@ class GMPLib:
 
     @staticmethod
     def _signal_args(resp_signal, cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra):
-        """Return the number of frames and the arrays (or None) of the five signals."""
+        """Return the number of frames, the shape of the time axis, and the pointers (or None) to the five signals."""
         signals = [
             None if s is None else np.ascontiguousarray(s, dtype=np.float64).ravel()
             for s in (resp_signal, cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra)
@@ -670,7 +670,8 @@ class GMPLib:
         lengths = {len(s) for s in signals if s is not None}
         if len(lengths) > 1 or 0 in lengths:
             raise ValueError("the signals must have the same non-zero length")
-        return max(lengths, default=1), signals
+        pointers = [None if s is None else s.ctypes.data_as(POINTER(c_double)) for s in signals]
+        return max(lengths, default=1), tuple(lengths), pointers
 
     # ------------------------------------------------------------------
     # Utility
@@ -866,10 +867,9 @@ class GMPLib:
         (nx, ny, nz, n_frames), also for a single frame; otherwise (nx, ny, nz).
         """
         ti = (tissue or TissueIntensities())._to_c()
-        nf, signals = self._signal_args(resp_signal, cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra)
-        signal_ptrs = [None if a is None else a.ctypes.data_as(POINTER(c_double)) for a in signals]
+        nf, frames, signal_ptrs = self._signal_args(resp_signal, cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra)
         return self._create(
-            "torso", "3d", (nx, ny, nz) if all(a is None for a in signals) else (nx, ny, nz, nf), ti,
+            "torso", "3d", (nx, ny, nz) + frames, ti,
             nx, ny, nz, nf, *signal_ptrs,
         )
 
@@ -893,9 +893,8 @@ class GMPLib:
         (nx, ny, n_frames), also for a single frame; otherwise (nx, ny).
         """
         ti = (tissue or TissueIntensities())._to_c()
-        nf, signals = self._signal_args(resp_signal, cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra)
-        signal_ptrs = [None if a is None else a.ctypes.data_as(POINTER(c_double)) for a in signals]
+        nf, frames, signal_ptrs = self._signal_args(resp_signal, cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra)
         return self._create(
-            "torso", "2d", (nx, ny) if all(a is None for a in signals) else (nx, ny, nf), ti,
+            "torso", "2d", (nx, ny) + frames, ti,
             nx, ny, axis, slice_position, nf, *signal_ptrs,
         )

@@ -49,8 +49,8 @@ function create_tubes_phantom(
     check_tubes(tg, ti)
     check_supersample_eltype(supersample, has_mask(ti), T)
     phantom = render_supersampled(supersample, Val(3)) do offset
-        ti isa Vector || return _render_tubes_volume(nx, ny, nz, offset, _tubes_eltype(ti, T); fov = fov_cm, tg, ti)
-        E = _tubes_eltype(ti, T)
+        ti isa Vector || return _render_tubes_volume(nx, ny, nz, offset, phantom_eltype(ti, T); fov = fov_cm, tg, ti)
+        E = phantom_eltype(ti, T)
         result = Array{E, 4}(undef, nx, ny, nz, length(ti))
         for (idx, intensity) in enumerate(ti)
             result[:, :, :, idx] = _render_tubes_volume(nx, ny, nz, offset, E; fov = fov_cm, tg, ti = intensity)
@@ -74,8 +74,8 @@ function create_tubes_phantom(
     check_tubes(tg, ti)
     check_supersample_eltype(supersample, has_mask(ti), T)
     phantom = render_supersampled(supersample, Val(2)) do offset
-        ti isa Vector || return _render_tubes_slice(nx, ny, offset, _tubes_eltype(ti, T); fov = fov_cm, slice_position, tg, ti, axis)
-        E = _tubes_eltype(ti, T)
+        ti isa Vector || return _render_tubes_slice(nx, ny, offset, phantom_eltype(ti, T); fov = fov_cm, slice_position, tg, ti, axis)
+        E = phantom_eltype(ti, T)
         result = Array{E, 3}(undef, nx, ny, length(ti))
         for (idx, intensity) in enumerate(ti)
             result[:, :, idx] = _render_tubes_slice(nx, ny, offset, E; fov = fov_cm, slice_position, tg, ti = intensity, axis)
@@ -96,17 +96,6 @@ function check_tubes(tg::TubesGeometry, tis::Vector)
     foreach(ti -> check_tubes(tg, ti), tis)
     return nothing
 end
-
-const TubesMasks = Union{TubesIntensities{Bool}, Vector{TubesIntensities{Bool}}}
-
-has_mask(ti::TubesIntensities) = ti isa TubesIntensities{Bool}
-has_mask(tis::Vector) = any(has_mask, tis)
-
-_tubes_eltype(::TubesMasks, ::Type{T}) where {T} = Bool
-_tubes_eltype(_, ::Type{T}) where {T} = T
-
-to_bitarray_if_mask(phantom, ::TubesMasks) = BitArray(phantom)
-to_bitarray_if_mask(phantom, ::Union{TubesIntensities, Vector{<:TubesIntensities}}) = phantom
 
 function _render_tubes_volume(nx, ny, nz, offset, ::Type{T}; fov, tg, ti) where {T}
     ax_x = voxel_axis(nx, fov[1], offset[1]) ./ TUBES_SCALE_CM

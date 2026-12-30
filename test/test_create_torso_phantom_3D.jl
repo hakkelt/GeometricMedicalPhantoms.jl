@@ -43,7 +43,7 @@ using Statistics
 
             # The two should be identical (or very close due to numerical precision)
             @test size(phantom_large_center) == (64, 64, 64)
-            @test phantom_small[:, :, :, 1] ≈ phantom_large_center
+            @test phantom_small ≈ phantom_large_center
         end
 
         @testset "TissueMask" begin
@@ -83,13 +83,13 @@ using Statistics
                 phantom_mask = create_torso_phantom(64, 64, 64; ti = ti_mask)
 
                 # Get the mask (where this tissue exists) - phantom_mask is now BitArray
-                mask = phantom_mask[:, :, :, 1]
+                mask = phantom_mask
 
                 # Get the custom intensity value for this tissue
                 custom_intensity = getfield(ti_custom, tissue)
 
                 # Check that the custom intensity appears only where the mask indicates
-                frame_custom = phantom_custom[:, :, :, 1]
+                frame_custom = phantom_custom
 
                 # All voxels with the mask should have the custom intensity (with tolerance)
                 if any(mask)
@@ -377,7 +377,7 @@ using Statistics
         @testset "Phantom contains all tissue types" begin
             phantom = create_torso_phantom(96, 96, 96)
             ti = TissueIntensities()
-            frame = phantom[:, :, :, 1]
+            frame = phantom
             unique_vals = Set(real(frame[:]))
 
             # Check for presence of major tissue types
@@ -491,13 +491,13 @@ using Statistics
                 phantom_mask = create_torso_phantom(64, 64, 64; ti = ti_mask)
 
                 # Get the mask (where this tissue exists) - phantom_mask is now BitArray
-                mask = phantom_mask[:, :, :, 1]
+                mask = phantom_mask
 
                 # Get the custom intensity value for this tissue
                 custom_intensity = getfield(ti_custom, tissue)
 
                 # Check that the custom intensity appears only where the mask indicates
-                frame_custom = phantom_f64[:, :, :, 1]
+                frame_custom = phantom_f64
 
                 # All voxels with the mask should have the custom intensity (with tolerance)
                 if any(mask)

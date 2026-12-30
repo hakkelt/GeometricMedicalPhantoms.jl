@@ -76,6 +76,12 @@ end
 
 @inline draw_pixel!(image, intensity::Number, idx...) = image[idx...] = intensity
 
+# An intensity struct of type `I` in which only the given fields are selected
+function mask_from_keywords(::Type{I}, selected::NamedTuple) where {I}
+    none = NamedTuple{fieldnames(I)}(ntuple(_ -> false, Val(fieldcount(I))))
+    return I(merge(none, selected)...)
+end
+
 # Type to which all arguments can be promoted
 common_type(args...) = promote_type(map(typeof, args)...)
 

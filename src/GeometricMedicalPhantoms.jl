@@ -58,6 +58,7 @@ include("shepp_logan/create_phantom.jl")
 include("tubes_phantom/intensities.jl")
 include("tubes_phantom/geometry_definitions.jl")
 include("tubes_phantom/create_phantom.jl")
+include("masks.jl")
 
 include("spins/tissue_properties.jl")
 include("spins/spin_phantom.jl")

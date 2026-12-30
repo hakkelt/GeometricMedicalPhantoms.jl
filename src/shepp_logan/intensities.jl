@@ -39,16 +39,7 @@ end
 
 SheppLoganIntensities(values::Vararg{Number, 12}) = SheppLoganIntensities{common_type(values...)}(values...)
 
-function SheppLoganIntensities{Bool}(;
-        skull = false, brain = false, right_big = false, left_big = false, top = false, middle_high = false,
-        bottom_left = false, middle_low = false, bottom_center = false, bottom_right = false,
-        extra_1 = false, extra_2 = false
-    )
-    return SheppLoganIntensities{Bool}(
-        skull, brain, right_big, left_big, top, middle_high, bottom_left, middle_low, bottom_center, bottom_right,
-        extra_1, extra_2
-    )
-end
+SheppLoganIntensities{Bool}(; kwargs...) = mask_from_keywords(SheppLoganIntensities{Bool}, values(kwargs))
 
 """
     CTSheppLoganIntensities()

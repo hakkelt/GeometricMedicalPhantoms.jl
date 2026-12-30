@@ -32,14 +32,7 @@ end
 
 TissueIntensities(values::Vararg{Number, 11}) = TissueIntensities{common_type(values...)}(values...)
 
-function TissueIntensities{Bool}(;
-        lung = false, heart = false, vessels_blood = false, bones = false, liver = false, stomach = false,
-        body = false, lv_blood = false, rv_blood = false, la_blood = false, ra_blood = false
-    )
-    return TissueIntensities{Bool}(
-        lung, heart, vessels_blood, bones, liver, stomach, body, lv_blood, rv_blood, la_blood, ra_blood
-    )
-end
+TissueIntensities{Bool}(; kwargs...) = mask_from_keywords(TissueIntensities{Bool}, values(kwargs))
 
 """
     TissueMask(; kwargs...)

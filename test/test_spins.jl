@@ -70,7 +70,7 @@ const TORSO_IDS = TissueIntensities((1.0:11.0)...)
         @test spins isa SpinPhantom{Float32}
         @test isempty(spins.motion)
         @test occursin("$(length(spins)) spins", repr(spins))
-        @test tissue_map(spins, dims, fov) == create_torso_phantom(dims...; fov, ti = TORSO_IDS)[:, :, :, 1]
+        @test tissue_map(spins, dims, fov) == create_torso_phantom(dims...; fov, ti = TORSO_IDS)
 
         fov = (20.0, 20.0, 20.0)
         powers = SheppLoganIntensities((2.0 .^ (0:11))...)

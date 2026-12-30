@@ -27,9 +27,9 @@ end
             @test create_shepp_logan_phantom(20, 18, 16; supersample = s, eltype = Float64) ≈
                 block_mean(create_shepp_logan_phantom(20s, 18s, 16s; eltype = Float64), s)
             torso = create_torso_phantom(40, 36, :axial; supersample = s, eltype = Float64)
-            @test torso[:, :, 1] ≈ block_mean(create_torso_phantom(40s, 36s, :axial; eltype = Float64)[:, :, 1], s)
+            @test torso ≈ block_mean(create_torso_phantom(40s, 36s, :axial; eltype = Float64), s)
             torso3 = create_torso_phantom(16, 14, 12; supersample = s, eltype = Float64)
-            @test torso3[:, :, :, 1] ≈ block_mean(create_torso_phantom(16s, 14s, 12s; eltype = Float64)[:, :, :, 1], s)
+            @test torso3 ≈ block_mean(create_torso_phantom(16s, 14s, 12s; eltype = Float64), s)
         end
     end
 

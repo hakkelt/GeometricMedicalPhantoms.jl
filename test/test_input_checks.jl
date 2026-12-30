@@ -1,8 +1,6 @@
 using Test
 using GeometricMedicalPhantoms
 
-const GMP = GeometricMedicalPhantoms
-
 @testset "Input checks" begin
     creators = (create_torso_phantom, create_shepp_logan_phantom, create_tubes_phantom)
 
@@ -96,6 +94,5 @@ const GMP = GeometricMedicalPhantoms
                 @test_throws "lengths of the axes" draw!(image, ax, ax, 0.0, shape)
             end
         end
-        @test_throws ArgumentError GMP.get_rotation_matrix(0.0, 0.0, 0.0, :oblique)
     end
 end

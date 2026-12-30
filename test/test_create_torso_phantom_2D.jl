@@ -63,20 +63,20 @@ using GeometricMedicalPhantoms
             @test size(phantom_large) == (64, 64)
 
             # Both should have non-zero content (different views of the phantom)
-            @test count(x -> x != 0, phantom_small[:, :, 1]) > 0
-            @test count(x -> x != 0, phantom_large[:, :, 1]) > 0
+            @test count(x -> x != 0, phantom_small) > 0
+            @test count(x -> x != 0, phantom_large) > 0
 
             # Test with very small FOV that may exclude most structures
             phantom_tiny = create_torso_phantom(32, 32, :axial; fov = (2, 2))
             @test size(phantom_tiny) == (32, 32)
             # Very small FOV may have little or no content depending on centering
-            @test count(x -> x != 0, phantom_tiny[:, :, 1]) >= 0
+            @test count(x -> x != 0, phantom_tiny) >= 0
 
             # Test with very large FOV
             phantom_huge = create_torso_phantom(64, 64, :axial; fov = (100, 100))
             @test size(phantom_huge) == (64, 64)
             # Should have content, but phantom will appear smaller
-            @test count(x -> x != 0, phantom_huge[:, :, 1]) > 0
+            @test count(x -> x != 0, phantom_huge) > 0
         end
 
         @testset "2D phantom - Slice position" begin
@@ -184,21 +184,21 @@ using GeometricMedicalPhantoms
 
             # Extract center slices from 3D
             center_idx = 32
-            slice_3d_axial = phantom_3d[:, :, center_idx, 1]
-            slice_3d_coronal = phantom_3d[:, center_idx, :, 1]
-            slice_3d_sagittal = phantom_3d[center_idx, :, :, 1]
+            slice_3d_axial = phantom_3d[:, :, center_idx]
+            slice_3d_coronal = phantom_3d[:, center_idx, :]
+            slice_3d_sagittal = phantom_3d[center_idx, :, :]
 
             # Check that non-zero counts are similar (within 10% due to discretization)
-            nz_2d_axial = count(x -> x != 0, phantom_2d_axial[:, :, 1])
+            nz_2d_axial = count(x -> x != 0, phantom_2d_axial)
             nz_3d_axial = count(x -> x != 0, slice_3d_axial)
             @test abs(nz_2d_axial - nz_3d_axial) / max(nz_2d_axial, nz_3d_axial) < 0.1
 
-            nz_2d_coronal = count(x -> x != 0, phantom_2d_coronal[:, :, 1])
+            nz_2d_coronal = count(x -> x != 0, phantom_2d_coronal)
             nz_3d_coronal = count(x -> x != 0, slice_3d_coronal)
             @test abs(nz_2d_coronal - nz_3d_coronal) /
                 max(nz_2d_coronal, nz_3d_coronal) < 0.1
 
-            nz_2d_sagittal = count(x -> x != 0, phantom_2d_sagittal[:, :, 1])
+            nz_2d_sagittal = count(x -> x != 0, phantom_2d_sagittal)
             nz_3d_sagittal = count(x -> x != 0, slice_3d_sagittal)
             @test abs(nz_2d_sagittal - nz_3d_sagittal) /
                 max(nz_2d_sagittal, nz_3d_sagittal) < 0.1
@@ -367,7 +367,7 @@ using GeometricMedicalPhantoms
 
             # Create a 2D phantom
             phantom = create_torso_phantom(96, 96, :axial)
-            frame = phantom[:, :, 1]
+            frame = phantom
             ti = TissueIntensities()
 
             # Test count_voxels with single intensity
