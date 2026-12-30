@@ -1,14 +1,22 @@
 [deps]
 Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
+BartIO = "8b90e6a2-6e4d-4906-89ae-b5f72ca4a65b"
 DelimitedFiles = "8bb1440f-4735-579b-a4ab-409b98df4dab"
-FileIO = "5789e2e9-d7fb-5bc7-8068-2c6fae9b9549"
+GeometricMedicalPhantoms = "c297bd51-60f5-42e7-80e4-f985777cb71a"
 GeometricMedicalPhantomsApp = "f7355b9c-06a5-11f1-a496-717a9f746fdc"
 JET = "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b"
 JSON3 = "0f8b85d8-7281-11e9-16c2-39a750bddbf1"
 MAT = "23992714-dd62-5051-b70f-ba57cb901cac"
 NIfTI = "a3a9e032-41b5-5fc4-967a-a6b7a19844d3"
 NPZ = "15e1cf62-19b3-5cfa-8e77-841668bca605"
+OptParse = "1244ff17-1aa7-4121-9347-f4ead108e58f"
+PNGFiles = "f57f5aa1-a3ce-4bc8-8ab9-96f992907883"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+TiffImages = "731e570b-9d59-4bfa-96dc-6df516fadf69"
 
 [compat]
 julia = "1.12"
+
+# The same setting as in the project of the app
+[preferences.OptParse]
+juliac = true

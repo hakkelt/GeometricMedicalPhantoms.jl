@@ -1,74 +1,140 @@
-function build_shepp_logan(size_vec; plane, slice_position, intensity, mask, fov)
-    ti = if mask !== nothing
-        SheppLoganMask(; json_kwargs(mask)...)
-    elseif intensity === nothing
+# The `render_*` functions pass the phantom to `save` instead of returning it, because its type depends on
+# the options. This way `save` is always called with a concrete type, which trimming requires.
+
+struct PhantomRequest
+    size::Vector{Int}
+    fov::Union{Nothing, Vector{Float64}}
+    plane::Union{Nothing, Symbol}
+    slice_position::Float64
+    intensity::Union{Nothing, String}
+    mask::Union{Nothing, String}
+    geometry::Union{Nothing, String}
+    stack::Union{Nothing, String}
+    respiratory_signal::Union{Nothing, Vector{Float64}}
+    cardiac_volumes::Union{Nothing, CardiacVolumes}
+end
+
+function PhantomRequest(options::PhantomOptions)
+    plane = options.plane
+    return PhantomRequest(
+        parse_size(options.size), parse_fov(options.fov), plane === nothing ? nothing : Symbol(plane),
+        options.slice_position, options.intensity, options.mask, options.geometry, options.stack,
+        load_signal_vector(options.resp_signal), load_cardiac_volumes(options.cardiac_signal)
+    )
+end
+
+# Default fields of view in cm, the same as those of the `create_*_phantom` functions
+const SHEPP_LOGAN_FOV = 20.0
+const TORSO_FOV = 30.0
+const TUBES_FOV = 10.0
+
+slice_plane(request::PhantomRequest) = something(request.plane, :axial)
+
+function fov_tuple(request::PhantomRequest, default::Float64, ::Val{N}) where {N}
+    fov = request.fov
+    return ntuple(i -> fov === nothing ? default : fov[i], Val(N))
+end
+
+function render_shepp_logan(save::F, request::PhantomRequest) where {F}
+    intensity = request.intensity
+    mask = request.mask
+    if mask !== nothing
+        return render_shepp_logan(save, request, replace_fields(SheppLoganMask(), read_json_option(mask)))
+    end
+    preset = intensity === nothing ? "ct" : lowercase(strip(intensity))
+    ti = if preset == "ct"
         CTSheppLoganIntensities()
+    elseif preset == "mri"
+        MRISheppLoganIntensities()
+    elseif preset == "default" || intensity === nothing
+        SheppLoganIntensities()
     else
-        value = lowercase(strip(intensity))
-        if value == "ct"
-            CTSheppLoganIntensities()
-        elseif value == "mri"
-            MRISheppLoganIntensities()
-        elseif value == "default"
-            SheppLoganIntensities()
-        else
-            SheppLoganIntensities(; json_kwargs(intensity)...)
-        end
+        replace_fields(SheppLoganIntensities(), read_json_option(intensity))
     end
-
-    if length(size_vec) == 2
-        plane = plane === nothing ? :axial : plane
-        kwargs = fov === nothing ? (; slice_position = slice_position, ti = ti) : (; fov = Tuple(fov), slice_position = slice_position, ti = ti)
-        return create_shepp_logan_phantom(size_vec[1], size_vec[2], plane; kwargs...)
-    end
-
-    kwargs = fov === nothing ? (; ti = ti) : (; fov = Tuple(fov), ti = ti)
-    return create_shepp_logan_phantom(size_vec[1], size_vec[2], size_vec[3]; kwargs...)
+    return render_shepp_logan(save, request, ti)
 end
 
-function build_torso(size_vec; plane, slice_position, intensity, mask, resp_signal, cardiac_signal, fov)
-    ti = if mask !== nothing
-        TissueMask(; json_kwargs(mask)...)
+function render_shepp_logan(save::F, request::PhantomRequest, ti::SheppLoganIntensities) where {F}
+    n = request.size
+    if length(n) == 2
+        fov = fov_tuple(request, SHEPP_LOGAN_FOV, Val(2))
+        save(create_shepp_logan_phantom(n[1], n[2], slice_plane(request); fov, request.slice_position, ti))
+    else
+        fov = fov_tuple(request, SHEPP_LOGAN_FOV, Val(3))
+        save(create_shepp_logan_phantom(n[1], n[2], n[3]; fov, ti))
+    end
+    return nothing
+end
+
+function render_torso(save::F, request::PhantomRequest) where {F}
+    intensity = request.intensity
+    mask = request.mask
+    if mask !== nothing
+        split_signals(save, request, replace_fields(TissueMask(), read_json_option(mask)))
     elseif intensity !== nothing
-        TissueIntensities(; json_kwargs(intensity)...)
+        split_signals(save, request, replace_fields(TissueIntensities(), read_json_option(intensity)))
     else
-        TissueIntensities()
+        split_signals(save, request, TissueIntensities())
     end
-
-    resp = load_signal_vector(resp_signal)
-    cardiac = load_cardiac_volumes(cardiac_signal)
-
-    if length(size_vec) == 2
-        plane = plane === nothing ? :axial : plane
-        kwargs = fov === nothing ? (; slice_position = slice_position, respiratory_signal = resp, cardiac_volumes = cardiac, ti = ti) : (; fov = Tuple(fov), slice_position = slice_position, respiratory_signal = resp, cardiac_volumes = cardiac, ti = ti)
-        return create_torso_phantom(size_vec[1], size_vec[2], plane; kwargs...)
-    end
-
-    kwargs = fov === nothing ? (; respiratory_signal = resp, cardiac_volumes = cardiac, ti = ti) : (; fov = Tuple(fov), respiratory_signal = resp, cardiac_volumes = cardiac, ti = ti)
-    return create_torso_phantom(size_vec[1], size_vec[2], size_vec[3]; kwargs...)
+    return nothing
 end
 
-function build_tubes(size_vec; plane, slice_position, intensity, geometry, stack, fov)
-    tg = geometry === nothing ? TubesGeometry() : TubesGeometry(; json_kwargs(geometry)...)
+# Calls `render_torso` with the concrete types of the optional signals.
+function split_signals(save::F, request::PhantomRequest, ti::T) where {F, T}
+    respiratory = request.respiratory_signal
+    cardiac = request.cardiac_volumes
+    if respiratory === nothing
+        cardiac === nothing ? render_torso(save, request, ti, nothing, nothing) : render_torso(save, request, ti, nothing, cardiac)
+    else
+        cardiac === nothing ? render_torso(save, request, ti, respiratory, nothing) : render_torso(save, request, ti, respiratory, cardiac)
+    end
+    return nothing
+end
 
+function render_torso(
+        save::F, request::PhantomRequest, ti::Union{TissueIntensities, TissueMask},
+        respiratory_signal::R, cardiac_volumes::C
+    ) where {F, R <: Union{Nothing, Vector{Float64}}, C <: Union{Nothing, CardiacVolumes}}
+    n = request.size
+    if length(n) == 2
+        fov = fov_tuple(request, TORSO_FOV, Val(2))
+        save(create_torso_phantom(n[1], n[2], slice_plane(request); fov, request.slice_position, respiratory_signal, cardiac_volumes, ti))
+    else
+        fov = fov_tuple(request, TORSO_FOV, Val(3))
+        save(create_torso_phantom(n[1], n[2], n[3]; fov, respiratory_signal, cardiac_volumes, ti))
+    end
+    return nothing
+end
+
+function render_tubes(save::F, request::PhantomRequest) where {F}
+    intensity = request.intensity
+    geometry = request.geometry
+    stack = request.stack
+    tg = geometry === nothing ? TubesGeometry() : replace_fields(TubesGeometry(), read_json_option(geometry))
     if stack !== nothing
-        stack_values = json_to_value(stack)
-        if !(stack_values isa Vector)
-            error("--stack must be a JSON array of intensity objects")
-        end
-        ti = [TubesIntensities(; json_kwargs(entry)...) for entry in stack_values]
+        json = read_json_option(stack)
+        items = is_json_type(json, JSON.JSONTypes.ARRAY) ? json_items(json) : JSONValue[]
+        isempty(items) && fail("--stack must be a JSON array of intensity objects")
+        render_tubes(save, request, tg, [replace_fields(TubesIntensities(), item) for item in items])
     elseif intensity !== nothing
-        ti = TubesIntensities(; json_kwargs(intensity)...)
+        render_tubes(save, request, tg, replace_fields(TubesIntensities(), read_json_option(intensity)))
     else
-        ti = TubesIntensities()
+        render_tubes(save, request, tg, TubesIntensities())
     end
+    return nothing
+end
 
-    if length(size_vec) == 2
-        plane = plane === nothing ? :axial : plane
-        kwargs = fov === nothing ? (; slice_position = slice_position, tg = tg, ti = ti) : (; fov = Tuple(fov), slice_position = slice_position, tg = tg, ti = ti)
-        return create_tubes_phantom(size_vec[1], size_vec[2], plane; kwargs...)
+function render_tubes(
+        save::F, request::PhantomRequest, tg::TubesGeometry,
+        ti::Union{TubesIntensities{Float64}, Vector{TubesIntensities{Float64}}}
+    ) where {F}
+    n = request.size
+    if length(n) == 2
+        fov = fov_tuple(request, TUBES_FOV, Val(2))
+        save(create_tubes_phantom(n[1], n[2], slice_plane(request); fov, request.slice_position, tg, ti))
+    else
+        fov = fov_tuple(request, TUBES_FOV, Val(3))
+        save(create_tubes_phantom(n[1], n[2], n[3]; fov, tg, ti))
     end
-
-    kwargs = fov === nothing ? (; tg = tg, ti = ti) : (; fov = Tuple(fov), tg = tg, ti = ti)
-    return create_tubes_phantom(size_vec[1], size_vec[2], size_vec[3]; kwargs...)
+    return nothing
 end

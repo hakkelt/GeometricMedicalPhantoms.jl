@@ -96,21 +96,10 @@ jobs:
           swapon --show
           free -h
 
-      - name: Prepare CLI app dependencies (non-Windows)
-        if: runner.os != 'Windows'
+      - name: Prepare CLI app dependencies
         working-directory: app
         run: |
           julia --project=. -e 'using Pkg; Pkg.instantiate()'
-
-      - name: Instantiate and remove GIFImages (Windows)
-        if: runner.os == 'Windows'
-        working-directory: app
-        env:
-          JULIA_PKG_PRECOMPILE_AUTO: 0
-        run: |
-          # Pkg.rm can leave the unused dependencies of GIFImages in the manifest, and precompilation
-          # fails if they are not installed, so everything is installed before the removal.
-          julia --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.rm("GIFImages"); Pkg.precompile()'
 
       - name: Build CLI executable
         working-directory: app
@@ -124,8 +113,13 @@ jobs:
 
       - name: Run compiled binary integration tests
         working-directory: app
+        env:
+          # Compiles only the packages that the test loads, and only for this machine.
+          JULIA_PKG_PRECOMPILE_AUTO: 0
+          JULIA_CPU_TARGET: native
         run: |
-          julia --project=. test/test_compiled_binary.jl ./build/bin/${{ matrix.exe-name }}
+          julia --project=test -e 'using Pkg; Pkg.develop([PackageSpec(path = "."), PackageSpec(path = "..")]); Pkg.instantiate()'
+          julia --project=test test/test_compiled_binary.jl ./build/bin/${{ matrix.exe-name }}
 
       - name: Package artifact (Unix)
         if: runner.os != 'Windows'
@@ -162,6 +156,11 @@ jobs:
         if: matrix.os == 'macos-latest'
         uses: matlab-actions/setup-matlab@v3
 
+      - name: Write a mask for the MATLAB smoke test
+        if: matrix.os == 'macos-latest'
+        run: |
+          ./app/build/bin/${{ matrix.exe-name }} phantom torso --size 16,16,16 --mask '{"heart": true}' --out mask.mat
+
       - name: Run MATLAB smoke test
         if: matrix.os == 'macos-latest'
         uses: matlab-actions/run-command@v3
@@ -169,6 +168,8 @@ jobs:
           command: >
             addpath('lib/test');
             smoke_test_matlab('${{ github.workspace }}/app/build/bin/${{ matrix.exe-name }}');
+            mask = load('mask.mat').phantom;
+            assert(islogical(mask) && isequal(size(mask), [16 16 16]) && any(mask(:)) && ~all(mask(:)));
 
       - name: Build MATLAB toolbox
         if: matrix.os == 'macos-latest'
