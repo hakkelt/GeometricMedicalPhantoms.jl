@@ -88,8 +88,10 @@ check(10.0 <= lv[0] <= 300.0, "cardiac LV volume in range", f"lv[0]={lv[0]:.1f}"
 tissue = lib.tissue_intensities_default()
 torso = lib.create_torso_phantom_3d(16, 16, 16, tissue=tissue)
 nonzero_tor = int((torso != 0).sum())
-print(f"[torso_3d] {nonzero_tor} / {torso[..., 0].size} non-zero voxels (1 frame)")
-check(torso.shape[:-1] == (16, 16, 16), "torso_3d spatial shape", f"got {torso.shape}")
+print(f"[torso_3d] {nonzero_tor} / {torso.size} non-zero voxels")
+check(torso.shape == (16, 16, 16), "torso_3d shape", f"got {torso.shape}")
+check(lib.create_torso_phantom_2d(16, 12).shape == (16, 12), "static torso_2d shape")
+check(lib.create_torso_phantom_2d(16, 12, resp_signal=sig[:1]).shape == (16, 12, 1), "torso_2d shape with one frame")
 check(nonzero_tor > 0, "torso_3d has non-zero voxels")
 
 # --- Defaults of the Python classes ---

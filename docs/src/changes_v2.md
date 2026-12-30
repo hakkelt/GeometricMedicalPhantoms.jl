@@ -4,13 +4,13 @@ This page lists the changes between versions 1.0.0 and 2.0.0 that matter to user
 
 ## Upgrading
 
-The major version was increased because the images of torso phantoms with a cardiac signal differ from those of 1.x. The only removed function is `gmp_cleanup` of the C library, which had no effect. Delete the calls of it.
+The major version was increased because the images of tubes phantoms and of torso phantoms with a cardiac signal differ from those of 1.x, and because static torso phantoms have fewer dimensions. The function `gmp_cleanup` of the C library, which had no effect, was removed. Delete the calls of it.
 
 | Upgrading from | What to check |
 |----------------|---------------|
-| Any 1.x version | Torso phantoms with several frames and `cardiac_volumes` changed (see [Heart and lung volumes](@ref)). Regenerate stored reference images. Except for tubes phantoms with a single tube, all other images are the same as in 1.1. |
+| Any 1.x version | Torso phantoms with several frames and `cardiac_volumes` changed (see [Heart and lung volumes](@ref)). Regenerate stored reference images. All images of tubes phantoms changed too, as described below. The images of static and breathing torso phantoms and of Shepp-Logan phantoms are the same as in 1.1. |
 | Any 1.x version | `TubesMask()` selects no part by default, like the masks of the other phantoms. It selected all parts in 1.x. Pass the parts to select, for example `TubesMask(outer_cylinder = true, tube_wall = true, tube_fillings = fill(true, 6))`. |
-| Any 1.x version | Static torso phantoms have no time dimension: `create_torso_phantom(nx, ny, nz)` has the size `(nx, ny, nz)` instead of `(nx, ny, nz, 1)`, and a slice has the size `(nx, ny)`. Indexing with `phantom[:, :, :, 1]` still works, but code that needs four sizes does not. With a motion signal, the time dimension is always present. |
+| Any 1.x version | Static torso phantoms have no time dimension: `create_torso_phantom(nx, ny, nz)` has the size `(nx, ny, nz)` instead of `(nx, ny, nz, 1)`, and a slice has the size `(nx, ny)`. Indexing with `phantom[:, :, :, 1]` still works, but code that needs four sizes does not. With a motion signal, the time dimension is always present. The same applies to the Python functions and to the files that the command-line app writes. |
 | Any 1.x version | [`create_tubes_phantom`](@ref) samples the voxel centers like the other phantoms, so all images change slightly. In 1.x the samples spanned the field of view from edge to edge. |
 | Any 1.x version | `tube_wall_thickness` is the thickness of the entire tube wall. In 1.x it applied only to the ends of the tubes, and `gap_fraction` determined the wall on the side. The new default of 0.02 (2 mm) keeps the side walls of the default phantom. A wall that leaves no room for the filling is an error. |
 | Any 1.x version | A vector of intensities with one element adds a frame dimension to tubes phantoms, and tubes masks are of type `BitArray`. |

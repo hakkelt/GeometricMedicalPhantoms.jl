@@ -863,13 +863,13 @@ class GMPLib:
         Create a 3-D (or 4-D) torso phantom or mask.
 
         If resp_signal / cardiac_* are provided, the output has shape
-        (nx, ny, nz, n_frames); otherwise (nx, ny, nz, 1) for a static phantom.
+        (nx, ny, nz, n_frames), also for a single frame; otherwise (nx, ny, nz).
         """
         ti = (tissue or TissueIntensities())._to_c()
         nf, signals = self._signal_args(resp_signal, cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra)
         signal_ptrs = [None if a is None else a.ctypes.data_as(POINTER(c_double)) for a in signals]
         return self._create(
-            "torso", "3d", (nx, ny, nz, nf), ti,
+            "torso", "3d", (nx, ny, nz) if all(a is None for a in signals) else (nx, ny, nz, nf), ti,
             nx, ny, nz, nf, *signal_ptrs,
         )
 
@@ -889,12 +889,13 @@ class GMPLib:
         """
         Create a 2-D torso phantom slice (or 3-D with time), or its mask.
 
-        Returns shape (nx, ny, n_frames) where n_frames >= 1.
+        If resp_signal / cardiac_* are provided, the output has shape
+        (nx, ny, n_frames), also for a single frame; otherwise (nx, ny).
         """
         ti = (tissue or TissueIntensities())._to_c()
         nf, signals = self._signal_args(resp_signal, cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra)
         signal_ptrs = [None if a is None else a.ctypes.data_as(POINTER(c_double)) for a in signals]
         return self._create(
-            "torso", "2d", (nx, ny, nf), ti,
+            "torso", "2d", (nx, ny) if all(a is None for a in signals) else (nx, ny, nf), ti,
             nx, ny, axis, slice_position, nf, *signal_ptrs,
         )

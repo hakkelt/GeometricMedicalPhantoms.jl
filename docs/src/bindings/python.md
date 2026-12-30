@@ -89,7 +89,7 @@ tubes = lib.create_tubes_phantom_3d(256, 256, 128, geometry=tg, intensities=ti)
 ```python
 ti = lib.tissue_intensities_default()
 torso = lib.create_torso_phantom_3d(128, 128, 128, tissue=ti)
-# torso.shape == (128, 128, 128, 1)  — one static frame
+# torso.shape == (128, 128, 128)
 ```
 
 ## Physiological signals

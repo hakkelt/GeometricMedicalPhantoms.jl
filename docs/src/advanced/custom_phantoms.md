@@ -102,18 +102,18 @@ SimpleBrainGeometry() = SimpleBrainGeometry(0.8f0, 0.15f0, 0.1f0, (0.3f0, 0.2f0,
 
 # Function that draws all shapes directly onto a rendering context
 function draw_brain_shapes!(ctx, geom::SimpleBrainGeometry, intensities)
-    # Brain ellipsoid (outermost) - using MaskingIntensityValue for masking mode
+    # Brain ellipsoid (outermost)
     GeometricMedicalPhantoms.draw_shape!(ctx, Ellipsoid(
         0.0f0, 0.0f0, 0.0f0,  # center
         geom.brain_radius, geom.brain_radius * 1.1f0, geom.brain_radius * 0.9f0,  # radii
-        GeometricMedicalPhantoms.MaskingIntensityValue(Float32(intensities.brain))  # wrapped intensity
+        Float32(intensities.brain)
     ))
     
     # Ventricles (overwrites brain interior)
     GeometricMedicalPhantoms.draw_shape!(ctx, Ellipsoid(
         0.0f0, 0.0f0, 0.0f0,
         geom.ventricle_radius, geom.ventricle_radius * 1.5f0, geom.ventricle_radius * 2f0,
-        GeometricMedicalPhantoms.MaskingIntensityValue(Float32(intensities.ventricles))
+        Float32(intensities.ventricles)
     ))
     
     # Tumor (overwrites everything at its location)
@@ -121,7 +121,7 @@ function draw_brain_shapes!(ctx, geom::SimpleBrainGeometry, intensities)
     GeometricMedicalPhantoms.draw_shape!(ctx, Ellipsoid(
         tx, ty, tz,
         geom.tumor_radius * 1.2f0, geom.tumor_radius * 1.0f0, geom.tumor_radius * 0.8f0,
-        GeometricMedicalPhantoms.MaskingIntensityValue(Float32(intensities.tumor))
+        Float32(intensities.tumor)
     ))
     return nothing
 end
