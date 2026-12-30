@@ -74,8 +74,8 @@ end
 
 @inline draw_pixel!(image, intensity::Number, idx...) = image[idx...] = intensity
 
-# Type shared by the coordinates and sizes of a shape
-coordinate_type(args...) = promote_type(map(typeof, args)...)
+# Type to which all arguments can be promoted
+common_type(args...) = promote_type(map(typeof, args)...)
 
 """
     idx_bounds(ax::AbstractVector, c::Real, r::Real) -> (i_min, i_max)

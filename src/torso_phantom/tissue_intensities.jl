@@ -1,93 +1,59 @@
 """
-    AbstractTissueParameters
+    TissueIntensities(; lung=0.08, heart=0.65, ...)
 
-Abstract supertype for tissue parameters used in phantom generation.
+Intensities of the tissues in the torso phantom.
+
+# Fields
+- `lung`: Lung tissue (default: 0.08)
+- `heart`: Heart muscle (default: 0.65)
+- `vessels_blood`: Blood in the vessels (default: 1.0)
+- `bones`: Bones (default: 0.85)
+- `liver`: Liver (default: 0.55)
+- `stomach`: Stomach (default: 0.9)
+- `body`: Other tissues of the body (default: 0.25)
+- `lv_blood`: Blood in the left ventricle (default: 0.98)
+- `rv_blood`: Blood in the right ventricle (default: 0.99)
+- `la_blood`: Blood in the left atrium (default: 0.97)
+- `ra_blood`: Blood in the right atrium (default: 0.96)
 """
-abstract type AbstractTissueParameters end
+Base.@kwdef struct TissueIntensities{T <: Number}
+    lung::T = 0.08
+    heart::T = 0.65
+    vessels_blood::T = 1.0
+    bones::T = 0.85
+    liver::T = 0.55
+    stomach::T = 0.9
+    body::T = 0.25
+    lv_blood::T = 0.98
+    rv_blood::T = 0.99
+    la_blood::T = 0.97
+    ra_blood::T = 0.96
+end
 
-"""
-    TissueIntensities <: AbstractTissueParameters
+TissueIntensities(values::Vararg{Number, 11}) = TissueIntensities{common_type(values...)}(values...)
 
-Struct to hold tissue intensity values for different anatomical structures in the torso phantom.
-
-Fields:
-- `lung::Float64`: Intensity value for lung tissue
-- `heart::Float64`: Intensity value for heart muscle
-- `vessels_blood::Float64`: Intensity value for blood in vessels
-- `bones::Float64`: Intensity value for bone tissue
-- `liver::Float64`: Intensity value for liver tissue
-- `stomach::Float64`: Intensity value for stomach tissue
-- `body::Float64`: Intensity value for general body tissue
-- `lv_blood::Float64`: Intensity value for left ventricle blood
-- `rv_blood::Float64`: Intensity value for right ventricle blood
-- `la_blood::Float64`: Intensity value for left atrium blood
-- `ra_blood::Float64`: Intensity value for right atrium blood
-"""
-Base.@kwdef struct TissueIntensities <: AbstractTissueParameters
-    lung::Float64 = 0.08
-    heart::Float64 = 0.65
-    vessels_blood::Float64 = 1.0
-    bones::Float64 = 0.85
-    liver::Float64 = 0.55
-    stomach::Float64 = 0.9
-    body::Float64 = 0.25
-    lv_blood::Float64 = 0.98
-    rv_blood::Float64 = 0.99
-    la_blood::Float64 = 0.97
-    ra_blood::Float64 = 0.96
+function TissueIntensities{Bool}(;
+        lung = false, heart = false, vessels_blood = false, bones = false, liver = false, stomach = false,
+        body = false, lv_blood = false, rv_blood = false, la_blood = false, ra_blood = false
+    )
+    return TissueIntensities{Bool}(
+        lung, heart, vessels_blood, bones, liver, stomach, body, lv_blood, rv_blood, la_blood, ra_blood
+    )
 end
 
 """
-    TissueMask <: AbstractTissueParameters
+    TissueMask(; kwargs...)
 
-Struct to hold tissue mask specification for binary phantom generation.
-Only one tissue type should be selected (set to true), all others should be false.
-
-Fields:
-- `lung::Bool`: Whether to include lung tissue
-- `heart::Bool`: Whether to include heart muscle
-- `vessels_blood::Bool`: Whether to include blood in vessels
-- `bones::Bool`: Whether to include bone tissue
-- `liver::Bool`: Whether to include liver tissue
-- `stomach::Bool`: Whether to include stomach tissue
-- `body::Bool`: Whether to include general body tissue
-- `lv_blood::Bool`: Whether to include left ventricle blood
-- `rv_blood::Bool`: Whether to include right ventricle blood
-- `la_blood::Bool`: Whether to include left atrium blood
-- `ra_blood::Bool`: Whether to include right atrium blood
+Select tissues of the torso phantom, with the names of the fields of [`TissueIntensities`](@ref) as keywords. No
+tissue is selected by default. With the result in place of the intensities, [`create_torso_phantom`](@ref) returns
+a mask that is `true` in the selected tissues.
 
 # Example
 ```julia
-# Create a mask for lung tissue only
 lung_mask = TissueMask(lung=true)
-
-# Create a mask for heart muscle only
-heart_mask = TissueMask(heart=true)
+blood_mask = TissueMask(lv_blood=true, rv_blood=true, la_blood=true, ra_blood=true, vessels_blood=true)
 ```
 """
-Base.@kwdef struct TissueMask <: AbstractTissueParameters
-    lung::Bool = false
-    heart::Bool = false
-    vessels_blood::Bool = false
-    bones::Bool = false
-    liver::Bool = false
-    stomach::Bool = false
-    body::Bool = false
-    lv_blood::Bool = false
-    rv_blood::Bool = false
-    la_blood::Bool = false
-    ra_blood::Bool = false
-end
+TissueMask(; kwargs...) = TissueIntensities{Bool}(; kwargs...)
 
-"""
-Helper function to get the intensity value from tissue parameters.
-For TissueIntensities, returns the Float64 value.
-For TissueMask, returns 1.0 if the field is true, 0.0 otherwise.
-"""
-@inline function get_intensity(ti::TissueIntensities, field::Symbol)
-    return MaskingIntensityValue(getfield(ti, field))
-end
-
-@inline function get_intensity(ti::TissueMask, field::Symbol)
-    return MaskingIntensityValue(getfield(ti, field))
-end
+@inline get_intensity(ti::TissueIntensities, field::Symbol) = MaskingIntensityValue(getfield(ti, field))

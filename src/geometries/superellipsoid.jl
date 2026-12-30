@@ -30,7 +30,7 @@ struct SuperEllipsoid{T, T2} <: Shape
 end
 
 SuperEllipsoid(cx, cy, cz, rx, ry, rz, ex, intensity) =
-    SuperEllipsoid{coordinate_type(cx, cy, cz, rx, ry, rz, ex...), typeof(intensity)}(cx, cy, cz, rx, ry, rz, ex, intensity)
+    SuperEllipsoid{common_type(cx, cy, cz, rx, ry, rz, ex...), typeof(intensity)}(cx, cy, cz, rx, ry, rz, ex, intensity)
 
 rotate_coronal(shape::SuperEllipsoid) = SuperEllipsoid(shape.cx, shape.cz, shape.cy, shape.rx, shape.rz, shape.ry, (shape.ex[1], shape.ex[3], shape.ex[2]), shape.intensity)
 rotate_sagittal(shape::SuperEllipsoid) = SuperEllipsoid(shape.cy, shape.cz, shape.cx, shape.ry, shape.rz, shape.rx, (shape.ex[2], shape.ex[3], shape.ex[1]), shape.intensity)

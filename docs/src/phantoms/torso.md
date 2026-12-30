@@ -101,20 +101,10 @@ You can easy overwrite intensities of one or more organs while leaving the rest 
 
 ```@example imports
 # Create custom tissue intensities
-# Start with default and override specific tissues
-base_tissues = TissueIntensities()
-custom_tissues = TissueIntensities(
-    lung=0.10,          # Override lung
-    heart=base_tissues.heart,
-    vessels_blood=base_tissues.vessels_blood,
-    bones=base_tissues.bones,
-    liver=base_tissues.liver,
-    stomach=base_tissues.stomach,
-    body=0.30           # Override body
-    # cardiac chambers use their own defaults in the creator if not specified or separate
-)
-# Alternatively, use the constructor with specific kwargs if supported, 
-# or just define the ones you care about if creating a full struct:
+# Override some tissues, and keep the defaults of the others
+custom_tissues = TissueIntensities(lung=0.10, body=0.30)
+
+# Set all tissues
 custom_tissues_2 = TissueIntensities(
     lung=0.3, 
     heart=0.8, 

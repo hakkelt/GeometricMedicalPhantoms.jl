@@ -27,7 +27,7 @@ struct Ellipsoid{T, T2} <: Shape
 end
 
 Ellipsoid(cx, cy, cz, rx, ry, rz, intensity) =
-    Ellipsoid{coordinate_type(cx, cy, cz, rx, ry, rz), typeof(intensity)}(cx, cy, cz, rx, ry, rz, intensity)
+    Ellipsoid{common_type(cx, cy, cz, rx, ry, rz), typeof(intensity)}(cx, cy, cz, rx, ry, rz, intensity)
 
 rotate_coronal(shape::Ellipsoid) = Ellipsoid(shape.cx, shape.cz, shape.cy, shape.rx, shape.rz, shape.ry, shape.intensity)
 rotate_sagittal(shape::Ellipsoid) = Ellipsoid(shape.cy, shape.cz, shape.cx, shape.ry, shape.rz, shape.rx, shape.intensity)

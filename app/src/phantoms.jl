@@ -42,12 +42,10 @@ function render_shepp_logan(save::F, request::PhantomRequest) where {F}
         return render_shepp_logan(save, request, replace_fields(SheppLoganMask(), read_json_option(mask)))
     end
     preset = intensity === nothing ? "ct" : lowercase(strip(intensity))
-    ti = if preset == "ct"
+    ti = if preset in ("ct", "default") || intensity === nothing
         CTSheppLoganIntensities()
     elseif preset == "mri"
         MRISheppLoganIntensities()
-    elseif preset == "default" || intensity === nothing
-        SheppLoganIntensities()
     else
         replace_fields(SheppLoganIntensities(), read_json_option(intensity))
     end
@@ -92,7 +90,7 @@ function split_signals(save::F, request::PhantomRequest, ti::T) where {F, T}
 end
 
 function render_torso(
-        save::F, request::PhantomRequest, ti::Union{TissueIntensities, TissueMask},
+        save::F, request::PhantomRequest, ti::TissueIntensities,
         respiratory_signal::R, cardiac_volumes::C
     ) where {F, R <: Union{Nothing, Vector{Float64}}, C <: Union{Nothing, CardiacVolumes}}
     n = request.size

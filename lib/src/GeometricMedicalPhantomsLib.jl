@@ -15,10 +15,10 @@ using ThreadingUtilities: ThreadTask
 
 const GmpRespiratoryPhysiology = RespiratoryPhysiology
 const GmpCardiacPhysiology = CardiacPhysiology
-const GmpTissueIntensities = TissueIntensities
+const GmpTissueIntensities = TissueIntensities{Float64}
 const GmpTubesGeometry = TubesGeometry
 const GmpSheppLoganIntensities = SheppLoganIntensities{Float64}
-const GmpTissueMask = TissueMask
+const GmpTissueMask = TissueIntensities{Bool}
 const GmpSheppLoganMask = SheppLoganIntensities{Bool}
 
 for S in (GmpRespiratoryPhysiology, GmpCardiacPhysiology, GmpTissueIntensities, GmpTubesGeometry, GmpSheppLoganIntensities)

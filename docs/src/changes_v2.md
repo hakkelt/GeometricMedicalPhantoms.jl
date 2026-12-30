@@ -10,6 +10,8 @@ The major version was increased because the images of torso phantoms with a card
 |----------------|---------------|
 | Any 1.x version | Torso phantoms with several frames and `cardiac_volumes` changed (see [Heart and lung volumes](@ref)). Regenerate stored reference images. Except for tubes phantoms with a single tube, all other images are the same as in 1.1. |
 | Any 1.x version | `TubesMask()` selects no part by default, like the masks of the other phantoms. It selected all parts in 1.x. Pass the parts to select, for example `TubesMask(outer_cylinder = true, tube_wall = true, tube_fillings = fill(true, 6))`. |
+| Any 1.x version | `SheppLoganIntensities()` has the CT values as defaults instead of zeros. Pass zeros explicitly for the ellipsoids to leave out. |
+| Any 1.x version | `TissueMask` is a function that returns `TissueIntensities{Bool}`, like the masks of the other phantoms, and the abstract type `AbstractTissueParameters` is gone. Calls of `TissueMask` do not change; use `TissueIntensities{Bool}` for dispatch. |
 | 1.0.2 or older | `generate_cardiac_signals` varies the heart rate by 3 % by default. For a constant heart rate, pass `physiology = CardiacPhysiology(hr_var_amp = 0.0)`. |
 | 1.0.1 or older | The keyword `fovs` of the `create_*_phantom` functions is now called `fov`. |
 | 1.0.0 | The anatomy of the torso changed, including the position of the liver and the stomach, so all torso images differ. |
@@ -42,6 +44,7 @@ See [MRI Simulation with KomaMRI](komamri.md) for a guide and the limitations.
 
 ### Custom shapes and phantoms
 
+- The intensity types accept values of any number type, also mixed, such as `SheppLoganIntensities(skull = 1.0f0)`.
 - [`draw!`](@ref) accepts a plain number as the intensity of every shape. Ellipsoids required an undocumented wrapper in 1.x, and cylinders could only replace voxels, not add to them.
 - The constructors of the shapes accept coordinates of different types, such as `Ellipsoid(0, 0, 0, 0.5, 0.5, 0.5, 1.0)`.
 - The functions and types for [custom shapes and phantoms](@ref "Extending the Package") and for validation are public API.

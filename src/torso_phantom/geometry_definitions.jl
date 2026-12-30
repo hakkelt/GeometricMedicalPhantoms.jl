@@ -1,7 +1,7 @@
 """
 Draw the 12 static torso SuperEllipsoids (neck, shoulders, arms, back) onto `ctx`.
 """
-function draw_torso_static_shapes!(ctx, ti::AbstractTissueParameters)
+function draw_torso_static_shapes!(ctx, ti::TissueIntensities)
     body_val = get_intensity(ti, :body)
     # Neck
     draw_shape!(ctx, SuperEllipsoid(0.0, 0.165, 0.85, 0.312, 0.336, 0.264, (2.5, 2.5, 2.5), body_val))
@@ -33,7 +33,7 @@ end
 """
 Draw the 5 dynamic torso body SuperEllipsoids (chest, abdomen) onto `ctx`.
 """
-function draw_torso_dynamic_parts!(ctx, body_scale::Real, y_offset::Real, ti::AbstractTissueParameters)
+function draw_torso_dynamic_parts!(ctx, body_scale::Real, y_offset::Real, ti::TissueIntensities)
     body_val = get_intensity(ti, :body)
     s = body_scale
     # Chest - Ribs 1-4 level (upper chest)
@@ -53,7 +53,7 @@ end
 """
 Draw the 6 lung SuperEllipsoids (upper lobe, lower lobe, diaphragm) onto `ctx`.
 """
-function draw_lungs!(ctx, scale::Real, diaphragm_upshift::Real, lower_rz_scale::Real, y_offset::Real, ti::AbstractTissueParameters)
+function draw_lungs!(ctx, scale::Real, diaphragm_upshift::Real, lower_rz_scale::Real, y_offset::Real, ti::TissueIntensities)
     lung_x_offset = 0.32
     lung_l_top_x = lung_x_offset - 0.1
     lung_l_top_radius = 0.25 + 0.22 * scale
@@ -79,7 +79,7 @@ end
 """
 Draw the heart background SuperEllipsoid onto `ctx`.
 """
-function draw_heart_background!(ctx, scale::Real, y_offset_visc::Real, ti::AbstractTissueParameters)
+function draw_heart_background!(ctx, scale::Real, y_offset_visc::Real, ti::TissueIntensities)
     rx, ry, rz = scale .* HEART_BACKGROUND_RADII
     draw_shape!(ctx, SuperEllipsoid(0.01, -y_offset_visc, 0.24, rx, ry, rz, (2.2, 2.2, 2.2), get_intensity(ti, :body)))
     return nothing
@@ -90,7 +90,7 @@ Draw 22 heart chamber shapes onto `ctx`. Each `draw_shape!` call is individually
 typed (Ellipsoid or SuperEllipsoid) so the compiler sees the concrete type at every
 call site — no heterogeneous tuple iteration.
 """
-function draw_heart_chambers!(ctx, heart::CardiacScales, y_offset::Real, ti::AbstractTissueParameters)
+function draw_heart_chambers!(ctx, heart::CardiacScales, y_offset::Real, ti::TissueIntensities)
     z_offset = 0.2
     s_lv, s_rv, s_la, s_ra = heart.cavity
     w_lv, w_rv, w_la, w_ra = heart.wall
@@ -161,7 +161,7 @@ end
 """
 Draw ~31 vessel SuperEllipsoids directly onto `ctx`.
 """
-function draw_vessels!(ctx, y_offset::Real, ti::AbstractTissueParameters)
+function draw_vessels!(ctx, y_offset::Real, ti::TissueIntensities)
     z_offset = 0.2
     vessel_val = get_intensity(ti, :vessels_blood)
 
@@ -273,7 +273,7 @@ end
 """
 Draw ~720 rib Ellipsoids with curvature and variable arc coverage onto `ctx`.
 """
-function draw_ribs!(ctx, rib_width_scale::Real, rib_depth_scale::Real, y_offset::Real, ti::AbstractTissueParameters)
+function draw_ribs!(ctx, rib_width_scale::Real, rib_depth_scale::Real, y_offset::Real, ti::TissueIntensities)
     bone_val = get_intensity(ti, :bones)
     # Inner helper: draw one curved rib level directly onto ctx
     function _draw_rib_curve!(z_pos, num_segments, torso_width, torso_depth, arc_coverage)
@@ -380,7 +380,7 @@ end
 """
 Draw liver SuperEllipsoids onto `ctx`.
 """
-function draw_liver!(ctx, diaphragm_upshift::Real, y_offset::Real, xy_scale::Real, ti::AbstractTissueParameters)
+function draw_liver!(ctx, diaphragm_upshift::Real, y_offset::Real, xy_scale::Real, ti::TissueIntensities)
     # Liver (left upper abdomen) moves with diaphragm
     draw_shape!(ctx, SuperEllipsoid(-0.3, -0.15 - y_offset, -0.55 + diaphragm_upshift, 0.385 * xy_scale, 0.33 * xy_scale, 0.3, (2.5, 2.5, 2.5), get_intensity(ti, :liver)))
     # Right lobe
@@ -391,7 +391,7 @@ end
 """
 Draw stomach SuperEllipsoids onto `ctx`.
 """
-function draw_stomach!(ctx, diaphragm_upshift::Real, y_offset::Real, xy_scale::Real, ti::AbstractTissueParameters)
+function draw_stomach!(ctx, diaphragm_upshift::Real, y_offset::Real, xy_scale::Real, ti::TissueIntensities)
     # Stomach (right upper abdomen) moves with diaphragm
     # Body
     draw_shape!(ctx, SuperEllipsoid(0.45, 0.0 - y_offset, -0.55 + diaphragm_upshift, 0.176 * xy_scale, 0.176 * xy_scale, 0.3, (2.5, 2.5, 2.5), get_intensity(ti, :stomach)))

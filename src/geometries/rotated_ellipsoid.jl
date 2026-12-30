@@ -33,7 +33,7 @@ struct RotatedEllipsoid{T, T2} <: Shape
 end
 
 function RotatedEllipsoid(cx, cy, cz, rx, ry, rz, phi, theta, psi, intensity, plane::Symbol = :axial)
-    T = coordinate_type(cx, cy, cz, rx, ry, rz, phi, theta, psi)
+    T = common_type(cx, cy, cz, rx, ry, rz, phi, theta, psi)
     return RotatedEllipsoid{T, typeof(intensity)}(cx, cy, cz, rx, ry, rz, phi, theta, psi, intensity, plane)
 end
 

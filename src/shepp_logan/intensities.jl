@@ -1,7 +1,8 @@
 """
     SheppLoganIntensities{T}
 
-Struct to hold intensity values for the 12 ellipsoids in a 3D Shepp-Logan phantom.
+Struct to hold intensity values for the 12 ellipsoids in a 3D Shepp-Logan phantom. The defaults are the CT values, see
+[`CTSheppLoganIntensities`](@ref).
 For 2D phantoms, only the first 10 values are typically used.
 
 Fields:
@@ -21,19 +22,32 @@ Fields:
 Note:
 All intensities are additive values, so the total intensity at a given point is the sum of the intensities of all ellipsoids that contain that point.
 """
-Base.@kwdef struct SheppLoganIntensities{T}
-    skull::T = 0.0
-    brain::T = 0.0
-    right_big::T = 0.0
-    left_big::T = 0.0
-    top::T = 0.0
-    middle_high::T = 0.0
-    bottom_left::T = 0.0
-    middle_low::T = 0.0
-    bottom_center::T = 0.0
-    bottom_right::T = 0.0
-    extra_1::T = 0.0
-    extra_2::T = 0.0
+Base.@kwdef struct SheppLoganIntensities{T <: Number}
+    skull::T = 2.0
+    brain::T = -0.98
+    right_big::T = -0.02
+    left_big::T = -0.02
+    top::T = 0.01
+    middle_high::T = 0.01
+    bottom_left::T = 0.01
+    middle_low::T = 0.01
+    bottom_center::T = 0.01
+    bottom_right::T = 0.01
+    extra_1::T = 0.02
+    extra_2::T = -0.02
+end
+
+SheppLoganIntensities(values::Vararg{Number, 12}) = SheppLoganIntensities{common_type(values...)}(values...)
+
+function SheppLoganIntensities{Bool}(;
+        skull = false, brain = false, right_big = false, left_big = false, top = false, middle_high = false,
+        bottom_left = false, middle_low = false, bottom_center = false, bottom_right = false,
+        extra_1 = false, extra_2 = false
+    )
+    return SheppLoganIntensities{Bool}(
+        skull, brain, right_big, left_big, top, middle_high, bottom_left, middle_low, bottom_center, bottom_right,
+        extra_1, extra_2
+    )
 end
 
 """
@@ -47,13 +61,7 @@ The intensities are fetched from the original paper [1].
 # References
 [1] L. A. Shepp and B. F. Logan, “The Fourier reconstruction of a head section,” IEEE Trans. Nucl. Sci., vol. 21, no. 3, pp. 21–43, Jun. 1974, doi: 10.1109/TNS.1974.6499235.
 """
-function CTSheppLoganIntensities()
-    return SheppLoganIntensities(
-        skull = 2.0, brain = -0.98, right_big = -0.02, left_big = -0.02, top = 0.01,
-        middle_high = 0.01, bottom_left = 0.01, middle_low = 0.01, bottom_center = 0.01, bottom_right = 0.01,
-        extra_1 = 0.02, extra_2 = -0.02
-    )
-end
+CTSheppLoganIntensities() = SheppLoganIntensities()
 
 """
     MRISheppLoganIntensities()

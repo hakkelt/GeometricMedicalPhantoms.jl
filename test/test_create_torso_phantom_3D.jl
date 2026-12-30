@@ -76,7 +76,7 @@ using Statistics
             for tissue in tissue_types
                 # Create binary mask for this tissue type using TissueMask
                 mask_kwargs = Dict{Symbol, Bool}()
-                for f in fieldnames(TissueMask)
+                for f in fieldnames(TissueIntensities)
                     mask_kwargs[f] = (f == tissue)
                 end
                 ti_mask = TissueMask(; mask_kwargs...)
@@ -484,7 +484,7 @@ using Statistics
             for tissue in tissue_types
                 # Create binary mask for this tissue type using TissueMask
                 mask_kwargs = Dict{Symbol, Bool}()
-                for f in fieldnames(TissueMask)
+                for f in fieldnames(TissueIntensities)
                     mask_kwargs[f] = (f == tissue)
                 end
                 ti_mask = TissueMask(; mask_kwargs...)

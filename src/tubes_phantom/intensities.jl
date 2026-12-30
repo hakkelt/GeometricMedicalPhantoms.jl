@@ -4,15 +4,23 @@
 Intensity parameters for the tubes phantom.
 
 # Fields
-- `outer_cylinder::Float64`: Intensity of the outer cylinder (default: 0.25)
-- `tube_wall::Float64`: Intensity of tube walls (default: 0.0)
-- `tube_fillings::Vector{Float64}`: Intensities for tube fillings (default: [0.1, 0.3, 0.5, 0.7, 0.9, 1.0])
+- `outer_cylinder`: Intensity of the outer cylinder (default: 0.25)
+- `tube_wall`: Intensity of tube walls (default: 0.0)
+- `tube_fillings`: Intensities for tube fillings (default: [0.1, 0.3, 0.5, 0.7, 0.9, 1.0])
 """
-Base.@kwdef struct TubesIntensities{T}
+Base.@kwdef struct TubesIntensities{T <: Number}
     outer_cylinder::T = 0.25
     tube_wall::T = 0.0
     tube_fillings::Vector{T} = [0.1, 0.3, 0.5, 0.7, 0.9, 1.0]
 end
+
+function TubesIntensities(outer_cylinder::Number, tube_wall::Number, tube_fillings::AbstractVector{<:Number})
+    T = promote_type(typeof(outer_cylinder), typeof(tube_wall), eltype(tube_fillings))
+    return TubesIntensities{T}(outer_cylinder, tube_wall, tube_fillings)
+end
+
+TubesIntensities{Bool}(; outer_cylinder = false, tube_wall = false, tube_fillings = fill(false, 6)) =
+    TubesIntensities{Bool}(outer_cylinder, tube_wall, tube_fillings)
 
 """
     TubesMask(; kwargs...)
@@ -27,14 +35,4 @@ tubes.
 mask = TubesMask(tube_fillings=[false, true, false, false, false, false])  # the second of six tubes
 ```
 """
-function TubesMask(;
-        outer_cylinder::Bool = false,
-        tube_wall::Bool = false,
-        tube_fillings::Vector{Bool} = fill(false, 6)
-    )
-    return TubesIntensities{Bool}(
-        outer_cylinder = outer_cylinder,
-        tube_wall = tube_wall,
-        tube_fillings = tube_fillings
-    )
-end
+TubesMask(; kwargs...) = TubesIntensities{Bool}(; kwargs...)

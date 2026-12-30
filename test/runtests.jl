@@ -8,6 +8,7 @@ using Test
     include("test_rotated_ellipsoid.jl")
 
     # Tests for phantoms
+    include("test_intensities.jl")
     include("test_shepp_logan.jl")
     include("test_tubes_phantom.jl")
     include("test_generate_respiratory_signal.jl")

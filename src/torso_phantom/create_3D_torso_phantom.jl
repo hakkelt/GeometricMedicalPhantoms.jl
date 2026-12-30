@@ -2,7 +2,7 @@
 const DEFAULT_TORSO_FOV_CM = (30, 30, 30)
 
 """
-    create_torso_phantom(nx::Int, ny::Int, nz::Int; fov=(30, 30, 30), respiratory_signal=nothing, cardiac_volumes=nothing, ti::AbstractTissueParameters=TissueIntensities(), eltype=Float32, supersample=1, max_threads=Threads.nthreads()) -> Array{eltype, 4}
+    create_torso_phantom(nx::Int, ny::Int, nz::Int; fov=(30, 30, 30), respiratory_signal=nothing, cardiac_volumes=nothing, ti::TissueIntensities=TissueIntensities(), eltype=Float32, supersample=1, max_threads=Threads.nthreads()) -> Array{eltype, 4}
     create_torso_phantom(nx::Int, ny::Int, axis::Symbol; fov=(30, 30), slice_position=0.0, eltype=Float32, supersample=1, max_threads=Threads.nthreads()) -> Array{eltype, 3}
 
 Generate a 3D torso phantom with anatomical structures including torso outline, lungs, heart, and vessels.
@@ -18,7 +18,7 @@ Generate a 3D torso phantom with anatomical structures including torso outline, 
 - `slice_position::Real=0.0`: Position of the slice in cm (in the third dimension) for 2D phantom generation; ignored for 3D phantom
 - `respiratory_signal::Union{Nothing,AbstractVector}=nothing`: Respiratory signal in liters for 4D phantom generation
 - `cardiac_volumes::Union{Nothing,NamedTuple}=nothing`: Cardiac volumes in mL for 4D phantom generation; must have fields :lv, :rv, :la, :ra
-- `ti::AbstractTissueParameters=TissueIntensities()`: Tissue parameters (TissueIntensities or TissueMask) for different structures
+- `ti::TissueIntensities=TissueIntensities()`: Tissue parameters (TissueIntensities or TissueMask) for different structures
 - `eltype=Float32`: Element type for the generated phantom array (Float32, Float64, ComplexF32, ComplexF64, etc.). When TissueMask is passed, returns BitArray regardless of eltype.
 - `supersample=1`: Sample points per voxel along each spatial (3D) or in-plane (2D) dimension. Each voxel holds the mean of `supersample^D` point samples spread evenly over the voxel (area sampling), which reduces the aliasing of the rasterized phantom in k-space. Rendering takes `supersample^D` times as long. Not available with `TissueMask`.
 - `max_threads=Threads.nthreads()`: Largest number of threads that render the time frames. A static phantom is rendered by one thread.
@@ -48,7 +48,7 @@ lung_mask = TissueMask(lung=true)
 phantom_mask = create_torso_phantom(128, 128, 128; ti=lung_mask)  # BitArray
 ```
 """
-function create_torso_phantom(nx::Int = 128, ny::Int = 128, nz::Int = 128; fov = DEFAULT_TORSO_FOV_CM, respiratory_signal = nothing, cardiac_volumes = nothing, ti::AbstractTissueParameters = TissueIntensities(), eltype::Type{T} = Float32, supersample::Integer = 1, max_threads::Integer = Threads.nthreads()) where {T}
+function create_torso_phantom(nx::Int = 128, ny::Int = 128, nz::Int = 128; fov = DEFAULT_TORSO_FOV_CM, respiratory_signal = nothing, cardiac_volumes = nothing, ti::TissueIntensities = TissueIntensities(), eltype::Type{T} = Float32, supersample::Integer = 1, max_threads::Integer = Threads.nthreads()) where {T}
     # 1) Validate inputs
     if nx <= 0 || ny <= 0 || nz <= 0
         throw(ArgumentError("nx, ny, nz must be positive integers"))
@@ -60,7 +60,7 @@ function create_torso_phantom(nx::Int = 128, ny::Int = 128, nz::Int = 128; fov =
     resp_length = isnothing(respiratory_signal) ? 1 : length(respiratory_signal)
     cardiac_length = isnothing(cardiac_volumes) ? 1 : length(cardiac_volumes.lv)
     nt = max(resp_length, cardiac_length)
-    check_supersample_eltype(supersample, ti isa TissueMask, T)
+    check_supersample_eltype(supersample, ti isa TissueIntensities{Bool}, T)
     phantom4d = render_supersampled(supersample, Val(3)) do offset
         frames, static_image = preallocate_phantom_array(nx, ny, nz, nt, T, ti)
         static_bones_mask = fill(false, nx, ny, nz)
@@ -70,19 +70,19 @@ function create_torso_phantom(nx::Int = 128, ny::Int = 128, nz::Int = 128; fov =
     return to_bitarray_if_mask(phantom4d, ti)
 end
 
-function preallocate_phantom_array(nx, ny, nz, nt, ::Type{T}, ::TissueMask) where {T}
+function preallocate_phantom_array(nx, ny, nz, nt, ::Type{T}, ::TissueIntensities{Bool}) where {T}
     return Array{Bool, 4}(undef, nx, ny, nz, nt), fill(false, nx, ny, nz)
 end
 
-function preallocate_phantom_array(nx, ny, nz, nt, ::Type{T}, ::AbstractTissueParameters) where {T}
+function preallocate_phantom_array(nx, ny, nz, nt, ::Type{T}, ::TissueIntensities) where {T}
     return Array{T, 4}(undef, nx, ny, nz, nt), zeros(T, nx, ny, nz)
 end
 
-function to_bitarray_if_mask(phantom, ::TissueMask)
+function to_bitarray_if_mask(phantom, ::TissueIntensities{Bool})
     return BitArray(phantom)
 end
 
-function to_bitarray_if_mask(phantom, ::AbstractTissueParameters)
+function to_bitarray_if_mask(phantom, ::TissueIntensities)
     return phantom
 end
 

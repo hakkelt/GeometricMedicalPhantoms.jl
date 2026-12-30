@@ -28,7 +28,7 @@ struct CylinderZ{T, T2} <: Shape
 end
 
 CylinderZ(cx, cy, cz, r, height, intensity) =
-    CylinderZ{coordinate_type(cx, cy, cz, r, height), typeof(intensity)}(cx, cy, cz, r, height, intensity)
+    CylinderZ{common_type(cx, cy, cz, r, height), typeof(intensity)}(cx, cy, cz, r, height, intensity)
 
 @doc raw"""
     CylinderY
@@ -60,7 +60,7 @@ struct CylinderY{T, T2} <: Shape
 end
 
 CylinderY(cx, cy, cz, r, height, intensity) =
-    CylinderY{coordinate_type(cx, cy, cz, r, height), typeof(intensity)}(cx, cy, cz, r, height, intensity)
+    CylinderY{common_type(cx, cy, cz, r, height), typeof(intensity)}(cx, cy, cz, r, height, intensity)
 
 @doc raw"""
     CylinderX
@@ -92,7 +92,7 @@ struct CylinderX{T, T2} <: Shape
 end
 
 CylinderX(cx, cy, cz, r, height, intensity) =
-    CylinderX{coordinate_type(cx, cy, cz, r, height), typeof(intensity)}(cx, cy, cz, r, height, intensity)
+    CylinderX{common_type(cx, cy, cz, r, height), typeof(intensity)}(cx, cy, cz, r, height, intensity)
 
 # Alias for backward compatibility
 const Cylinder = CylinderZ

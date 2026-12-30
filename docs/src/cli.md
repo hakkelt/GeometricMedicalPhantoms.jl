@@ -210,7 +210,7 @@ geomphantoms phantom torso --size 128,128,128 --format cfl --out ./phantom
 The `--intensity` option controls tissue intensities. It accepts:
 
 1. **Preset names** (case-insensitive):
-   - `ct`, `mri`, `default` (for Shepp-Logan)
+   - `ct` (default), `mri` (for Shepp-Logan)
    - Presets vary by phantom type
 
 2. **JSON string**:
