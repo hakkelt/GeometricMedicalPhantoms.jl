@@ -106,10 +106,17 @@ jobs:
             -o smoke_test
 
       - name: Run smoke test (Linux / macOS)
+        timeout-minutes: 5
         if: runner.os != 'Windows'
         working-directory: lib/test
         run: |
           ./smoke_test
+          ${{ matrix.cc }} -I ../include thread_test.c -L ../build/lib -lgeomphantoms \
+            -Wl,-rpath,"$PWD/../build/lib" -lm -lpthread -o thread_test
+          ./thread_test
+          ./thread_test single
+          ./thread_test auto
+          if [ "$RUNNER_OS" = Linux ]; then taskset -c 0,1 ./thread_test auto 2; fi
 
       - name: Compile smoke test (Windows)
         if: runner.os == 'Windows'
@@ -120,12 +127,21 @@ jobs:
           & "$gcc" smoke_test.c -I ..\include ..\build\lib\geomphantoms.dll.a -lm -static-libgcc -o smoke_test.exe
 
       - name: Run smoke test (Windows)
+        timeout-minutes: 5
         if: runner.os == 'Windows'
         working-directory: lib/test
         shell: pwsh
         run: |
           $env:PATH = (Resolve-Path ..\build\bin).Path + ";" + $env:PATH
           .\smoke_test.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $gcc = julia -e 'using JuliaC; print(JuliaC.get_compiler_cmd().exec[1])'
+          & "$gcc" thread_test.c -I ..\include ..\build\lib\geomphantoms.dll.a -lm -static-libgcc -static -lpthread -o thread_test.exe
+          .\thread_test.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\thread_test.exe single
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          .\thread_test.exe auto
 
       # ----------------------------------------------------------------
       # Python smoke test
@@ -146,17 +162,22 @@ jobs:
         run: pip install --quiet numpy
 
       - name: Run Python smoke test (Unix)
+        timeout-minutes: 5
         if: runner.os != 'Windows'
         working-directory: lib/test
         run: |
           python smoke_test_python.py "${{ github.workspace }}/lib/build/lib"
+          python thread_test_python.py "${{ github.workspace }}/lib/build/lib"
 
       - name: Run Python smoke test (Windows)
+        timeout-minutes: 5
         if: runner.os == 'Windows'
         working-directory: lib/test
         shell: pwsh
         run: |
           python smoke_test_python.py "${{ github.workspace }}\lib\build\bin"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python thread_test_python.py "${{ github.workspace }}\lib\build\bin"
 
       # ----------------------------------------------------------------
       # Python binary wheel (built after smoke test passes)

@@ -12,6 +12,11 @@ end
 # build fails if the compiler finds a call that it cannot resolve statically. All code reachable from
 # these functions therefore has to be type-stable.
 function do_build()
+    # Not passed as `c_sources`, because JuliaC 0.3.1 cannot link more than one object file.
+    threads_object = joinpath(mktempdir(), "threads.o")
+    cflags = Base.shell_split(JuliaC.JuliaConfig.cflags(; framework = false))
+    run(`$(JuliaC.get_compiler_cmd()) $cflags -O2 -Wall -c src/threads.c -o $threads_object`)
+
     img = ImageRecipe(
         output_type = "--output-lib",
         file = "src/GeometricMedicalPhantomsLib.jl",
@@ -26,7 +31,7 @@ function do_build()
         image_recipe = img,
         outname = "build/lib/$(lib_name)",
         rpath = "@bundle",
-        ld_flags = ["-lm"],
+        ld_flags = [threads_object, "-lm"],
     )
 
     bun = BundleRecipe(

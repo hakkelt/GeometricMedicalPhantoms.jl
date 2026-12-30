@@ -328,7 +328,7 @@ Class methods:
 #### Constructor
 
 ```python
-GMPLib(lib_path: str | None = None)
+GMPLib(lib_path: str | None = None, num_threads: int | None = None, max_threads: int | None = None)
 ```
 
 Loads the shared library.  If `lib_path` is `None`, the library bundled with
@@ -337,6 +337,34 @@ the wheel is used.
 On Linux, the system libstdc++ can be too old for the library. If the process has already loaded it, the constructor
 starts a script again with the bundled version in `LD_PRELOAD`. In an interactive session (REPL or Jupyter), it raises an
 `OSError` that contains the value of `LD_PRELOAD` to start Python with.
+
+#### Threads
+
+The library uses one thread by default. Several threads can render the frames of a torso phantom with motion signals:
+
+```python
+lib = GMPLib(num_threads=2)
+lib.num_threads = 8          # any number from 1 to lib.max_threads, at any time
+```
+
+The first `GMPLib` of a process fixes the largest number of threads, `max_threads`. A larger `num_threads` raises a
+`ValueError`.
+
+| First `GMPLib` | `max_threads` |
+|---|---|
+| `GMPLib()` | 1 |
+| `GMPLib(num_threads=n)` with `n > 1` | Number of cores that the process may use, or `n` if that is larger |
+| `GMPLib(max_threads=n)` | `n` |
+
+Julia creates all of these threads at the start, and the unused ones sleep. Set `max_threads` if the system limits the
+number of threads of a user, or to start with one thread and use more later.
+
+If `max_threads` is above 1, Julia handles the signals `SIGSEGV`, `SIGBUS` and `SIGUSR2` of the process.
+Python still handles Ctrl-C. On macOS, Ctrl-C can raise `KeyboardInterrupt` twice, and Julia ends the process on
+`SIGTERM` and `SIGQUIT` even if Python handles these signals.
+
+The library can be used from any Python thread, but not from two at the same time. Protect the calls with a
+`threading.Lock` if necessary.
 
 ---
 

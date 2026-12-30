@@ -15,6 +15,7 @@ from __future__ import annotations
 import os
 import platform
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -41,6 +42,8 @@ class CustomBuildHook(BuildHookInterface):
         if dest.exists():
             shutil.rmtree(dest)
         shutil.copytree(lib_dir, dest, symlinks=True)
+        if platform.system() == "Darwin":
+            _use_one_julia_runtime(dest / _lib_name())
 
         # The lib/ directory is inside the declared package
         # (src/geometric_medical_phantoms/), so Hatchling picks it up
@@ -85,3 +88,22 @@ def _lib_name() -> str:
     if system == "Windows":
         return "geomphantoms.dll"
     return "libgeomphantoms.so"
+
+
+def _use_one_julia_runtime(library: Path) -> None:
+    """Make the library load the Julia runtime by the file name that libjulia uses.
+
+    The library and libjulia use different names, which are links to the same file.
+    A wheel cannot contain links, so the names become separate files, and macOS would
+    load the runtime twice.
+    """
+    runtimes = [f.name for f in (library.parent / "julia").glob("libjulia-internal.*.dylib")]
+    # The name with the major and minor version, such as libjulia-internal.1.12.dylib
+    name = min(runtimes, key=len)
+    subprocess.run(
+        ["install_name_tool", "-change", "@rpath/libjulia-internal.dylib", f"@rpath/{name}", str(library)], check=True
+    )
+    subprocess.run(["codesign", "--force", "--sign", "-", str(library)], check=True)
+    loaded = subprocess.run(["otool", "-L", str(library)], check=True, capture_output=True, text=True).stdout
+    if f"@rpath/{name}" not in loaded:
+        raise RuntimeError(f"{library.name} does not load {name}:\n{loaded}")

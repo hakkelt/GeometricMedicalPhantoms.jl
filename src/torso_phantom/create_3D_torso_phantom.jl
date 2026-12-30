@@ -1,6 +1,9 @@
+# Fits the whole phantom
+const DEFAULT_TORSO_FOV_CM = (30, 30, 30)
+
 """
-    create_torso_phantom(nx::Int, ny::Int, nz::Int; fov=(30, 30, 30), respiratory_signal=nothing, cardiac_volumes=nothing, ti::AbstractTissueParameters=TissueIntensities(), eltype=Float32, supersample=1) -> Array{eltype, 4}
-    create_torso_phantom(nx::Int, ny::Int, axis::Symbol; fov=(30, 30), slice_position=0.0, eltype=Float32, supersample=1) -> Array{eltype, 3}
+    create_torso_phantom(nx::Int, ny::Int, nz::Int; fov=(30, 30, 30), respiratory_signal=nothing, cardiac_volumes=nothing, ti::AbstractTissueParameters=TissueIntensities(), eltype=Float32, supersample=1, max_threads=Threads.nthreads()) -> Array{eltype, 4}
+    create_torso_phantom(nx::Int, ny::Int, axis::Symbol; fov=(30, 30), slice_position=0.0, eltype=Float32, supersample=1, max_threads=Threads.nthreads()) -> Array{eltype, 3}
 
 Generate a 3D torso phantom with anatomical structures including torso outline, lungs, heart, and vessels.
 
@@ -18,6 +21,7 @@ Generate a 3D torso phantom with anatomical structures including torso outline, 
 - `ti::AbstractTissueParameters=TissueIntensities()`: Tissue parameters (TissueIntensities or TissueMask) for different structures
 - `eltype=Float32`: Element type for the generated phantom array (Float32, Float64, ComplexF32, ComplexF64, etc.). When TissueMask is passed, returns BitArray regardless of eltype.
 - `supersample=1`: Sample points per voxel along each spatial (3D) or in-plane (2D) dimension. Each voxel holds the mean of `supersample^D` point samples spread evenly over the voxel (area sampling), which reduces the aliasing of the rasterized phantom in k-space. Rendering takes `supersample^D` times as long. Not available with `TissueMask`.
+- `max_threads=Threads.nthreads()`: Largest number of threads that render the time frames. A static phantom is rendered by one thread.
 
 # Returns
 - Array{eltype, 4}: 4D phantom array with size (nx, ny, nz, nt) where nt is the number of time frames. Returns BitArray when TissueMask is passed.
@@ -44,11 +48,12 @@ lung_mask = TissueMask(lung=true)
 phantom_mask = create_torso_phantom(128, 128, 128; ti=lung_mask)  # BitArray
 ```
 """
-function create_torso_phantom(nx::Int = 128, ny::Int = 128, nz::Int = 128; fov = (30, 30, 30), respiratory_signal = nothing, cardiac_volumes = nothing, ti::AbstractTissueParameters = TissueIntensities(), eltype::Type{T} = Float32, supersample::Integer = 1) where {T}
+function create_torso_phantom(nx::Int = 128, ny::Int = 128, nz::Int = 128; fov = DEFAULT_TORSO_FOV_CM, respiratory_signal = nothing, cardiac_volumes = nothing, ti::AbstractTissueParameters = TissueIntensities(), eltype::Type{T} = Float32, supersample::Integer = 1, max_threads::Integer = Threads.nthreads()) where {T}
     # 1) Validate inputs
     if nx <= 0 || ny <= 0 || nz <= 0
         throw(ArgumentError("nx, ny, nz must be positive integers"))
     end
+    max_threads >= 1 || throw(ArgumentError("max_threads must be at least 1"))
     length(fov) == 3 || throw(ArgumentError("fov must have 3 elements for 3D phantom"))
 
     # 2) Allocate output phantom array
@@ -59,7 +64,7 @@ function create_torso_phantom(nx::Int = 128, ny::Int = 128, nz::Int = 128; fov =
     phantom4d = render_supersampled(supersample, Val(3)) do offset
         frames, static_image = preallocate_phantom_array(nx, ny, nz, nt, T, ti)
         static_bones_mask = fill(false, nx, ny, nz)
-        draw_3D_torso_phantom!(frames, static_image, static_bones_mask, fov, ti, respiratory_signal, cardiac_volumes, offset)
+        draw_3D_torso_phantom!(frames, static_image, static_bones_mask, fov, ti, respiratory_signal, cardiac_volumes, offset; max_threads)
         frames
     end
     return to_bitarray_if_mask(phantom4d, ti)
@@ -81,7 +86,7 @@ function to_bitarray_if_mask(phantom, ::AbstractTissueParameters)
     return phantom
 end
 
-function draw_3D_torso_phantom!(phantom4d, static_image, static_bones_mask, fov, ti, respiratory_signal, cardiac_volumes, offset = (0.0, 0.0, 0.0))
+function draw_3D_torso_phantom!(phantom4d, static_image, static_bones_mask, fov, ti, respiratory_signal, cardiac_volumes, offset = (0.0, 0.0, 0.0); max_threads = Threads.nthreads())
     # 3) Setup motion signals and parameters
     nx, ny, nz, nt = size(phantom4d)
     ax_xn, ax_yn, ax_zn = define_phantom_axes(nx, ny, nz, fov, offset)
@@ -103,7 +108,7 @@ function draw_3D_torso_phantom!(phantom4d, static_image, static_bones_mask, fov,
         phantom4d[:, :, :, 1] .= static_image
     else
         # No `threadlocal` here: its closure would capture `static_image`, which fails on ARM processors.
-        nchunks = min(nt, Threads.nthreads())
+        nchunks = min(nt, Threads.nthreads(), max_threads)
         @batch for c in 1:nchunks
             frame = frame_buffer(static_image)
             for m in ((c - 1) * nt ÷ nchunks + 1):(c * nt ÷ nchunks)

@@ -32,6 +32,7 @@ from __future__ import annotations
 import ctypes
 import os
 import platform
+import signal
 import sys
 from ctypes import POINTER, c_double, c_float, c_int, c_char_p
 from dataclasses import astuple, dataclass, field
@@ -108,6 +109,30 @@ def _load_library(lib_path: str) -> ctypes.CDLL:
         sys.stdout.flush()
         sys.stderr.flush()
         os.execv(sys.executable, sys.orig_argv if hasattr(sys, "orig_argv") else [sys.executable] + sys.argv)
+
+
+_console_handler = None  # keeps the callback of _forward_console_events alive
+
+
+def _forward_console_events() -> None:
+    """Make Python handle Ctrl-C and Ctrl-Break in a Windows console again.
+
+    With several threads, Julia installs a console handler that keeps these events from Python.
+    """
+    global _console_handler
+    if platform.system() != "Windows" or _console_handler is not None:
+        return
+    signals = {0: signal.SIGINT, 1: signal.SIGBREAK}  # by CTRL_C_EVENT and CTRL_BREAK_EVENT
+
+    @ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.c_ulong)
+    def handler(event):
+        if event not in signals:
+            return 0
+        signal.raise_signal(signals[event])
+        return 1
+
+    if ctypes.WinDLL("kernel32").SetConsoleCtrlHandler(handler, 1):
+        _console_handler = handler
 
 
 # ---------------------------------------------------------------------------
@@ -392,22 +417,86 @@ class GMPLib:
     lib_path : str, optional
         Path to the shared library.  If omitted the library is searched next
         to this file (see _find_lib).
+    num_threads : int, optional
+        Number of threads that render the frames of a torso phantom with motion
+        signals.  The default is 1.  See :attr:`num_threads`.
+    max_threads : int, optional
+        Largest value that :attr:`num_threads` can have.  The first ``GMPLib`` of
+        a process fixes it.  By default, it is 1 if that ``GMPLib`` uses one
+        thread, and otherwise the number of available cores, or ``num_threads``
+        if that is larger.
     """
 
-    def __init__(self, lib_path: Optional[str] = None) -> None:
+    def __init__(
+        self,
+        lib_path: Optional[str] = None,
+        num_threads: Optional[int] = None,
+        max_threads: Optional[int] = None,
+    ) -> None:
         path = lib_path or _find_lib()
         self._lib = _load_library(path)
         self._setup_signatures()
+        if max_threads is not None:
+            if self._lib.gmp_set_max_threads(max_threads) != 0:
+                raise ValueError(
+                    f"max_threads cannot be {max_threads}: it must be at least 1, and it cannot "
+                    "change after the first GMPLib of this process"
+                )
+            self._forward_console_events_if_threaded()
+        if num_threads is not None:
+            self.num_threads = num_threads
+        self._lib.gmp_init()
+        self._forward_console_events_if_threaded()
+
+    @property
+    def num_threads(self) -> int:
+        """Number of threads that render the frames of a torso phantom.
+
+        It can be changed at any time, from 1 to :attr:`max_threads`.
+        """
+        return self._lib.gmp_get_num_threads()
+
+    @num_threads.setter
+    def num_threads(self, n: int) -> None:
+        if self._lib.gmp_set_num_threads(n) != 0:
+            raise ValueError(
+                f"cannot use {n} threads: the number must be at least 1 and at most max_threads. "
+                "The first GMPLib of a process fixes the largest number, see its max_threads argument"
+            )
+
+    @property
+    def max_threads(self) -> int:
+        """Largest value of :attr:`num_threads`, fixed for the process."""
+        return self._lib.gmp_get_max_threads()
 
     # ------------------------------------------------------------------
     # Private helpers
     # ------------------------------------------------------------------
+
+    def _forward_console_events_if_threaded(self) -> None:
+        if self.max_threads > 1:
+            _forward_console_events()
 
     def _setup_signatures(self) -> None:
         lib = self._lib
 
         lib.gmp_version.restype  = c_char_p
         lib.gmp_version.argtypes = []
+
+        lib.gmp_init.restype  = c_int
+        lib.gmp_init.argtypes = []
+
+        lib.gmp_set_num_threads.restype  = c_int
+        lib.gmp_set_num_threads.argtypes = [c_int]
+
+        lib.gmp_get_num_threads.restype  = c_int
+        lib.gmp_get_num_threads.argtypes = []
+
+        lib.gmp_set_max_threads.restype  = c_int
+        lib.gmp_set_max_threads.argtypes = [c_int]
+
+        lib.gmp_get_max_threads.restype  = c_int
+        lib.gmp_get_max_threads.argtypes = []
 
         lib.gmp_signal_length.restype  = c_int
         lib.gmp_signal_length.argtypes = [c_double, c_double]
