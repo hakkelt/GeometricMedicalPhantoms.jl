@@ -49,11 +49,9 @@ t, resp_L = generate_respiratory_signal(60.0, 50.0, 15.0)
 ```
 """
 function generate_respiratory_signal(duration = 60.0, fs = 50.0, rr = 15.0; physiology::RespiratoryPhysiology = RespiratoryPhysiology())
-    # Time vector
-    t = 0:(1 / fs):(duration - 1 / fs)
-    if length(t) == 1
-        return t, [physiology.minL + (physiology.maxL - physiology.minL) / 2] # Single static frame at mid lung volume
-    end
+    t = signal_times(duration, fs)
+    isfinite(rr) && rr > 0 || throw(ArgumentError("the respiratory rate rr must be positive and finite"))
+    0 < physiology.minL <= physiology.maxL < Inf || throw(ArgumentError("the lung volumes must satisfy 0 < minL <= maxL"))
 
     # Respiratory rate in Hz
     rr_hz = rr / 60.0
@@ -76,7 +74,9 @@ function generate_respiratory_signal(duration = 60.0, fs = 50.0, rr = 15.0; phys
     resp .*= amplitude_mod
 
     # Normalize to 0..1, then map to liters [minL, maxL]
-    resp_norm = (resp .- minimum(resp)) ./ (maximum(resp) - minimum(resp))
+    low, high = extrema(resp)
+    # A constant signal, such as a single sample, has the mid-range lung volume.
+    resp_norm = high > low ? (resp .- low) ./ (high - low) : fill(0.5, length(t))
     resp_liters = physiology.minL .+ (physiology.maxL - physiology.minL) .* resp_norm
 
     return collect(t), resp_liters

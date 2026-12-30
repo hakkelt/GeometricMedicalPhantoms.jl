@@ -68,7 +68,7 @@ function get_rotation_matrix(phi, theta, psi, plane)
         # Cyclic permutation: x->y, y->z, z->x
         return (r21, r22, r23, r31, r32, r33, r11, r12, r13)
     else
-        error("Invalid plane symbol")
+        throw(ArgumentError("plane must be :axial, :coronal, or :sagittal"))
     end
 end
 
@@ -76,6 +76,7 @@ function draw!(
         phantom::AbstractArray{T, 3}, ax_x::AbstractVector, ax_y::AbstractVector, ax_z::AbstractVector,
         se::RotatedEllipsoid
     ) where {T}
+    check_axes(phantom, ax_x, ax_y, ax_z)
     cx, cy, cz = se.cx, se.cy, se.cz
     rx, ry, rz = se.rx, se.ry, se.rz
     phi, theta, psi = se.phi, se.theta, se.psi
@@ -143,6 +144,7 @@ function draw!(
         phantom::AbstractArray{T, 2}, ax_x::AbstractVector, ax_y::AbstractVector, ax_z::Real,
         se::RotatedEllipsoid
     ) where {T}
+    check_axes(phantom, ax_x, ax_y)
     cx, cy, cz = se.cx, se.cy, se.cz
     rx, ry, rz = se.rx, se.ry, se.rz
     phi, theta, psi = se.phi, se.theta, se.psi

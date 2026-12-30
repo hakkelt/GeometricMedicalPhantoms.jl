@@ -60,7 +60,7 @@ end
 @testset "RotatedEllipsoid Tests" begin
 
     @testset "get_rotation_matrix - invalid plane (line 76)" begin
-        @test_throws ErrorException GeometricMedicalPhantoms.get_rotation_matrix(0.0, 0.0, 0.0, :invalid_plane)
+        @test_throws "plane must be" GeometricMedicalPhantoms.get_rotation_matrix(0.0, 0.0, 0.0, :invalid_plane)
     end
 
     @testset "get_rotation_matrix - Z-Y-X Euler angles" begin

@@ -14,7 +14,7 @@ Generate a 3D torso phantom, or a 2D slice of it, with anatomical structures inc
 - `axis::Symbol`: Slice orientation for 2D phantom - `:axial`, `:coronal`, or `:sagittal` (ignored for 3D phantom)
 
 # Keywords
-- `fov::Tuple=(30, 30, 30)`: Field of view in cm for (x, y, z) directions for 3D phantom; for 2D phantom, only first two elements are used
+- `fov=(30, 30, 30)`: Field of view in cm along x, y and z, or along the two axes of a slice, as a tuple or a vector
 - `slice_position::Real=0.0`: Position of the slice in cm (in the third dimension) for 2D phantom generation; ignored for 3D phantom
 - `respiratory_signal::Union{Nothing,AbstractVector}=nothing`: Respiratory signal in liters, one value per time frame
 - `cardiac_volumes::Union{Nothing,NamedTuple}=nothing`: Cardiac volumes in mL, one value per time frame; must have fields :lv, :rv, :la, :ra
@@ -49,21 +49,16 @@ phantom_mask = create_torso_phantom(128, 128, 128; ti=lung_mask)  # BitArray
 """
 function create_torso_phantom(nx::Int = 128, ny::Int = 128, nz::Int = 128; fov = DEFAULT_TORSO_FOV_CM, respiratory_signal = nothing, cardiac_volumes = nothing, ti::TissueIntensities = TissueIntensities(), eltype::Type{T} = Float32, supersample::Integer = 1, max_threads::Integer = Threads.nthreads()) where {T}
     # 1) Validate inputs
-    if nx <= 0 || ny <= 0 || nz <= 0
-        throw(ArgumentError("nx, ny, nz must be positive integers"))
-    end
+    fov_cm = check_grid((nx, ny, nz), fov)
     max_threads >= 1 || throw(ArgumentError("max_threads must be at least 1"))
-    length(fov) == 3 || throw(ArgumentError("fov must have 3 elements for 3D phantom"))
+    signal, volumes, nt = setup_and_validate_motion_signals(respiratory_signal, cardiac_volumes)
+    check_supersample_eltype(supersample, ti isa TissueIntensities{Bool}, T)
 
     # 2) Allocate output phantom array
-    resp_length = isnothing(respiratory_signal) ? 1 : length(respiratory_signal)
-    cardiac_length = isnothing(cardiac_volumes) ? 1 : length(cardiac_volumes.lv)
-    nt = max(resp_length, cardiac_length)
-    check_supersample_eltype(supersample, ti isa TissueIntensities{Bool}, T)
     phantom4d = render_supersampled(supersample, Val(3)) do offset
         frames, static_image = preallocate_phantom_array(nx, ny, nz, nt, T, ti)
         static_bones_mask = fill(false, nx, ny, nz)
-        draw_3D_torso_phantom!(frames, static_image, static_bones_mask, fov, ti, respiratory_signal, cardiac_volumes, offset; max_threads)
+        draw_3D_torso_phantom!(frames, static_image, static_bones_mask, fov_cm, ti, signal, volumes, offset; max_threads)
         frames
     end
     is_static = isnothing(respiratory_signal) && isnothing(cardiac_volumes)

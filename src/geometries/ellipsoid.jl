@@ -38,6 +38,7 @@ function draw!(
         phantom::AbstractArray{T, 3}, ax_x::AbstractVector, ax_y::AbstractVector, ax_z::AbstractVector,
         se::Ellipsoid
     ) where {T}
+    check_axes(phantom, ax_x, ax_y, ax_z)
     # Extract parameters from Ellipsoid struct
     cx, cy, cz = se.cx, se.cy, se.cz
     rx, ry, rz = se.rx, se.ry, se.rz
@@ -80,6 +81,7 @@ function draw!(
         phantom::AbstractArray{T, 2}, ax_x::AbstractVector, ax_y::AbstractVector, ax_z::Real,
         se::Ellipsoid
     ) where {T}
+    check_axes(phantom, ax_x, ax_y)
     # Extract parameters from Ellipsoid struct
     cx, cy, cz = se.cx, se.cy, se.cz
     rx, ry, rz = se.rx, se.ry, se.rz

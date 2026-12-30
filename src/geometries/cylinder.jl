@@ -117,6 +117,7 @@ function draw!(
         phantom::AbstractArray{T, 3}, ax_x::AbstractVector, ax_y::AbstractVector, ax_z::AbstractVector,
         cylinder::CylinderZ
     ) where {T}
+    check_axes(phantom, ax_x, ax_y, ax_z)
     # Extract parameters from CylinderZ struct
     cx, cy, cz = cylinder.cx, cylinder.cy, cylinder.cz
     r = cylinder.r
@@ -172,6 +173,7 @@ function draw!(
         phantom::AbstractArray{T, 3}, ax_x::AbstractVector, ax_y::AbstractVector, ax_z::AbstractVector,
         cylinder::CylinderY
     ) where {T}
+    check_axes(phantom, ax_x, ax_y, ax_z)
     # Extract parameters from CylinderY struct
     cx, cy, cz = cylinder.cx, cylinder.cy, cylinder.cz
     r = cylinder.r
@@ -227,6 +229,7 @@ function draw!(
         phantom::AbstractArray{T, 3}, ax_x::AbstractVector, ax_y::AbstractVector, ax_z::AbstractVector,
         cylinder::CylinderX
     ) where {T}
+    check_axes(phantom, ax_x, ax_y, ax_z)
     # Extract parameters from CylinderX struct
     cx, cy, cz = cylinder.cx, cylinder.cy, cylinder.cz
     r = cylinder.r
@@ -282,6 +285,7 @@ function draw!(
         phantom::AbstractArray{T, 2}, ax_x::AbstractVector, ax_y::AbstractVector, ax_z::Real,
         cylinder::CylinderZ
     ) where {T}
+    check_axes(phantom, ax_x, ax_y)
     # Extract parameters from CylinderZ struct
     cx, cy, cz = cylinder.cx, cylinder.cy, cylinder.cz
     r = cylinder.r
@@ -327,6 +331,7 @@ function draw!(
         phantom::AbstractArray{T, 2}, ax_x::AbstractVector, ax_y::AbstractVector, ax_z::Real,
         cylinder::CylinderY
     ) where {T}
+    check_axes(phantom, ax_x, ax_y)
     # Extract parameters from CylinderY struct
     cx, cy, cz = cylinder.cx, cylinder.cy, cylinder.cz
     r = cylinder.r
@@ -385,6 +390,7 @@ function draw!(
         phantom::AbstractArray{T, 2}, ax_x::AbstractVector, ax_y::AbstractVector, ax_z::Real,
         cylinder::CylinderX
     ) where {T}
+    check_axes(phantom, ax_x, ax_y)
     # Extract parameters from CylinderX struct
     cx, cy, cz = cylinder.cx, cylinder.cy, cylinder.cz
     r = cylinder.r

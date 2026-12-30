@@ -41,6 +41,7 @@ function draw!(
         phantom::AbstractArray{T, 3}, ax_x::AbstractVector, ax_y::AbstractVector, ax_z::AbstractVector,
         se::SuperEllipsoid
     ) where {T}
+    check_axes(phantom, ax_x, ax_y, ax_z)
     # Extract parameters from SuperEllipsoid struct
     cx, cy, cz = se.cx, se.cy, se.cz
     rx, ry, rz = se.rx, se.ry, se.rz
@@ -82,6 +83,7 @@ function draw!(
         phantom::AbstractArray{T, 2}, ax_x::AbstractVector, ax_y::AbstractVector, ax_z::Real,
         se::SuperEllipsoid
     ) where {T}
+    check_axes(phantom, ax_x, ax_y)
     # Extract parameters from SuperEllipsoid struct
     cx, cy, cz = se.cx, se.cy, se.cz
     rx, ry, rz = se.rx, se.ry, se.rz

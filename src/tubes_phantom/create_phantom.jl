@@ -39,19 +39,21 @@ phantom_axial_stack = create_tubes_phantom(128, 128, :axial; ti=[TubesIntensitie
 """
 function create_tubes_phantom(
         nx::Int, ny::Int, nz::Int;
-        fov::Tuple{<:Real, <:Real, <:Real} = (10.0, 10.0, 10.0),
+        fov = (10.0, 10.0, 10.0),
         tg::TubesGeometry = TubesGeometry(),
         ti::Union{TubesIntensities, Vector{<:TubesIntensities}} = TubesIntensities(),
         eltype::Type{T} = Float32,
         supersample::Integer = 1
     ) where {T}
+    fov_cm = check_grid((nx, ny, nz), fov)
+    check_tubes(tg, ti)
     check_supersample_eltype(supersample, has_mask(ti), T)
     phantom = render_supersampled(supersample, Val(3)) do offset
-        ti isa Vector || return _render_tubes_volume(nx, ny, nz, offset, _tubes_eltype(ti, T); fov, tg, ti)
+        ti isa Vector || return _render_tubes_volume(nx, ny, nz, offset, _tubes_eltype(ti, T); fov = fov_cm, tg, ti)
         E = _tubes_eltype(ti, T)
         result = Array{E, 4}(undef, nx, ny, nz, length(ti))
         for (idx, intensity) in enumerate(ti)
-            result[:, :, :, idx] = _render_tubes_volume(nx, ny, nz, offset, E; fov, tg, ti = intensity)
+            result[:, :, :, idx] = _render_tubes_volume(nx, ny, nz, offset, E; fov = fov_cm, tg, ti = intensity)
         end
         return result
     end
@@ -60,24 +62,39 @@ end
 
 function create_tubes_phantom(
         nx::Int, ny::Int, axis::Symbol;
-        fov::Tuple{<:Real, <:Real} = (10.0, 10.0),
+        fov = (10.0, 10.0),
         slice_position::Real = 0.0,
         tg::TubesGeometry = TubesGeometry(),
         ti::Union{TubesIntensities, Vector{<:TubesIntensities}} = TubesIntensities(),
         eltype::Type{T} = Float32,
         supersample::Integer = 1
     ) where {T}
+    fov_cm = check_grid((nx, ny), fov)
+    check_slice_position(slice_position)
+    check_tubes(tg, ti)
     check_supersample_eltype(supersample, has_mask(ti), T)
     phantom = render_supersampled(supersample, Val(2)) do offset
-        ti isa Vector || return _render_tubes_slice(nx, ny, offset, _tubes_eltype(ti, T); fov, slice_position, tg, ti, axis)
+        ti isa Vector || return _render_tubes_slice(nx, ny, offset, _tubes_eltype(ti, T); fov = fov_cm, slice_position, tg, ti, axis)
         E = _tubes_eltype(ti, T)
         result = Array{E, 3}(undef, nx, ny, length(ti))
         for (idx, intensity) in enumerate(ti)
-            result[:, :, idx] = _render_tubes_slice(nx, ny, offset, E; fov, slice_position, tg, ti = intensity, axis)
+            result[:, :, idx] = _render_tubes_slice(nx, ny, offset, E; fov = fov_cm, slice_position, tg, ti = intensity, axis)
         end
         return result
     end
     return to_bitarray_if_mask(phantom, ti)
+end
+
+function check_tubes(tg::TubesGeometry, ti::TubesIntensities)
+    isempty(ti.tube_fillings) && throw(ArgumentError("tube_fillings must have at least one element"))
+    tube_sizes(tg, length(ti.tube_fillings))
+    return nothing
+end
+
+function check_tubes(tg::TubesGeometry, tis::Vector)
+    isempty(tis) && throw(ArgumentError("the vector of intensities is empty"))
+    foreach(ti -> check_tubes(tg, ti), tis)
+    return nothing
 end
 
 const TubesMasks = Union{TubesIntensities{Bool}, Vector{TubesIntensities{Bool}}}

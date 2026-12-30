@@ -1,29 +1,28 @@
 function create_torso_phantom(nx::Int, ny::Int, axis::Symbol; fov = (30, 30), slice_position::Real = 0.0, respiratory_signal = nothing, cardiac_volumes = nothing, ti::TissueIntensities = TissueIntensities(), eltype::Type{T} = Float32, supersample::Integer = 1, max_threads::Integer = Threads.nthreads()) where {T}
     # 1) Validate inputs
-    if nx <= 0 || ny <= 0
-        throw(ArgumentError("nx, ny must be positive integers"))
-    end
+    fov_cm = check_grid((nx, ny), fov)
+    check_slice_position(slice_position)
     max_threads >= 1 || throw(ArgumentError("max_threads must be at least 1"))
-    length(fov) == 2 || throw(ArgumentError("fov must have 2 elements for 2D phantom"))
     # Use explicit if/elseif with literal Val symbols so JET can infer Val{:axial} etc.
     # Pass eltype as a POSITIONAL arg (not keyword) so Type{T} specialization is preserved;
     # keyword arguments are bundled into a NamedTuple at the call site, which widens
     # Type{Float32} → DataType and breaks the ::Type{T} dispatch in preallocate_phantom_array.
     if axis === :axial
-        return _create_torso_phantom_2d(nx, ny, Val(:axial), eltype; fov = fov, slice_position = slice_position, respiratory_signal = respiratory_signal, cardiac_volumes = cardiac_volumes, ti = ti, supersample = supersample, max_threads = max_threads)
+        return _create_torso_phantom_2d(nx, ny, Val(:axial), eltype; fov = fov_cm, slice_position = slice_position, respiratory_signal = respiratory_signal, cardiac_volumes = cardiac_volumes, ti = ti, supersample = supersample, max_threads = max_threads)
     elseif axis === :coronal
-        return _create_torso_phantom_2d(nx, ny, Val(:coronal), eltype; fov = fov, slice_position = slice_position, respiratory_signal = respiratory_signal, cardiac_volumes = cardiac_volumes, ti = ti, supersample = supersample, max_threads = max_threads)
+        return _create_torso_phantom_2d(nx, ny, Val(:coronal), eltype; fov = fov_cm, slice_position = slice_position, respiratory_signal = respiratory_signal, cardiac_volumes = cardiac_volumes, ti = ti, supersample = supersample, max_threads = max_threads)
     elseif axis === :sagittal
-        return _create_torso_phantom_2d(nx, ny, Val(:sagittal), eltype; fov = fov, slice_position = slice_position, respiratory_signal = respiratory_signal, cardiac_volumes = cardiac_volumes, ti = ti, supersample = supersample, max_threads = max_threads)
+        return _create_torso_phantom_2d(nx, ny, Val(:sagittal), eltype; fov = fov_cm, slice_position = slice_position, respiratory_signal = respiratory_signal, cardiac_volumes = cardiac_volumes, ti = ti, supersample = supersample, max_threads = max_threads)
     else
         throw(ArgumentError("axis must be :axial, :coronal, or :sagittal"))
     end
 end
 
 function _create_torso_phantom_2d(nx::Int, ny::Int, ::Val{A}, eltype::Type{T}; fov, slice_position, respiratory_signal, cardiac_volumes, ti::TissueIntensities, supersample::Integer, max_threads::Integer) where {A, T}
+    signal, volumes, _ = setup_and_validate_motion_signals(respiratory_signal, cardiac_volumes)
     check_supersample_eltype(supersample, ti isa TissueIntensities{Bool}, T)
     frames = render_supersampled(supersample, Val(2)) do offset
-        _render_torso_phantom_2d(nx, ny, Val(A), T, offset; fov, slice_position, respiratory_signal, cardiac_volumes, ti, max_threads)
+        _render_torso_phantom_2d(nx, ny, Val(A), T, offset; fov, slice_position, respiratory_signal = signal, cardiac_volumes = volumes, ti, max_threads)
     end
     is_static = isnothing(respiratory_signal) && isnothing(cardiac_volumes)
     return to_bitarray_if_mask(is_static ? reshape(frames, nx, ny) : frames, ti)

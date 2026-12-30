@@ -46,6 +46,11 @@ function setup_and_validate_motion_signals(
         respiratory_signal, cardiac_volumes;
         motion_model::TorsoMotionModel = DEFAULT_TORSO_MOTION_MODEL
     )
+    if !isnothing(cardiac_volumes)
+        for f in (:lv, :rv, :la, :ra)
+            hasproperty(cardiac_volumes, f) || throw(ArgumentError("cardiac_volumes must have the fields :lv, :rv, :la, and :ra"))
+        end
+    end
     # Set default motion signals if not provided
     if isnothing(respiratory_signal) && isnothing(cardiac_volumes)
         respiratory_signal = [motion_model.static_lung_volume] # Single static frame with nominal lung volume
@@ -70,9 +75,11 @@ function setup_and_validate_motion_signals(
     nt >= 1 || throw(ArgumentError("the motion signals are empty"))
     # Validate lengths
     for f in (:lv, :rv, :la, :ra)
-        hasproperty(cardiac_volumes, f) || throw(ArgumentError("cardiac_volumes must have fields :lv,:rv,:la,:ra"))
-        length(getfield(cardiac_volumes, f)) == nt || throw(ArgumentError("respiratory_signal and cardiac_volumes must have the same length"))
+        volumes = getfield(cardiac_volumes, f)
+        length(volumes) == nt || throw(ArgumentError("respiratory_signal and cardiac_volumes must have the same length"))
+        all(v -> isfinite(v) && v > 0, volumes) || throw(ArgumentError("the cardiac volumes must be finite and positive"))
     end
+    all(isfinite, respiratory_signal) || throw(ArgumentError("the respiratory signal must be finite"))
 
     return (respiratory_signal, cardiac_volumes, nt)
 end

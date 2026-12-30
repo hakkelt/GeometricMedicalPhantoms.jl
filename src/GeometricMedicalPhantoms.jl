@@ -38,6 +38,7 @@ export TissueProperties, TorsoTissueProperties, SheppLoganTissueProperties, Tube
     )
 end
 
+include("input_checks.jl")
 include("geometries/utils.jl")
 include("geometries/ellipsoid.jl")
 include("geometries/superellipsoid.jl")

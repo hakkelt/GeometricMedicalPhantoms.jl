@@ -26,6 +26,11 @@ end
 # Sizes of the tubes, and the distance of their axes from the axis of the outer cylinder.
 function tube_sizes(tg::TubesGeometry, n_tubes::Int)
     R = tg.outer_radius
+    isfinite(R) && R > 0 && isfinite(tg.outer_height) && tg.outer_height > 0 ||
+        throw(ArgumentError("outer_radius and outer_height must be positive and finite"))
+    0 < tg.tubes_height_fraction <= 1 || throw(ArgumentError("tubes_height_fraction must be positive and at most 1"))
+    tg.tube_wall_thickness >= 0 && tg.gap_fraction >= 0 ||
+        throw(ArgumentError("tube_wall_thickness and gap_fraction must not be negative"))
     # Circles of radius r touch the outer cylinder and their neighbors. A single tube has no neighbors.
     r = n_tubes == 1 ? R : R * sin(π / n_tubes) / (1.0 + sin(π / n_tubes))
     outer_radius = r * (1 - tg.gap_fraction / 2)
@@ -33,7 +38,7 @@ function tube_sizes(tg::TubesGeometry, n_tubes::Int)
     inner_radius = outer_radius - tg.tube_wall_thickness
     inner_height = outer_height - 2 * tg.tube_wall_thickness
     inner_radius > 0 && inner_height > 0 || throw(
-        ArgumentError("tube_wall_thickness leaves no room inside the tubes; use thinner walls, fewer tubes, or a larger outer cylinder")
+        ArgumentError("tube_wall_thickness leaves no room inside the tubes; use thinner walls, smaller gaps, fewer tubes, or a larger outer cylinder")
     )
     return (; center_distance = R - r, outer_radius, outer_height, inner_radius, inner_height)
 end

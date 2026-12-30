@@ -94,10 +94,9 @@ spin_axis(n::Int, fov::Real, center::Real) =
     collect(Float64, range(-(n - 1) / 2, (n - 1) / 2, length = n) .* (fov / n) .+ center)
 
 function spin_axes(ns::NTuple{3, Int}, fov, center)
-    all(>(0), ns) || throw(ArgumentError("nx, ny, nz must be positive integers"))
-    length(fov) == 3 && all(>(0), fov) || throw(ArgumentError("fov must have 3 positive elements"))
-    length(center) == 3 || throw(ArgumentError("center must have 3 elements"))
-    return ntuple(d -> spin_axis(ns[d], fov[d], center[d]), Val(3))
+    fov_cm = check_grid(ns, fov)
+    length(center) == 3 && all(isfinite, center) || throw(ArgumentError("center must have 3 finite elements"))
+    return ntuple(d -> spin_axis(ns[d], fov_cm[d], center[d]), Val(3))
 end
 
 """

@@ -1,5 +1,5 @@
 """
-CardiacPhysiology
+    CardiacPhysiology
 
 Physiology constants controlling simulated cardiac chamber volumes (mL) and slow modulations.
 
@@ -79,6 +79,15 @@ Base.@kwdef struct CardiacPhysiology
     ra_contr_width::Float64 = 0.03
 end
 
+function check_physiology(p::CardiacPhysiology)
+    ranges = ((p.lv_esv, p.lv_edv), (p.rv_esv, p.rv_edv), (p.la_min, p.la_max), (p.ra_min, p.ra_max))
+    all(((low, high),) -> 0 < low <= high < Inf, ranges) || throw(
+        ArgumentError("the chamber volumes must be positive, and the smallest volume must not exceed the largest")
+    )
+    0 < p.s_frac_base < 1 || throw(ArgumentError("s_frac_base must be between 0 and 1"))
+    return nothing
+end
+
 """
     generate_cardiac_signals(duration=10.0, fs=500.0, hr=70.0; physiology::CardiacPhysiology=CardiacPhysiology()) -> (Vector{Float64}, NamedTuple)
 
@@ -109,9 +118,10 @@ function generate_cardiac_signals(
         duration = 10.0, fs = 500.0, hr::Real = 70.0;
         physiology::CardiacPhysiology = CardiacPhysiology()
     )
+    t = collect(signal_times(duration, fs))
+    isfinite(hr) && hr > 0 || throw(ArgumentError("the heart rate hr must be positive and finite"))
+    check_physiology(physiology)
 
-    # Time vector
-    t = collect(0:(1 / fs):(duration - 1 / fs))
     # Heart rate in Hz and cycle period
     hr_hz = hr / 60.0
     T = 1.0 / hr_hz

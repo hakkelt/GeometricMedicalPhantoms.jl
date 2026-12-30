@@ -81,6 +81,10 @@ See [MRI Simulation with KomaMRI](komamri.md) for a guide and the limitations.
 - Torso phantoms with a respiratory or cardiac signal no longer fail on ARM processors, such as Apple Silicon, when Julia runs with several threads.
 - A tubes phantom with a single tube contains the tube, in the center of the outer cylinder. The tube had no volume in 1.x, so it was missing.
 - [`create_tubes_phantom`](@ref) returns `Bool` values for a vector of masks, as for a single mask, instead of numbers.
+- Invalid arguments throw an `ArgumentError` that names the argument: numbers of voxels, field of view, slice position, motion signals, `duration`, `fs`, the respiratory and heart rates, the physiology parameters and the geometry of the tubes. Before, some of them gave empty images, `NaN` values or unrelated errors.
+- [`draw!`](@ref) checks that the axes match the array. Axes of the wrong length could write outside the array.
+- `fov` can be a vector as well as a tuple in all phantoms.
+- [`generate_respiratory_signal`](@ref) returns the mid-range lung volume with a `Vector` of time points for a single sample.
 - Empty motion signals, and `supersample > 1` with a stack of masks or an integer element type, are rejected with a clear error.
 - Drawing a cylinder that contains no grid point no longer fails with an assertion error.
 

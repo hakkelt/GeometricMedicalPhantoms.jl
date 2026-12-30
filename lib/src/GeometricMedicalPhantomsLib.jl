@@ -1,7 +1,7 @@
 module GeometricMedicalPhantomsLib
 
 using GeometricMedicalPhantoms
-using GeometricMedicalPhantoms: DEFAULT_TORSO_FOV_CM, draw_3D_torso_phantom!
+using GeometricMedicalPhantoms: DEFAULT_TORSO_FOV_CM, draw_3D_torso_phantom!, signal_times
 using ThreadingUtilities: ThreadTask
 
 # ---------------------------------------------------------------------------
@@ -197,10 +197,8 @@ end
 # ---------------------------------------------------------------------------
 
 Base.@ccallable function gmp_signal_length(duration::Cdouble, fs::Cdouble)::Cint
-    # Mirrors the range construction used by generate_respiratory_signal:
-    #   t = 0 : (1/fs) : (duration - 1/fs)
     try
-        return Cint(length(range(0.0; step = 1.0 / fs, stop = duration - 1.0 / fs)))
+        return Cint(length(signal_times(duration, fs)))
     catch
         return Cint(-1)
     end
