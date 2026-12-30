@@ -65,12 +65,11 @@ end
             @test err !== nothing
         end
 
-        @testset "GIF requires 4D data error" begin
+        @testset "GIF data dimension error" begin
             err = try
-                # 2D data should fail (no time dimension)
                 GeometricMedicalPhantomsApp.save_gif(
                     joinpath(dir, "bad.gif"),
-                    zeros(16, 16)
+                    zeros(16)
                 )
                 nothing
             catch e

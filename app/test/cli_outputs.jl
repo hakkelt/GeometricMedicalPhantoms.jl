@@ -124,6 +124,13 @@ function test_outputs(run_cli)
             @test phantom("shepp-logan", "--size", "12,10", "--intensity", "mri", "--out", path("slice.png")) == 0
             expected = create_shepp_logan_phantom(12, 10, :axial; ti = MRISheppLoganIntensities())
             @test same_image(gray_levels(PNGFiles.load(path("slice.png"))), expected)
+            # Static slices of the torso have no time dimension.
+            torso = create_torso_phantom(12, 10, :axial)
+            for name in ("torso.png", "torso.gif")
+                @test phantom("torso", "--size", "12,10", "--out", path(name)) == 0
+            end
+            @test same_image(gray_levels(PNGFiles.load(path("torso.png"))), torso)
+            @test same_image(read_gif(path("torso.gif"))[:, :, 1], torso)
         end
 
         @testset "plane of TIFF frames" begin
@@ -157,6 +164,8 @@ function test_outputs(run_cli)
             args = ["--resp-signal", path("resp.csv"), "--cardiac-signal", path("cardiac.csv")]
             @test phantom("torso", "--size", "64,48", "--plane", "coronal", "--out", path("motion.gif"), args...) == 0
             @test same_image(read_gif(path("motion.gif")), expected)
+            @test phantom("torso", "--size", "64,48", "--plane", "coronal", "--out", path("motion.tif"), args...) == 0
+            @test same_image(gray_levels(TiffImages.load(path("motion.tif"))), expected)
         end
 
         @testset "signal files of other programs" begin
@@ -269,6 +278,7 @@ function test_outputs(run_cli)
                     ["phantom", "torso", "--size", "12", "--out", path("bad.npy")],
                     ["phantom", "torso", "--size", "12,10", "--out", path("bad.xyz")],
                     ["phantom", "torso", "--size", "12,10,8", "--out", path("bad.gif")],
+                    ["phantom", "tubes", "--size", "12,10,8", "--out", path("bad.gif")],
                     torso("--fov", "30,30,30"),
                     torso("--mask", """{"nope": true}"""),
                     torso("--mask", """{"heart": null}"""),

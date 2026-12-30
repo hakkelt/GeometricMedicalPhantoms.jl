@@ -52,8 +52,11 @@ function run_command(options::PhantomOptions)
         fail("--fov dimensionality must match --size dimensionality")
     out_path = options.out
     format = resolve_format(options.format, out_path)
+    format != "gif" || length(request.size) == 2 || fail("GIF output requires a slice, so --size must have 2 elements")
 
-    save(data) = save_output(out_path, format, data; request.plane)
+    # The plane orders the slices of a volume. The third dimension of a slice with motion is the time.
+    plane = length(request.size) == 3 ? request.plane : nothing
+    save(data) = save_output(out_path, format, data; plane)
     if options.type == "shepp-logan"
         render_shepp_logan(save, request)
     elseif options.type == "torso"
