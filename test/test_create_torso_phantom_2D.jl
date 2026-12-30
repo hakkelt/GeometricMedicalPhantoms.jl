@@ -381,23 +381,21 @@ using GeometricMedicalPhantoms
             @test lung_range_count isa Int
 
             # Test calculate_volume with single intensity (2D slice, so using 2D fov with depth 1)
-            # Note: For 2D, we need to treat it as a 3D array with nz=1
-            nx, ny = size(frame)
             fov_x = fov_y = 30.0  # FOV used when creating phantom (default)
             fov_z = 0.5  # Small depth for single slice
             fov_2d = (fov_x, fov_y, fov_z)
-            frame_as_3d = reshape(frame, size(frame)..., 1)
-            lung_vol = calculate_volume(frame_as_3d, ti.lung, fov_2d)
+            lung_vol = calculate_volume(frame, ti.lung, fov_2d)
             @test lung_vol >= 0.0
             @test lung_vol isa Float64
+            @test lung_vol == calculate_volume(reshape(frame, size(frame)..., 1), ti.lung, fov_2d)
 
             # Test calculate_volume with intensity range
-            lung_vol_range = calculate_volume(frame_as_3d, (ti.lung - 0.01, ti.lung + 0.01), fov_2d)
+            lung_vol_range = calculate_volume(frame, (ti.lung - 0.01, ti.lung + 0.01), fov_2d)
             @test lung_vol_range >= lung_vol
             @test lung_vol_range isa Float64
 
             # Test with custom tolerance
-            lung_vol_tol = calculate_volume(frame_as_3d, ti.lung, fov_2d; tolerance = 1.0e-3)
+            lung_vol_tol = calculate_volume(frame, ti.lung, fov_2d; tolerance = 1.0e-3)
             @test lung_vol_tol >= 0.0
         end
     end  # Integration Tests

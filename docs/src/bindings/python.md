@@ -317,7 +317,7 @@ written as regular Python attributes.
 | `extra_1` | `float` | 0.02 | 0.1 | Extra ellipsoid 1 |
 | `extra_2` | `float` | -0.02 | -0.1 | Extra ellipsoid 2 |
 
-Class methods:
+The defaults of the constructor are the CT values. Class methods:
 - `SheppLoganIntensities.ct_default()` — returns the CT intensity struct
 - `SheppLoganIntensities.mri_default()` — returns the MRI intensity struct
 

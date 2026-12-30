@@ -383,18 +383,18 @@ class TubesIntensities:
 
 @dataclass
 class SheppLoganIntensities:
-    skull: float = 0.0
-    brain: float = 0.0
-    right_big: float = 0.0
-    left_big: float = 0.0
-    top: float = 0.0
-    middle_high: float = 0.0
-    bottom_left: float = 0.0
-    middle_low: float = 0.0
-    bottom_center: float = 0.0
-    bottom_right: float = 0.0
-    extra_1: float = 0.0
-    extra_2: float = 0.0
+    skull: float = 2.0
+    brain: float = -0.98
+    right_big: float = -0.02
+    left_big: float = -0.02
+    top: float = 0.01
+    middle_high: float = 0.01
+    bottom_left: float = 0.01
+    middle_low: float = 0.01
+    bottom_center: float = 0.01
+    bottom_right: float = 0.01
+    extra_1: float = 0.02
+    extra_2: float = -0.02
 
     def _to_c(self) -> _SheppLoganIntensities:
         return _SheppLoganIntensities(*astuple(self))
@@ -402,11 +402,7 @@ class SheppLoganIntensities:
     @staticmethod
     def ct_default() -> "SheppLoganIntensities":
         """Original CT intensities (Shepp & Logan 1974)."""
-        return SheppLoganIntensities(
-            skull=2.0, brain=-0.98, right_big=-0.02, left_big=-0.02,
-            top=0.01, middle_high=0.01, bottom_left=0.01, middle_low=0.01,
-            bottom_center=0.01, bottom_right=0.01, extra_1=0.02, extra_2=-0.02,
-        )
+        return SheppLoganIntensities()
 
     @staticmethod
     def mri_default() -> "SheppLoganIntensities":

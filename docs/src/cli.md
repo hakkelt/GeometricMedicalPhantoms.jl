@@ -223,7 +223,8 @@ The `--intensity` option controls tissue intensities. It accepts:
    --intensity /path/to/intensity.json
    ```
 
-**Format:** JSON object with phantom-specific keys. See phantom-specific documentation for available keys.
+**Format:** JSON object with phantom-specific keys. See phantom-specific documentation for available keys. Keys that are
+not given keep their default values, which are the `ct` values for the Shepp-Logan phantom.
 
 #### Mask Specification
 

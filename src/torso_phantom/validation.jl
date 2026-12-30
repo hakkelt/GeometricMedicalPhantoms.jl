@@ -52,7 +52,7 @@ Calculate the volume in liters of voxels with a specific intensity or intensity 
 # Arguments
 - `frame::AbstractArray`: The phantom frame to analyze
 - `intensity`: Either a single intensity value or a tuple (min, max) for range
-- `fov::Tuple`: Field of view in cm for (x, y, z) dimensions
+- `fov::Tuple`: Field of view in cm for (x, y, z) dimensions; for a 2D slice, the third element is the slice thickness
 
 # Keywords
 - `tolerance::Real=1f-6`: Tolerance for intensity matching (only for single intensity)
@@ -62,12 +62,12 @@ Calculate the volume in liters of voxels with a specific intensity or intensity 
 
 # Example
 ```julia
-frame = phantom[:, :, :, 1]
+frame = create_torso_phantom(128, 128, 128)
 lung_vol = calculate_volume(frame, (0.075f0, 0.11f0), (30, 30, 30))
 ```
 """
 function calculate_volume(frame::AbstractArray, intensity, fov::Tuple; tolerance = 1.0f-6)
-    nx, ny, nz = size(frame)[1:3]
+    nx, ny, nz = size(frame, 1), size(frame, 2), size(frame, 3)
     voxel_vol_cm3 = (fov[1] / nx) * (fov[2] / ny) * (fov[3] / nz)
     voxel_vol_L = voxel_vol_cm3 / 1000.0
 

@@ -14,7 +14,7 @@ The major version was increased because the images of tubes phantoms and of tors
 | Any 1.x version | [`create_tubes_phantom`](@ref) samples the voxel centers like the other phantoms, so all images change slightly. In 1.x the samples spanned the field of view from edge to edge. |
 | Any 1.x version | `tube_wall_thickness` is the thickness of the entire tube wall. In 1.x it applied only to the ends of the tubes, and `gap_fraction` determined the wall on the side. The new default of 0.02 (2 mm) keeps the side walls of the default phantom. A wall that leaves no room for the filling is an error. |
 | Any 1.x version | A vector of intensities with one element adds a frame dimension to tubes phantoms, and tubes masks are of type `BitArray`. |
-| Any 1.x version | `SheppLoganIntensities()` has the CT values as defaults instead of zeros. Pass zeros explicitly for the ellipsoids to leave out. |
+| Any 1.x version | `SheppLoganIntensities()` has the CT values as defaults instead of zeros. Pass zeros explicitly for the ellipsoids to leave out. The same applies to the Python class and to the JSON value of `--intensity` in the command-line app. |
 | Any 1.x version | `TissueMask` is a function that returns `TissueIntensities{Bool}`, like the masks of the other phantoms, and the abstract type `AbstractTissueParameters` is gone. Calls of `TissueMask` do not change; use `TissueIntensities{Bool}` for dispatch. |
 | 1.0.2 or older | `generate_cardiac_signals` varies the heart rate by 3 % by default. For a constant heart rate, pass `physiology = CardiacPhysiology(hr_var_amp = 0.0)`. |
 | 1.0.1 or older | The keyword `fovs` of the `create_*_phantom` functions is now called `fov`. |
