@@ -1,4 +1,9 @@
+*.jl.cov
+*.jl.*.cov
+*.jl.mem
 /Manifest*.toml
+Manifest.toml
+Manifest-v*.toml
 docs/build
 app/build
 !app/Manifest.toml
