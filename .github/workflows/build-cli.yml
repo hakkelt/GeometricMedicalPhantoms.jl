@@ -43,7 +43,7 @@ jobs:
       MACOSX_DEPLOYMENT_TARGET: '11.0'
 
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Setup Julia
         uses: julia-actions/setup-julia@v3
