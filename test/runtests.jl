@@ -19,5 +19,6 @@ using Test
 
     # Quality assurance tests
     include("test_aqua.jl")
+    include("test_explicit_imports.jl")
     include("test_jet.jl")
 end

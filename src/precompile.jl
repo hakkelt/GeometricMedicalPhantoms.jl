@@ -1,4 +1,4 @@
-using PrecompileTools
+using PrecompileTools: @compile_workload
 
 @compile_workload begin
     # Physiological signal generation
