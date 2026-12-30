@@ -9,6 +9,7 @@ using Test
 
     # Tests for phantoms
     include("test_intensities.jl")
+    include("test_phantom_types.jl")
     include("test_shepp_logan.jl")
     include("test_tubes_phantom.jl")
     include("test_generate_respiratory_signal.jl")

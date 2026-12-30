@@ -22,8 +22,8 @@ end
 """
     tubes_spins(nx::Int, ny::Int, nz::Int; n_tubes=6, tg=TubesGeometry(), fov=(10, 10, 10), center=(0, 0, 0), eltype=Float32) -> SpinPhantom
 
-Place one spin in every voxel of the tubes phantom. The spins sit at the voxel centers, unlike the
-samples of [`create_tubes_phantom`](@ref), which span the field of view from edge to edge.
+Place one spin at the center of every voxel of the tubes phantom, where [`create_tubes_phantom`](@ref)
+samples it.
 
 # Keywords
 - `n_tubes`: Number of tubes

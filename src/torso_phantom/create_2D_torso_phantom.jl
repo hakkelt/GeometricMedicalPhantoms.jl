@@ -22,9 +22,11 @@ end
 
 function _create_torso_phantom_2d(nx::Int, ny::Int, ::Val{A}, eltype::Type{T}; fov, slice_position, respiratory_signal, cardiac_volumes, ti::TissueIntensities, supersample::Integer, max_threads::Integer) where {A, T}
     check_supersample_eltype(supersample, ti isa TissueIntensities{Bool}, T)
-    return render_supersampled(supersample, Val(2)) do offset
+    frames = render_supersampled(supersample, Val(2)) do offset
         _render_torso_phantom_2d(nx, ny, Val(A), T, offset; fov, slice_position, respiratory_signal, cardiac_volumes, ti, max_threads)
     end
+    is_static = isnothing(respiratory_signal) && isnothing(cardiac_volumes)
+    return to_bitarray_if_mask(is_static ? reshape(frames, nx, ny) : frames, ti)
 end
 
 function _render_torso_phantom_2d(nx::Int, ny::Int, ::Val{A}, eltype::Type{T}, offset; fov, slice_position, respiratory_signal, cardiac_volumes, ti::TissueIntensities, max_threads::Integer) where {A, T}
@@ -66,7 +68,7 @@ function _render_torso_phantom_2d(nx::Int, ny::Int, ::Val{A}, eltype::Type{T}, o
             end
         end
     end
-    return to_bitarray_if_mask(phantom3d, ti)
+    return phantom3d
 end
 
 """

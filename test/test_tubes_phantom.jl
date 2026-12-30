@@ -213,7 +213,7 @@ using GeometricMedicalPhantoms
         n = 45
         tg = TubesGeometry(outer_height = 0.5)
         volume = create_tubes_phantom(n, n, n; tg)
-        positions = range(-5, 5, length = n)
+        positions = ((1:n) .- (n + 1) / 2) .* (10 / n)
         for i in (15, 23, 29)
             slice(axis) = create_tubes_phantom(n, n, axis; tg, slice_position = positions[i])
             @test slice(:axial) == volume[:, :, i]

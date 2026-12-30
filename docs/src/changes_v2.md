@@ -10,6 +10,9 @@ The major version was increased because the images of torso phantoms with a card
 |----------------|---------------|
 | Any 1.x version | Torso phantoms with several frames and `cardiac_volumes` changed (see [Heart and lung volumes](@ref)). Regenerate stored reference images. Except for tubes phantoms with a single tube, all other images are the same as in 1.1. |
 | Any 1.x version | `TubesMask()` selects no part by default, like the masks of the other phantoms. It selected all parts in 1.x. Pass the parts to select, for example `TubesMask(outer_cylinder = true, tube_wall = true, tube_fillings = fill(true, 6))`. |
+| Any 1.x version | Static torso phantoms have no time dimension: `create_torso_phantom(nx, ny, nz)` has the size `(nx, ny, nz)` instead of `(nx, ny, nz, 1)`, and a slice has the size `(nx, ny)`. Indexing with `phantom[:, :, :, 1]` still works, but code that needs four sizes does not. With a motion signal, the time dimension is always present. |
+| Any 1.x version | [`create_tubes_phantom`](@ref) samples the voxel centers like the other phantoms, so all images change slightly. In 1.x the samples spanned the field of view from edge to edge. |
+| Any 1.x version | A vector of intensities with one element adds a frame dimension to tubes phantoms, and tubes masks are of type `BitArray`. |
 | Any 1.x version | `SheppLoganIntensities()` has the CT values as defaults instead of zeros. Pass zeros explicitly for the ellipsoids to leave out. |
 | Any 1.x version | `TissueMask` is a function that returns `TissueIntensities{Bool}`, like the masks of the other phantoms, and the abstract type `AbstractTissueParameters` is gone. Calls of `TissueMask` do not change; use `TissueIntensities{Bool}` for dispatch. |
 | 1.0.2 or older | `generate_cardiac_signals` varies the heart rate by 3 % by default. For a constant heart rate, pass `physiology = CardiacPhysiology(hr_var_amp = 0.0)`. |

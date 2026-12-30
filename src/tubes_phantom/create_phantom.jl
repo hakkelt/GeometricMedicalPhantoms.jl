@@ -5,7 +5,7 @@ const TUBES_SCALE_CM = 10.0
     create_tubes_phantom(nx::Int, ny::Int, nz::Int; kwargs...)
     create_tubes_phantom(nx::Int, ny::Int, axis::Symbol; kwargs...)
 
-Generate a tubes phantom. When invoked with three dimensions, a 3D volume is returned; when invoked with an axis symbol, a 2D slice is produced. In both modes the `ti` keyword accepts either a single `TubesIntensities` or a vector of intensities to render a stack of frames (resulting in a 4D volume or 3D stack, respectively). With [`TubesMask`](@ref) in place of the intensities, the result is a mask.
+Generate a tubes phantom. When invoked with three dimensions, a 3D volume is returned; when invoked with an axis symbol, a 2D slice is produced. In both modes the `ti` keyword accepts either a single `TubesIntensities` or a vector of intensities to render a stack of frames. With [`TubesMask`](@ref) in place of the intensities, the result is a mask.
 
 # Arguments
 - `nx::Int`: Number of voxels in the x direction
@@ -27,8 +27,7 @@ Generate a tubes phantom. When invoked with three dimensions, a 3D volume is ret
   phantoms.
 
 # Returns
-- Volume mode: `Array{eltype,3}` for single intensity or `Array{eltype,4}` when a vector of intensities is provided
-- Slice mode: `Array{eltype,2}` for single intensity or `Array{eltype,3}` when multiple intensities are passed
+An `Array{eltype}` of size `(nx, ny, nz)`, or `(nx, ny)` for a slice. With a vector of intensities, the frames are an additional last dimension, also if the vector has a single element. The result is a `BitArray` for masks.
 
 # Examples
 ```julia
@@ -46,19 +45,17 @@ function create_tubes_phantom(
         eltype::Type{T} = Float32,
         supersample::Integer = 1
     ) where {T}
-    tis = ti isa Vector ? ti : (ti,)
-    check_supersample_eltype(supersample, any(t -> t isa TubesIntensities{Bool}, tis), T)
-    return render_supersampled(supersample, Val(3)) do offset
-        if length(tis) == 1
-            return _render_tubes_volume(nx, ny, nz, offset, _tubes_eltype(tis[1], T); fov = fov, tg = tg, ti = tis[1])
-        end
+    check_supersample_eltype(supersample, has_mask(ti), T)
+    phantom = render_supersampled(supersample, Val(3)) do offset
+        ti isa Vector || return _render_tubes_volume(nx, ny, nz, offset, _tubes_eltype(ti, T); fov, tg, ti)
         E = _tubes_eltype(ti, T)
-        result = Array{E, 4}(undef, nx, ny, nz, length(tis))
-        for (idx, intensity) in enumerate(tis)
-            result[:, :, :, idx] = _render_tubes_volume(nx, ny, nz, offset, E; fov = fov, tg = tg, ti = intensity)
+        result = Array{E, 4}(undef, nx, ny, nz, length(ti))
+        for (idx, intensity) in enumerate(ti)
+            result[:, :, :, idx] = _render_tubes_volume(nx, ny, nz, offset, E; fov, tg, ti = intensity)
         end
         return result
     end
+    return to_bitarray_if_mask(phantom, ti)
 end
 
 function create_tubes_phantom(
@@ -70,32 +67,34 @@ function create_tubes_phantom(
         eltype::Type{T} = Float32,
         supersample::Integer = 1
     ) where {T}
-    tis = ti isa Vector ? ti : (ti,)
-    check_supersample_eltype(supersample, any(t -> t isa TubesIntensities{Bool}, tis), T)
-    return render_supersampled(supersample, Val(2)) do offset
-        if length(tis) == 1
-            return _render_tubes_slice(nx, ny, offset, _tubes_eltype(tis[1], T); fov = fov, slice_position = slice_position, tg = tg, ti = tis[1], axis = axis)
-        end
+    check_supersample_eltype(supersample, has_mask(ti), T)
+    phantom = render_supersampled(supersample, Val(2)) do offset
+        ti isa Vector || return _render_tubes_slice(nx, ny, offset, _tubes_eltype(ti, T); fov, slice_position, tg, ti, axis)
         E = _tubes_eltype(ti, T)
-        result = Array{E, 3}(undef, nx, ny, length(tis))
-        for (idx, intensity) in enumerate(tis)
-            result[:, :, idx] = _render_tubes_slice(nx, ny, offset, E; fov = fov, slice_position = slice_position, tg = tg, ti = intensity, axis = axis)
+        result = Array{E, 3}(undef, nx, ny, length(ti))
+        for (idx, intensity) in enumerate(ti)
+            result[:, :, idx] = _render_tubes_slice(nx, ny, offset, E; fov, slice_position, tg, ti = intensity, axis)
         end
         return result
     end
+    return to_bitarray_if_mask(phantom, ti)
 end
 
-_tubes_eltype(::Union{TubesIntensities{Bool}, Vector{TubesIntensities{Bool}}}, ::Type{T}) where {T} = Bool
+const TubesMasks = Union{TubesIntensities{Bool}, Vector{TubesIntensities{Bool}}}
+
+has_mask(ti::TubesIntensities) = ti isa TubesIntensities{Bool}
+has_mask(tis::Vector) = any(has_mask, tis)
+
+_tubes_eltype(::TubesMasks, ::Type{T}) where {T} = Bool
 _tubes_eltype(_, ::Type{T}) where {T} = T
 
-# The axes span `-fov/2:fov/2` endpoint to endpoint; `offset` moves every sample by that many
-# grid steps.
-_tubes_axis(fov, n, offset) = collect(range(-fov / 2, fov / 2, length = n) .+ offset * (n > 1 ? fov / (n - 1) : 0.0))
+to_bitarray_if_mask(phantom, ::TubesMasks) = BitArray(phantom)
+to_bitarray_if_mask(phantom, ::Union{TubesIntensities, Vector{<:TubesIntensities}}) = phantom
 
 function _render_tubes_volume(nx, ny, nz, offset, ::Type{T}; fov, tg, ti) where {T}
-    ax_x = _tubes_axis(fov[1], nx, offset[1]) / TUBES_SCALE_CM
-    ax_y = _tubes_axis(fov[2], ny, offset[2]) / TUBES_SCALE_CM
-    ax_z = _tubes_axis(fov[3], nz, offset[3]) / TUBES_SCALE_CM
+    ax_x = voxel_axis(nx, fov[1], offset[1]) ./ TUBES_SCALE_CM
+    ax_y = voxel_axis(ny, fov[2], offset[2]) ./ TUBES_SCALE_CM
+    ax_z = voxel_axis(nz, fov[3], offset[3]) ./ TUBES_SCALE_CM
     phantom = zeros(T, nx, ny, nz)
     ctx = DrawContext3D(phantom, ax_x, ax_y, ax_z)
     draw_tubes_shapes!(ctx, tg, ti)
@@ -117,8 +116,8 @@ function _render_tubes_slice(nx, ny, offset, ::Type{T}; fov, slice_position, tg,
 end
 
 function _render_tubes_slice_impl(nx, ny, ::Val{A}, offset, ::Type{T}; fov, slice_position, tg, ti) where {A, T}
-    ax_1 = _tubes_axis(fov[1], nx, offset[1]) / TUBES_SCALE_CM
-    ax_2 = _tubes_axis(fov[2], ny, offset[2]) / TUBES_SCALE_CM
+    ax_1 = voxel_axis(nx, fov[1], offset[1]) ./ TUBES_SCALE_CM
+    ax_2 = voxel_axis(ny, fov[2], offset[2]) ./ TUBES_SCALE_CM
     slice_pos_norm = slice_position / TUBES_SCALE_CM
     phantom = zeros(T, nx, ny)
     # A is a compile-time constant here — DrawContext2D{A} is fully typed.

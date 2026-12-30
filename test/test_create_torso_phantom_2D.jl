@@ -6,19 +6,19 @@ using GeometricMedicalPhantoms
         @testset "2D phantom - Basic generation" begin
             # Test axial slice
             phantom_axial = create_torso_phantom(128, 128, :axial)
-            @test size(phantom_axial) == (128, 128, 1)
+            @test size(phantom_axial) == (128, 128)
             @test eltype(phantom_axial) == Float32
             @test count(x -> x != 0, phantom_axial) > 0
 
             # Test coronal slice
             phantom_coronal = create_torso_phantom(128, 128, :coronal)
-            @test size(phantom_coronal) == (128, 128, 1)
+            @test size(phantom_coronal) == (128, 128)
             @test eltype(phantom_coronal) == Float32
             @test count(x -> x != 0, phantom_coronal) > 0
 
             # Test sagittal slice
             phantom_sagittal = create_torso_phantom(128, 128, :sagittal)
-            @test size(phantom_sagittal) == (128, 128, 1)
+            @test size(phantom_sagittal) == (128, 128)
             @test eltype(phantom_sagittal) == Float32
             @test count(x -> x != 0, phantom_sagittal) > 0
 
@@ -32,26 +32,26 @@ using GeometricMedicalPhantoms
             # Test various sizes
             for (nx, ny) in [(64, 64), (96, 96), (128, 64), (64, 128)]
                 phantom = create_torso_phantom(nx, ny, :axial)
-                @test size(phantom) == (nx, ny, 1)
+                @test size(phantom) == (nx, ny)
                 @test eltype(phantom) == Float32
             end
 
             # Test very small dimensions
             phantom_small = create_torso_phantom(8, 8, :axial)
-            @test size(phantom_small) == (8, 8, 1)
+            @test size(phantom_small) == (8, 8)
             @test eltype(phantom_small) == Float32
 
             # Test single-pixel dimensions (edge case)
             phantom_1x1 = create_torso_phantom(1, 1, :axial)
-            @test size(phantom_1x1) == (1, 1, 1)
+            @test size(phantom_1x1) == (1, 1)
             @test eltype(phantom_1x1) == Float32
 
             # Test highly rectangular dimensions
             phantom_rect1 = create_torso_phantom(256, 16, :axial)
-            @test size(phantom_rect1) == (256, 16, 1)
+            @test size(phantom_rect1) == (256, 16)
 
             phantom_rect2 = create_torso_phantom(16, 256, :coronal)
-            @test size(phantom_rect2) == (16, 256, 1)
+            @test size(phantom_rect2) == (16, 256)
         end
 
         @testset "2D phantom - Custom FOV" begin
@@ -59,8 +59,8 @@ using GeometricMedicalPhantoms
             phantom_small = create_torso_phantom(64, 64, :axial; fov = (20, 20))
             phantom_large = create_torso_phantom(64, 64, :axial; fov = (40, 40))
 
-            @test size(phantom_small) == (64, 64, 1)
-            @test size(phantom_large) == (64, 64, 1)
+            @test size(phantom_small) == (64, 64)
+            @test size(phantom_large) == (64, 64)
 
             # Both should have non-zero content (different views of the phantom)
             @test count(x -> x != 0, phantom_small[:, :, 1]) > 0
@@ -68,13 +68,13 @@ using GeometricMedicalPhantoms
 
             # Test with very small FOV that may exclude most structures
             phantom_tiny = create_torso_phantom(32, 32, :axial; fov = (2, 2))
-            @test size(phantom_tiny) == (32, 32, 1)
+            @test size(phantom_tiny) == (32, 32)
             # Very small FOV may have little or no content depending on centering
             @test count(x -> x != 0, phantom_tiny[:, :, 1]) >= 0
 
             # Test with very large FOV
             phantom_huge = create_torso_phantom(64, 64, :axial; fov = (100, 100))
-            @test size(phantom_huge) == (64, 64, 1)
+            @test size(phantom_huge) == (64, 64)
             # Should have content, but phantom will appear smaller
             @test count(x -> x != 0, phantom_huge[:, :, 1]) > 0
         end
@@ -85,9 +85,9 @@ using GeometricMedicalPhantoms
             phantom_z5 = create_torso_phantom(64, 64, :axial; slice_position = 5.0)
             phantom_z_neg5 = create_torso_phantom(64, 64, :axial; slice_position = -5.0)
 
-            @test size(phantom_z0) == (64, 64, 1)
-            @test size(phantom_z5) == (64, 64, 1)
-            @test size(phantom_z_neg5) == (64, 64, 1)
+            @test size(phantom_z0) == (64, 64)
+            @test size(phantom_z5) == (64, 64)
+            @test size(phantom_z_neg5) == (64, 64)
 
             # Different positions should produce different content
             @test !all(phantom_z0 .== phantom_z5)
@@ -209,64 +209,64 @@ using GeometricMedicalPhantoms
             lung_mask = TissueMask(lung = true)
             phantom_lung = create_torso_phantom(64, 64, :axial; ti = lung_mask)
             @test phantom_lung isa BitArray
-            @test size(phantom_lung) == (64, 64, 1)
+            @test size(phantom_lung) == (64, 64)
             @test any(phantom_lung)
 
             # Test with heart mask
             heart_mask = TissueMask(heart = true)
             phantom_heart = create_torso_phantom(64, 64, :coronal; ti = heart_mask)
             @test phantom_heart isa BitArray
-            @test size(phantom_heart) == (64, 64, 1)
+            @test size(phantom_heart) == (64, 64)
             @test any(phantom_heart)
 
             # Test with body mask
             body_mask = TissueMask(body = true)
             phantom_body = create_torso_phantom(64, 64, :sagittal; ti = body_mask)
             @test phantom_body isa BitArray
-            @test size(phantom_body) == (64, 64, 1)
+            @test size(phantom_body) == (64, 64)
             @test any(phantom_body)
 
             # Test with other tissue masks
             vessels_mask = TissueMask(vessels_blood = true)
             phantom_vessels = create_torso_phantom(64, 64, :axial; ti = vessels_mask)
             @test phantom_vessels isa BitArray
-            @test size(phantom_vessels) == (64, 64, 1)
+            @test size(phantom_vessels) == (64, 64)
 
             bones_mask = TissueMask(bones = true)
             phantom_bones = create_torso_phantom(64, 64, :axial; ti = bones_mask)
             @test phantom_bones isa BitArray
-            @test size(phantom_bones) == (64, 64, 1)
+            @test size(phantom_bones) == (64, 64)
 
             liver_mask = TissueMask(liver = true)
             phantom_liver = create_torso_phantom(64, 64, :axial; ti = liver_mask)
             @test phantom_liver isa BitArray
-            @test size(phantom_liver) == (64, 64, 1)
+            @test size(phantom_liver) == (64, 64)
 
             stomach_mask = TissueMask(stomach = true)
             phantom_stomach = create_torso_phantom(64, 64, :axial; ti = stomach_mask)
             @test phantom_stomach isa BitArray
-            @test size(phantom_stomach) == (64, 64, 1)
+            @test size(phantom_stomach) == (64, 64)
 
             # Test cardiac chamber masks
             lv_mask = TissueMask(lv_blood = true)
             phantom_lv = create_torso_phantom(64, 64, :axial; ti = lv_mask)
             @test phantom_lv isa BitArray
-            @test size(phantom_lv) == (64, 64, 1)
+            @test size(phantom_lv) == (64, 64)
 
             rv_mask = TissueMask(rv_blood = true)
             phantom_rv = create_torso_phantom(64, 64, :axial; ti = rv_mask)
             @test phantom_rv isa BitArray
-            @test size(phantom_rv) == (64, 64, 1)
+            @test size(phantom_rv) == (64, 64)
 
             la_mask = TissueMask(la_blood = true)
             phantom_la = create_torso_phantom(64, 64, :axial; ti = la_mask)
             @test phantom_la isa BitArray
-            @test size(phantom_la) == (64, 64, 1)
+            @test size(phantom_la) == (64, 64)
 
             ra_mask = TissueMask(ra_blood = true)
             phantom_ra = create_torso_phantom(64, 64, :axial; ti = ra_mask)
             @test phantom_ra isa BitArray
-            @test size(phantom_ra) == (64, 64, 1)
+            @test size(phantom_ra) == (64, 64)
         end
 
         @testset "2D phantom - Different element types" begin

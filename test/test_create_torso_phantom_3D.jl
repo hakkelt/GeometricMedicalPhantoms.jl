@@ -8,12 +8,12 @@ using Statistics
         @testset "Basic 3D phantom generation" begin
             # Test default parameters (static 3D phantom)
             phantom = create_torso_phantom()
-            @test size(phantom) == (128, 128, 128, 1)
+            @test size(phantom) == (128, 128, 128)
             @test eltype(phantom) == Float32
 
             # Test custom dimensions
             phantom = create_torso_phantom(64, 64, 64)
-            @test size(phantom) == (64, 64, 64, 1)
+            @test size(phantom) == (64, 64, 64)
 
             # Test that phantom contains expected intensity values
             phantom = create_torso_phantom(64, 64, 64)
@@ -28,8 +28,8 @@ using Statistics
             phantom_small = create_torso_phantom(64, 64, 64; fov = (20, 20, 20))
             phantom_large = create_torso_phantom(128, 128, 128; fov = (40, 40, 40))
 
-            @test size(phantom_small) == (64, 64, 64, 1)
-            @test size(phantom_large) == (128, 128, 128, 1)
+            @test size(phantom_small) == (64, 64, 64)
+            @test size(phantom_large) == (128, 128, 128)
 
             # Extract center 64x64x64 from the 128x128x128 phantom
             center_start = 33  # (128 - 64) / 2 + 1
@@ -55,7 +55,7 @@ using Statistics
             # Test that phantoms created with TissueMask are BitArrays
             phantom_mask = create_torso_phantom(64, 64, 64; ti = lung_mask)
             @test phantom_mask isa BitArray
-            @test size(phantom_mask) == (64, 64, 64, 1)
+            @test size(phantom_mask) == (64, 64, 64)
 
             # Test that mask contains only true/false
             @test all(x -> x in (true, false), phantom_mask)
@@ -68,7 +68,7 @@ using Statistics
                 lung = 0.1, heart = 0.7, body = 0.3, lv_blood = 0.95
             )
             phantom_custom = create_torso_phantom(64, 64, 64; ti = ti_custom)
-            @test size(phantom_custom) == (64, 64, 64, 1)
+            @test size(phantom_custom) == (64, 64, 64)
 
             # Test each tissue type with binary mask
             tissue_types = [:lung, :heart, :body, :lv_blood]
@@ -397,12 +397,12 @@ using Statistics
             # Test default eltype is Float32
             phantom = create_torso_phantom(64, 64, 64)
             @test eltype(phantom) == Float32
-            @test size(phantom) == (64, 64, 64, 1)
+            @test size(phantom) == (64, 64, 64)
 
             # Test explicit Float32
             phantom_f32 = create_torso_phantom(64, 64, 64; eltype = Float32)
             @test eltype(phantom_f32) == Float32
-            @test size(phantom_f32) == (64, 64, 64, 1)
+            @test size(phantom_f32) == (64, 64, 64)
 
             # Results should be identical
             @test phantom ≈ phantom_f32
@@ -412,7 +412,7 @@ using Statistics
             # Test Float64 eltype
             phantom_f64 = create_torso_phantom(64, 64, 64; eltype = Float64)
             @test eltype(phantom_f64) == Float64
-            @test size(phantom_f64) == (64, 64, 64, 1)
+            @test size(phantom_f64) == (64, 64, 64)
 
             # Test that phantom contains expected intensity values (Float64 precision)
             unique_vals = unique(phantom_f64[:])
@@ -431,7 +431,7 @@ using Statistics
             # Test ComplexF32 eltype
             phantom_complex = create_torso_phantom(64, 64, 64; eltype = ComplexF32)
             @test eltype(phantom_complex) == ComplexF32
-            @test size(phantom_complex) == (64, 64, 64, 1)
+            @test size(phantom_complex) == (64, 64, 64)
 
             # Test that phantom contains expected intensity values
             unique_vals = unique(real(phantom_complex[:]))
@@ -443,7 +443,7 @@ using Statistics
             # Test ComplexF64 eltype
             phantom_complex_f64 = create_torso_phantom(64, 64, 64; eltype = ComplexF64)
             @test eltype(phantom_complex_f64) == ComplexF64
-            @test size(phantom_complex_f64) == (64, 64, 64, 1)
+            @test size(phantom_complex_f64) == (64, 64, 64)
 
             # Test that phantom contains expected intensity values
             unique_vals = unique(real(phantom_complex_f64[:]))

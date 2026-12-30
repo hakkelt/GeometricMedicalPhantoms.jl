@@ -2,10 +2,10 @@
 const DEFAULT_TORSO_FOV_CM = (30, 30, 30)
 
 """
-    create_torso_phantom(nx::Int, ny::Int, nz::Int; fov=(30, 30, 30), respiratory_signal=nothing, cardiac_volumes=nothing, ti::TissueIntensities=TissueIntensities(), eltype=Float32, supersample=1, max_threads=Threads.nthreads()) -> Array{eltype, 4}
-    create_torso_phantom(nx::Int, ny::Int, axis::Symbol; fov=(30, 30), slice_position=0.0, eltype=Float32, supersample=1, max_threads=Threads.nthreads()) -> Array{eltype, 3}
+    create_torso_phantom(nx::Int, ny::Int, nz::Int; fov=(30, 30, 30), respiratory_signal=nothing, cardiac_volumes=nothing, ti::TissueIntensities=TissueIntensities(), eltype=Float32, supersample=1, max_threads=Threads.nthreads())
+    create_torso_phantom(nx::Int, ny::Int, axis::Symbol; fov=(30, 30), slice_position=0.0, respiratory_signal=nothing, cardiac_volumes=nothing, ti::TissueIntensities=TissueIntensities(), eltype=Float32, supersample=1, max_threads=Threads.nthreads())
 
-Generate a 3D torso phantom with anatomical structures including torso outline, lungs, heart, and vessels.
+Generate a 3D torso phantom, or a 2D slice of it, with anatomical structures including torso outline, lungs, heart, and vessels.
 
 # Arguments
 - `nx::Int=128`: Number of voxels in x-direction
@@ -16,16 +16,15 @@ Generate a 3D torso phantom with anatomical structures including torso outline, 
 # Keywords
 - `fov::Tuple=(30, 30, 30)`: Field of view in cm for (x, y, z) directions for 3D phantom; for 2D phantom, only first two elements are used
 - `slice_position::Real=0.0`: Position of the slice in cm (in the third dimension) for 2D phantom generation; ignored for 3D phantom
-- `respiratory_signal::Union{Nothing,AbstractVector}=nothing`: Respiratory signal in liters for 4D phantom generation
-- `cardiac_volumes::Union{Nothing,NamedTuple}=nothing`: Cardiac volumes in mL for 4D phantom generation; must have fields :lv, :rv, :la, :ra
-- `ti::TissueIntensities=TissueIntensities()`: Tissue parameters (TissueIntensities or TissueMask) for different structures
+- `respiratory_signal::Union{Nothing,AbstractVector}=nothing`: Respiratory signal in liters, one value per time frame
+- `cardiac_volumes::Union{Nothing,NamedTuple}=nothing`: Cardiac volumes in mL, one value per time frame; must have fields :lv, :rv, :la, :ra
+- `ti::TissueIntensities=TissueIntensities()`: Intensities of the tissues, or a selection of tissues created by [`TissueMask`](@ref)
 - `eltype=Float32`: Element type for the generated phantom array (Float32, Float64, ComplexF32, ComplexF64, etc.). When TissueMask is passed, returns BitArray regardless of eltype.
 - `supersample=1`: Sample points per voxel along each spatial (3D) or in-plane (2D) dimension. Each voxel holds the mean of `supersample^D` point samples spread evenly over the voxel (area sampling), which reduces the aliasing of the rasterized phantom in k-space. Rendering takes `supersample^D` times as long. Not available with `TissueMask`.
 - `max_threads=Threads.nthreads()`: Largest number of threads that render the time frames. A static phantom is rendered by one thread.
 
 # Returns
-- Array{eltype, 4}: 4D phantom array with size (nx, ny, nz, nt) where nt is the number of time frames. Returns BitArray when TissueMask is passed.
-- Array{eltype, 3}: 3D phantom array with size (nx, ny, nz) for static phantom or 2D slice array with size (nx, ny) for 2D phantom generation.
+An `Array{eltype}` of size `(nx, ny, nz)`, or `(nx, ny)` for a slice. With a respiratory or cardiac signal, the time is an additional last dimension, also if the signal has a single sample. The result is a `BitArray` if `ti` is a mask.
 
 # Description
 Creates a simplified anatomical torso phantom with the following structures:
@@ -67,7 +66,8 @@ function create_torso_phantom(nx::Int = 128, ny::Int = 128, nz::Int = 128; fov =
         draw_3D_torso_phantom!(frames, static_image, static_bones_mask, fov, ti, respiratory_signal, cardiac_volumes, offset; max_threads)
         frames
     end
-    return to_bitarray_if_mask(phantom4d, ti)
+    is_static = isnothing(respiratory_signal) && isnothing(cardiac_volumes)
+    return to_bitarray_if_mask(is_static ? reshape(phantom4d, nx, ny, nz) : phantom4d, ti)
 end
 
 function preallocate_phantom_array(nx, ny, nz, nt, ::Type{T}, ::TissueIntensities{Bool}) where {T}

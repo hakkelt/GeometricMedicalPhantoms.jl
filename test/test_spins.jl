@@ -80,10 +80,9 @@ const TORSO_IDS = TissueIntensities((1.0:11.0)...)
         @test spins isa SpinPhantom{Float64}
         @test tissue_map(spins, dims, fov) == topmost
 
-        # The samples of the rendered phantom span the field of view from edge to edge.
         fov = (10.0, 10.0, 10.0)
         ids = TubesIntensities(outer_cylinder = 1.0, tube_wall = 2.0, tube_fillings = [3.0, 4.0, 5.0])
-        rendered = create_tubes_phantom(dims...; fov = fov .* (dims .- 1) ./ dims, ti = ids)
+        rendered = create_tubes_phantom(dims...; fov, ti = ids)
         spins = tubes_spins(dims...; fov, n_tubes = 3)
         @test spins.tissue_names == [:outer_cylinder, :tube_wall, :tube_filling_1, :tube_filling_2, :tube_filling_3]
         @test tissue_map(spins, dims, fov) == rendered
