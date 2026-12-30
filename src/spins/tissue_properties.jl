@@ -91,6 +91,12 @@ Base.@kwdef struct TubesTissueProperties <: AbstractTissueProperties
     tube_fillings::Vector{TissueProperties}
 end
 
+# The default methods compare the vector by identity.
+Base.:(==)(a::TubesTissueProperties, b::TubesTissueProperties) =
+    a.outer_cylinder == b.outer_cylinder && a.tube_wall == b.tube_wall && a.tube_fillings == b.tube_fillings
+Base.hash(props::TubesTissueProperties, h::UInt) =
+    hash(props.tube_fillings, hash(props.tube_wall, hash(props.outer_cylinder, hash(:TubesTissueProperties, h))))
+
 tissue_names(::Type{P}) where {P <: AbstractTissueProperties} = collect(Symbol, fieldnames(P))
 tissue_names(props::AbstractTissueProperties) = tissue_names(typeof(props))
 tissue_names(::Type{TubesTissueProperties}, n_tubes::Integer) =

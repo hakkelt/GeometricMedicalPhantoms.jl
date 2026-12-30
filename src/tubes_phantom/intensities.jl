@@ -19,6 +19,14 @@ function TubesIntensities(outer_cylinder::Number, tube_wall::Number, tube_fillin
     return TubesIntensities{T}(outer_cylinder, tube_wall, tube_fillings)
 end
 
+# The default methods compare the vector by identity.
+Base.:(==)(a::TubesIntensities, b::TubesIntensities) =
+    a.outer_cylinder == b.outer_cylinder && a.tube_wall == b.tube_wall && a.tube_fillings == b.tube_fillings
+Base.isequal(a::TubesIntensities, b::TubesIntensities) =
+    isequal(a.outer_cylinder, b.outer_cylinder) && isequal(a.tube_wall, b.tube_wall) && isequal(a.tube_fillings, b.tube_fillings)
+Base.hash(ti::TubesIntensities, h::UInt) =
+    hash(ti.tube_fillings, hash(ti.tube_wall, hash(ti.outer_cylinder, hash(:TubesIntensities, h))))
+
 TubesIntensities{Bool}(; outer_cylinder = false, tube_wall = false, tube_fillings = fill(false, 6)) =
     TubesIntensities{Bool}(outer_cylinder, tube_wall, tube_fillings)
 

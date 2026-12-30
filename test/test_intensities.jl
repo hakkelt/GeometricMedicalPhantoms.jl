@@ -28,3 +28,23 @@ using GeometricMedicalPhantoms
     @test TubesIntensities(1.0f0, 0, 1:2).tube_fillings == [1, 2]
     @test TubesMask(tube_fillings = [true]) isa TubesIntensities{Bool}
 end
+
+@testset "Equality" begin
+    water, fat = TissueProperties(ρ = 1, T1 = 2, T2 = 0.1), TissueProperties(ρ = 0.9, T1 = 0.3, T2 = 0.05)
+    tubes(; wall = water, fillings = [water, fat]) =
+        TubesTissueProperties(outer_cylinder = water, tube_wall = wall, tube_fillings = fillings)
+    for (a, same, others) in (
+            (TubesIntensities(), TubesIntensities(), (TubesIntensities(tube_wall = 0.1), TubesIntensities(tube_fillings = [0.1]))),
+            (TubesMask(tube_wall = true), TubesMask(tube_wall = true), (TubesMask(), TubesMask(outer_cylinder = true))),
+            (tubes(), tubes(), (tubes(wall = fat), tubes(fillings = [fat, water]))),
+        )
+        @test a == same && isequal(a, same) && hash(a) == hash(same)
+        @test all(!=(a), others)
+        @test length(Set([a, same, others...])) == 3
+    end
+    # Equal numbers of different types are equal, as in Base.
+    @test TubesIntensities(1, 0, [1, 2]) == TubesIntensities(1.0, 0.0, [1.0, 2.0])
+    @test hash(TubesIntensities(1, 0, [1, 2])) == hash(TubesIntensities(1.0, 0.0, [1.0, 2.0]))
+    @test !isequal(TubesIntensities(0.0, 0.0, [1.0]), TubesIntensities(-0.0, 0.0, [1.0]))
+    @test isequal(TubesIntensities(NaN, 0.0, [1.0]), TubesIntensities(NaN, 0.0, [1.0]))
+end
