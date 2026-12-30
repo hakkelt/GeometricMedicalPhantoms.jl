@@ -11,7 +11,7 @@ const CHECK_PUBLIC = VERSION >= v"1.11"
         GeometricMedicalPhantoms;
         # Internal names shared with the package extension
         all_explicit_imports_are_public = CHECK_PUBLIC &&
-            (; ignore = (:AbstractTissueProperties, :tissue_list, :tissue_names)),
+            (; ignore = (:tissue_list, :tissue_names)),
         # Base has no public function to register error hints
         all_qualified_accesses_are_public = CHECK_PUBLIC &&
             (; ignore = (:Experimental, :register_error_hint)),

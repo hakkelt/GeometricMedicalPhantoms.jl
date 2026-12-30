@@ -73,3 +73,33 @@ CylinderX
 CylinderY
 CylinderZ
 ```
+
+### Drawing
+```@docs
+draw!
+```
+
+## Extending the Package
+
+These names are public but not exported. Import them, for example with `using GeometricMedicalPhantoms: draw_shape!`. The guides on [geometry primitives](advanced/primitives.md) and [custom phantoms](advanced/custom_phantoms.md) show how to use them.
+
+```@docs
+GeometricMedicalPhantoms.Shape
+GeometricMedicalPhantoms.AdditiveIntensityValue
+GeometricMedicalPhantoms.MaskingIntensityValue
+GeometricMedicalPhantoms.draw_shape!
+GeometricMedicalPhantoms.DrawContext3D
+GeometricMedicalPhantoms.DrawContext2D
+GeometricMedicalPhantoms.rotate_coronal
+GeometricMedicalPhantoms.rotate_sagittal
+GeometricMedicalPhantoms.idx_bounds
+GeometricMedicalPhantoms.draw_pixel!
+GeometricMedicalPhantoms.AbstractTissueProperties
+```
+
+## Validation
+
+```@docs
+GeometricMedicalPhantoms.count_voxels
+GeometricMedicalPhantoms.calculate_volume
+```

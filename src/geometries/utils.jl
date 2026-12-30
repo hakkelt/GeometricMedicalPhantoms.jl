@@ -77,7 +77,13 @@ end
 # Type shared by the coordinates and sizes of a shape
 coordinate_type(args...) = promote_type(map(typeof, args)...)
 
-# Restrict computation to the enclosing axis-aligned box to avoid full-volume work
+"""
+    idx_bounds(ax::AbstractVector, c::Real, r::Real) -> (i_min, i_max)
+
+Range of the indices of the axis `ax` that covers the interval from `c - r` to `c + r`, or `(-1, -1)` if the
+interval is outside the axis. The range is rounded outwards, so it can include points just outside the
+interval. A [`draw!`](@ref) method uses it to visit only the voxels near the shape.
+"""
 @inline function idx_bounds(ax::AbstractVector, c::Real, r::Real)
     n = length(ax)
     step = n > 1 ? (ax[2] - ax[1]) : 1.0
@@ -96,8 +102,10 @@ coordinate_type(args...) = promote_type(map(typeof, args)...)
 end
 
 """
-Drawing context for 3D phantom rendering.
-Holds the image array and normalized axes for type-stable dispatch.
+    DrawContext3D(image, ax_x, ax_y, ax_z)
+
+Volume to draw into with [`draw_shape!`](@ref GeometricMedicalPhantoms.draw_shape!), and the coordinates of its
+voxels. The three axes must have the same type.
 """
 struct DrawContext3D{I <: AbstractArray, AX <: AbstractVector}
     image::I
@@ -107,8 +115,11 @@ struct DrawContext3D{I <: AbstractArray, AX <: AbstractVector}
 end
 
 """
-Drawing context for 2D phantom slice rendering.
-The axis orientation `A` is encoded as a type parameter for compile-time dispatch.
+    DrawContext2D{A}(image, ax_1, ax_2, position)
+
+Slice to draw into with [`draw_shape!`](@ref GeometricMedicalPhantoms.draw_shape!). The orientation `A` is
+`:axial`, `:coronal` or `:sagittal`, for a slice at the given position on the z, y or x axis. The vectors `ax_1`
+and `ax_2` hold the coordinates along the remaining axes, in the order x, y, z.
 """
 struct DrawContext2D{A, I <: AbstractArray, AX <: AbstractVector, T <: Real}
     image::I
@@ -119,6 +130,31 @@ struct DrawContext2D{A, I <: AbstractArray, AX <: AbstractVector, T <: Real}
         return new{A, I, AX, T}(image, ax_1, ax_2, ax_3_val)
     end
 end
+
+"""
+    rotate_coronal(shape)
+
+The shape with its axes (x, y, z) mapped to (x, z, y). An axial slice of the result is a coronal slice of `shape`.
+"""
+function rotate_coronal end
+
+"""
+    rotate_sagittal(shape)
+
+The shape with its axes (x, y, z) mapped to (y, z, x). An axial slice of the result is a sagittal slice of
+`shape`.
+"""
+function rotate_sagittal end
+
+"""
+    draw_shape!(ctx, shape::Shape)
+
+Draw `shape` into the volume or slice of the context `ctx`, a
+[`DrawContext3D`](@ref GeometricMedicalPhantoms.DrawContext3D) or
+[`DrawContext2D`](@ref GeometricMedicalPhantoms.DrawContext2D). Code that draws a phantom with this function
+renders volumes and slices of any orientation.
+"""
+function draw_shape! end
 
 @inline function draw_shape!(ctx::DrawContext3D, shape::Shape)
     draw!(ctx.image, ctx.ax_x, ctx.ax_y, ctx.ax_z, shape)

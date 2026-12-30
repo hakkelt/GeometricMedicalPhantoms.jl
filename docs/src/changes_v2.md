@@ -40,6 +40,12 @@ As a side effect, the diaphragm and the chest wall move slightly with the heartb
 
 See [MRI Simulation with KomaMRI](komamri.md) for a guide and the limitations.
 
+### Custom shapes and phantoms
+
+- [`draw!`](@ref) accepts a plain number as the intensity of every shape. Ellipsoids required an undocumented wrapper in 1.x, and cylinders could only replace voxels, not add to them.
+- The constructors of the shapes accept coordinates of different types, such as `Ellipsoid(0, 0, 0, 0.5, 0.5, 0.5, 1.0)`.
+- The functions and types for [custom shapes and phantoms](@ref "Extending the Package") and for validation are public API.
+
 ### Command-line app and shared library
 
 - The downloads are much smaller, because the code that the app and the library do not use is left out. The Linux version of the app shrinks from 284 MB to about 25 MB, and that of the library from 122 MB to about 25 MB.

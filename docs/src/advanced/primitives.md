@@ -172,14 +172,13 @@ ax = collect(range(-1.0, 1.0, length=nx))
 # Helper function to create and draw an ellipsoid
 function draw_ellipsoid(phi, theta, psi, title_str)
     phantom = zeros(Float32, nx, ny, nz)
-    # Using internal MaskingIntensityValue wrapper
-    ellipsoid = GeometricMedicalPhantoms.RotatedEllipsoid(
+    ellipsoid = RotatedEllipsoid(
         0.0, 0.0, 0.0,  # center
         0.3, 0.1, 0.3,  # radii
         phi, theta, psi,  # rotations
-        GeometricMedicalPhantoms.MaskingIntensityValue(1.0f0)  # intensity
+        1.0f0  # intensity
     )
-    GeometricMedicalPhantoms.draw!(phantom, ax, ax, ax, ellipsoid)
+    draw!(phantom, ax, ax, ax, ellipsoid)
     slice = phantom[:, :, 64]
     return heatmap(slice', title=title_str, aspect_ratio=:equal, color=:grays, legend=false)
 end
@@ -274,134 +273,93 @@ savefig(fig, "cylinders_example.png"); nothing # hide
 
 ## Implementing New Shapes
 
-To add a new geometric primitive to GeometricMedicalPhantoms, you need to implement the following:
+A new shape is a subtype of [`GeometricMedicalPhantoms.Shape`](@ref) with methods of the following functions:
 
-### 1. Define the Shape Structure
+| Function | Needed for |
+|----------|------------|
+| [`draw!`](@ref) with three axes | Volumes |
+| [`draw!`](@ref) with two axes and a position | Slices |
+| [`rotate_coronal`](@ref GeometricMedicalPhantoms.rotate_coronal), [`rotate_sagittal`](@ref GeometricMedicalPhantoms.rotate_sagittal) | Coronal and sagittal slices |
 
-Create a struct that inherits from `GeometricMedicalPhantoms.Shape`:
+The example below adds a box. First, define the shape:
 
-```julia
-struct MyCustomShape{T,T2} <: GeometricMedicalPhantoms.Shape
-    # Position parameters
+```@example primitives_setup
+using GeometricMedicalPhantoms: Shape, idx_bounds, draw_pixel!
+
+# Center, half of the edge lengths, and intensity
+struct Box{T, T2} <: Shape
     cx::T
     cy::T
     cz::T
-    
-    # Shape-specific parameters
-    param1::T
-    param2::T
-    
-    # Intensity
+    hx::T
+    hy::T
+    hz::T
     intensity::T2
 end
+nothing # hide
 ```
 
-### 2. Implement Rotation Functions
+The `draw!` methods test the voxels near the shape. [`idx_bounds`](@ref GeometricMedicalPhantoms.idx_bounds) finds them, and
+[`draw_pixel!`](@ref GeometricMedicalPhantoms.draw_pixel!) sets or adds the intensity, depending on its type:
 
-For 2D slicing support, implement coordinate transformations:
-
-```julia
-# Coronal view: swap y and z
-GeometricMedicalPhantoms.rotate_coronal(shape::MyCustomShape) = 
-    MyCustomShape(shape.cx, shape.cz, shape.cy, shape.param1, shape.param2, shape.intensity)
-
-# Sagittal view: swap x with z, then y with x
-GeometricMedicalPhantoms.rotate_sagittal(shape::MyCustomShape) = 
-    MyCustomShape(shape.cy, shape.cz, shape.cx, shape.param1, shape.param2, shape.intensity)
-```
-
-### 3. Implement the draw! Function
-
-This is the core rendering function. It should:
-- Calculate bounding box for efficiency
-- Iterate only over relevant voxels
-- Test if each point is inside the shape
-- Call `draw_pixel!` to set the intensity
-
-```julia
+```@example primitives_setup
 function GeometricMedicalPhantoms.draw!(
-    phantom::AbstractArray{T,3}, 
-    ax_x::AbstractVector, 
-    ax_y::AbstractVector, 
-    ax_z::AbstractVector,
-    shape::MyCustomShape
-) where T
-    # Extract parameters
-    cx, cy, cz = shape.cx, shape.cy, shape.cz
-    param1, param2 = shape.param1, shape.param2
-    intensity = shape.intensity
-    
-    # Calculate bounding box to avoid checking all voxels
-    # Use idx_bounds from utils.jl
-    ix_min, ix_max = GeometricMedicalPhantoms.idx_bounds(ax_x, cx, radius_x)
-    iy_min, iy_max = GeometricMedicalPhantoms.idx_bounds(ax_y, cy, radius_y)
-    iz_min, iz_max = GeometricMedicalPhantoms.idx_bounds(ax_z, cz, radius_z)
-    
-    # Early exit if shape is outside phantom
-    if ix_min == -1 || iy_min == -1 || iz_min == -1
-        return
-    end
-    
-    # Iterate over bounding box
-    for iz in iz_min:iz_max, iy in iy_min:iy_max, ix in ix_min:ix_max
-        x, y, z = ax_x[ix], ax_y[iy], ax_z[iz]
-        
-        # Test if point is inside shape
-        # This is shape-specific mathematical condition
-        if inside_shape_test(x, y, z, cx, cy, cz, param1, param2)
-            # Use draw_pixel! which handles Additive vs Masking modes
-            GeometricMedicalPhantoms.draw_pixel!(phantom, intensity, ix, iy, iz)
+        phantom::AbstractArray{T, 3}, ax_x::AbstractVector, ax_y::AbstractVector, ax_z::AbstractVector, box::Box
+    ) where {T}
+    ix_min, ix_max = idx_bounds(ax_x, box.cx, box.hx)
+    iy_min, iy_max = idx_bounds(ax_y, box.cy, box.hy)
+    iz_min, iz_max = idx_bounds(ax_z, box.cz, box.hz)
+    # The box is outside the volume
+    (ix_min == -1 || iy_min == -1 || iz_min == -1) && return
+    for k in iz_min:iz_max, j in iy_min:iy_max, i in ix_min:ix_max
+        if abs(ax_x[i] - box.cx) <= box.hx && abs(ax_y[j] - box.cy) <= box.hy && abs(ax_z[k] - box.cz) <= box.hz
+            draw_pixel!(phantom, box.intensity, i, j, k)
         end
     end
-    
-    return phantom
+    return
 end
-```
 
-### 4. Implement 2D Slicing Support (Optional)
-
-For 2D slice support at arbitrary positions:
-
-```julia
 function GeometricMedicalPhantoms.draw!(
-    phantom::AbstractArray{T,2},
-    ax_1::AbstractVector,
-    ax_2::AbstractVector,
-    ax_3_val::Real,  # Fixed coordinate value
-    shape::MyCustomShape
-) where T
-    # Similar to 3D but with fixed coordinate
-    # Iterate over 2D grid and test if points at ax_3_val are inside shape
+        phantom::AbstractArray{T, 2}, ax_x::AbstractVector, ax_y::AbstractVector, z::Real, box::Box
+    ) where {T}
+    abs(z - box.cz) <= box.hz || return
+    ix_min, ix_max = idx_bounds(ax_x, box.cx, box.hx)
+    iy_min, iy_max = idx_bounds(ax_y, box.cy, box.hy)
+    (ix_min == -1 || iy_min == -1) && return
+    for j in iy_min:iy_max, i in ix_min:ix_max
+        if abs(ax_x[i] - box.cx) <= box.hx && abs(ax_y[j] - box.cy) <= box.hy
+            draw_pixel!(phantom, box.intensity, i, j)
+        end
+    end
+    return
 end
+nothing # hide
 ```
 
-### 5. Add Documentation
+The rotations reorder the axes, so that the `draw!` method for slices serves all three planes:
 
-Add docstrings explaining:
-- Mathematical definition of the shape
-- Parameter meanings
-- Typical use cases
+```@example primitives_setup
+# (x, y, z) becomes (x, z, y)
+GeometricMedicalPhantoms.rotate_coronal(b::Box) = Box(b.cx, b.cz, b.cy, b.hx, b.hz, b.hy, b.intensity)
 
-```julia
-@doc raw\"""
-    MyCustomShape(cx, cy, cz, param1, param2, intensity)
-
-Custom geometric shape for medical phantoms.
-
-The shape is defined by the equation:
-``f(x, y, z) \\leq 1``
-
-# Fields
-- `cx, cy, cz`: Center position
-- `param1`: Description of parameter 1
-- `param2`: Description of parameter 2
-- `intensity`: Intensity value
-
-# Example
-\```julia
-shape = MyCustomShape(0.0, 0.0, 0.0, 1.0, 0.5, 0.8)
-\```
-"""
+# (x, y, z) becomes (y, z, x)
+GeometricMedicalPhantoms.rotate_sagittal(b::Box) = Box(b.cy, b.cz, b.cx, b.hy, b.hz, b.hx, b.intensity)
+nothing # hide
 ```
 
+The box can now be drawn like the built-in shapes:
 
+```@example primitives_setup
+using GeometricMedicalPhantoms: DrawContext2D, draw_shape!
+
+ax = range(-1.0, 1.0, length=128)
+image = zeros(Float32, 128, 128)
+ctx = DrawContext2D{:sagittal}(image, ax, ax, 0.0)
+draw_shape!(ctx, Ellipsoid(0.0, 0.0, 0.0, 0.5, 0.9, 0.7, 0.5))
+draw_shape!(ctx, Box(0.0, 0.2, 0.0, 0.3, 0.4, 0.2, 1.0))
+
+jim(image; title="Sagittal slice of a box in an ellipsoid")
+savefig("custom_shape.png"); nothing # hide
+```
+
+![custom_shape.png](custom_shape.png)

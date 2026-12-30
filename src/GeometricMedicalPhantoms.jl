@@ -26,6 +26,18 @@ export create_tubes_phantom, TubesGeometry, TubesIntensities, TubesMask
 export SpinPhantom, SpinMotion, torso_spins, shepp_logan_spins, tubes_spins, koma_phantom
 export TissueProperties, TorsoTissueProperties, SheppLoganTissueProperties, TubesTissueProperties
 
+# The interface for custom shapes and phantoms, and tools to validate phantoms. The `public` keyword is a syntax
+# error before Julia 1.11.
+@static if VERSION >= v"1.11"
+    eval(
+        Expr(
+            :public, :Shape, :AdditiveIntensityValue, :MaskingIntensityValue, :draw_pixel!, :idx_bounds, :draw_shape!,
+            :DrawContext2D, :DrawContext3D, :rotate_coronal, :rotate_sagittal, :AbstractTissueProperties,
+            :count_voxels, :calculate_volume
+        )
+    )
+end
+
 include("geometries/utils.jl")
 include("geometries/ellipsoid.jl")
 include("geometries/superellipsoid.jl")
