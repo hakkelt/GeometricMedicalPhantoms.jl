@@ -39,6 +39,8 @@ or a [`MaskingIntensityValue`](@ref GeometricMedicalPhantoms.MaskingIntensityVal
 
 # Example
 ```jldoctest
+julia> using GeometricMedicalPhantoms
+
 julia> ax = range(-1, 1, length = 5);
 
 julia> image = zeros(5, 5);

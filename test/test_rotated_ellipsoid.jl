@@ -2,8 +2,6 @@ using Test
 using GeometricMedicalPhantoms
 using LinearAlgebra
 
-# Import the internal types for testing
-const RotatedEllipsoid = GeometricMedicalPhantoms.RotatedEllipsoid
 const MaskingIntensityValue = GeometricMedicalPhantoms.MaskingIntensityValue
 
 """
