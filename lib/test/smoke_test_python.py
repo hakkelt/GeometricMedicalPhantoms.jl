@@ -15,7 +15,8 @@ import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "python", "src"))
 
 from geometric_medical_phantoms import (
-    GMPLib, AXIS_AXIAL, SheppLoganIntensities, TubesGeometry, TubesIntensities,
+    GMPLib, AXIS_AXIAL, CardiacPhysiology, RespiratoryPhysiology, SheppLoganIntensities,
+    TissueIntensities, TubesGeometry, TubesIntensities,
     _find_lib,
 )
 
@@ -88,6 +89,40 @@ nonzero_tor = int((torso != 0).sum())
 print(f"[torso_3d] {nonzero_tor} / {torso[..., 0].size} non-zero voxels (1 frame)")
 check(torso.shape[:-1] == (16, 16, 16), "torso_3d spatial shape", f"got {torso.shape}")
 check(nonzero_tor > 0, "torso_3d has non-zero voxels")
+
+# --- Defaults of the Python classes ---
+for name, python_default, library_default in (
+    ("RespiratoryPhysiology", RespiratoryPhysiology(), lib.respiratory_physiology_default()),
+    ("CardiacPhysiology", CardiacPhysiology(), lib.cardiac_physiology_default()),
+    ("TissueIntensities", TissueIntensities(), lib.tissue_intensities_default()),
+    ("TubesGeometry", TubesGeometry(), lib.tubes_geometry_default()),
+    ("TubesIntensities", TubesIntensities(), lib.tubes_intensities_default()),
+    ("CT Shepp-Logan", SheppLoganIntensities.ct_default(), lib.shepp_logan_ct_default()),
+    ("MRI Shepp-Logan", SheppLoganIntensities.mri_default(), lib.shepp_logan_mri_default()),
+):
+    check(python_default == library_default, f"{name} defaults", f"library has {library_default}")
+
+# --- Dynamic torso ---
+volumes = dict(cardiac_lv=lv[:4], cardiac_rv=rv[:4], cardiac_la=la[:4], cardiac_ra=ra[:4])
+dynamic = lib.create_torso_phantom_3d(16, 16, 16, resp_signal=sig[:200:50], **volumes)
+check(dynamic.shape == (16, 16, 16, 4), "dynamic torso_3d shape", f"got {dynamic.shape}")
+check(bool((dynamic[..., 0] != dynamic[..., 1]).any()), "dynamic torso_3d changes over time")
+for name, signals in (
+    ("signals of different lengths", dict(volumes, resp_signal=sig[:3])),
+    ("missing chambers", dict(cardiac_lv=lv[:4])),
+):
+    try:
+        lib.create_torso_phantom_2d(16, 16, **signals)
+        check(False, f"{name} are rejected")
+    except ValueError:
+        check(True, f"{name} are rejected")
+
+for duration, fs in ((10.0, 0.0), (1.0e9, 1.0e9)):
+    try:
+        lib.generate_respiratory_signal(duration, fs, 15.0)
+        check(False, f"duration {duration} and fs {fs} are rejected")
+    except ValueError:
+        check(True, f"duration {duration} and fs {fs} are rejected")
 
 # --- Result ---
 if _failures:

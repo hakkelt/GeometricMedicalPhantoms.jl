@@ -18,41 +18,32 @@ jobs:
       matrix:
         include:
           - os: ubuntu-latest
-            arch: x86_64
+            # Provides glibc 2.28, so that the binaries run on older distributions.
+            container: quay.io/pypa/manylinux_2_28_x86_64
             artifact-name: geomphantoms-linux-x86_64.tar.xz
             exe-name: geomphantoms
             julia-cpu-target: "generic;sandybridge,-xsaveopt,clone_all;haswell,-rdrnd,base(1);x86-64-v4,-rdrnd,base(1)"
           - os: macos-15-intel
-            arch: x86_64
             artifact-name: geomphantoms-macos-x86_64.tar.xz
             exe-name: geomphantoms
             julia-cpu-target: "generic;sandybridge,-xsaveopt,clone_all;haswell,-rdrnd,base(1);x86-64-v4,-rdrnd,base(1)"
           - os: macos-latest
-            arch: aarch64
             artifact-name: geomphantoms-macos-aarch64.tar.xz
             exe-name: geomphantoms
             julia-cpu-target: "generic;apple-m1,clone_all"
           - os: windows-latest
-            arch: x86_64
             artifact-name: geomphantoms-windows-x86_64.zip
             exe-name: geomphantoms.exe
             julia-cpu-target: "generic;sandybridge,-xsaveopt,clone_all;haswell,-rdrnd,base(1);x86-64-v4,-rdrnd,base(1)"
 
+    container: ${{ matrix.container }}
+
     env:
       JULIA_CPU_TARGET: ${{ matrix.julia-cpu-target }}
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
 
     steps:
       - uses: actions/checkout@v7
-
-      - name: Set version string
-        id: version
-        shell: bash
-        run: |
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
-            echo "version=${GITHUB_REF#refs/tags/v}" >> "$GITHUB_OUTPUT"
-          else
-            echo "version=dev" >> "$GITHUB_OUTPUT"
-          fi
 
       - name: Setup Julia
         uses: julia-actions/setup-julia@v3
@@ -60,41 +51,10 @@ jobs:
           version: '1.12'
 
       - name: Install JuliaC
+        env:
+          JULIA_CPU_TARGET: native
         run: |
           julia -e 'using Pkg; Pkg.add(Pkg.PackageSpec(name="JuliaC", version="0.3.1"))'
-
-      - name: Show runner resources
-        if: matrix.os == 'ubuntu-latest'
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo "=== CPU ==="
-          nproc
-          echo "=== Memory ==="
-          free -h
-          echo "=== Disk ==="
-          df -h .
-
-      - name: Allocate swap space
-        if: matrix.os == 'ubuntu-latest'
-        shell: bash
-        run: |
-          set -euo pipefail
-          swap_path=/mnt/gmp-swapfile
-          current_swap_mb=$(free -m | awk '/^Swap:/ {print $2}')
-          target_swap_mb=11000
-          if [[ "$current_swap_mb" -lt "$target_swap_mb" ]]; then
-            sudo rm -f "$swap_path"
-            sudo fallocate -l 8G "$swap_path"
-            sudo chmod 600 "$swap_path"
-            sudo mkswap "$swap_path"
-            sudo swapon "$swap_path"
-          else
-            echo "Existing swap is already sufficient; skipping extra swap allocation."
-          fi
-          echo "=== Swap enabled ==="
-          swapon --show
-          free -h
 
       - name: Prepare CLI app dependencies
         working-directory: app
@@ -105,6 +65,11 @@ jobs:
         working-directory: app
         run: |
           julia --project=. build.jl
+
+      - name: Check system requirements
+        if: runner.os != 'Windows'
+        run: |
+          bash .github/scripts/check_system_requirements.sh app/build
 
       - name: Test executable
         working-directory: app
@@ -171,13 +136,14 @@ jobs:
             mask = load('mask.mat').phantom;
             assert(islogical(mask) && isequal(size(mask), [16 16 16]) && any(mask(:)) && ~all(mask(:)));
 
+      # The empty version selects the one in Project.toml.
       - name: Build MATLAB toolbox
         if: matrix.os == 'macos-latest'
         uses: matlab-actions/run-command@v3
         with:
           command: >
             addpath('lib/matlab');
-            build_toolbox('${{ steps.version.outputs.version }}', '.');
+            build_toolbox('', '.');
 
       - name: Upload MATLAB toolbox as artifact
         if: matrix.os == 'macos-latest'

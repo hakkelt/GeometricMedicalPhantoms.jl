@@ -55,7 +55,7 @@ function create_torso_phantom(nx::Int = 128, ny::Int = 128, nz::Int = 128; fov =
     resp_length = isnothing(respiratory_signal) ? 1 : length(respiratory_signal)
     cardiac_length = isnothing(cardiac_volumes) ? 1 : length(cardiac_volumes.lv)
     nt = max(resp_length, cardiac_length)
-    check_supersample_eltype(supersample, ti isa TissueMask)
+    check_supersample_eltype(supersample, ti isa TissueMask, T)
     phantom4d = render_supersampled(supersample, Val(3)) do offset
         frames, static_image = preallocate_phantom_array(nx, ny, nz, nt, T, ti)
         static_bones_mask = fill(false, nx, ny, nz)
@@ -126,11 +126,9 @@ Helper function to define coordinate axes for phantom generation.
 Returns normalized axes in the range [-1, 1].
 """
 function define_phantom_axes(nx::Int, ny::Int, nz::Int, fov::Tuple, offset = (0.0, 0.0, 0.0))
-    # Voxel centres moved by `offset` voxels
-    Δx, Δy, Δz = fov[1] / nx, fov[2] / ny, fov[3] / nz
-    ax_x = (range(-(nx - 1) / 2, (nx - 1) / 2, length = nx) .+ offset[1]) .* Δx
-    ax_y = (range(-(ny - 1) / 2, (ny - 1) / 2, length = ny) .+ offset[2]) .* Δy
-    ax_z = (range(-(nz - 1) / 2, (nz - 1) / 2, length = nz) .+ offset[3]) .* Δz
+    ax_x = voxel_axis(nx, fov[1], offset[1])
+    ax_y = voxel_axis(ny, fov[2], offset[2])
+    ax_z = voxel_axis(nz, fov[3], offset[3])
 
     # Normalize to [-1, 1] range for easier ellipsoid definitions
     ax_xn = @. 2 * ax_x / TORSO_REFERENCE_FOV_CM
@@ -138,13 +136,4 @@ function define_phantom_axes(nx::Int, ny::Int, nz::Int, fov::Tuple, offset = (0.
     ax_zn = @. 2 * ax_z / TORSO_REFERENCE_FOV_CM
 
     return (ax_xn, ax_yn, ax_zn)
-end
-
-"""
-Helper function to draw static bone structures via DrawContext3D.
-"""
-function draw_static_bones!(ctx::DrawContext3D, bone_intensity)
-    draw_arm_bones!(ctx, bone_intensity)
-    draw_spine!(ctx, bone_intensity)
-    return nothing
 end

@@ -12,6 +12,8 @@ Pre-built wheels containing the compiled shared library are published to each
 [GitHub release](https://github.com/hakkelt/GeometricMedicalPhantoms.jl/releases/latest).
 Install the wheel for your platform directly with `pip`: `pip install "<path of *.whl>"`.
 
+The Linux files need glibc 2.28 or newer, for example Debian 10, Ubuntu 20.04 or RHEL 8. The macOS files need macOS 11 or newer. On older systems, install from source as described below.
+
 ### Pure-Python stub from PyPI
 
 A lightweight source distribution is published on
@@ -302,18 +304,18 @@ written as regular Python attributes.
 
 | Field | Type | CT default | MRI default | Ellipsoid |
 |---|---|---|---|---|
-| `skull` | `float` | 2.0 | 0.0 | Outer skull boundary |
-| `brain` | `float` | -0.98 | 1.0 | Brain interior |
-| `right_big` | `float` | -0.02 | -0.8 | Large right ellipsoid |
-| `left_big` | `float` | -0.02 | -0.8 | Large left ellipsoid |
-| `top` | `float` | 0.01 | 0.4 | Top ellipsoid |
-| `middle_high` | `float` | 0.01 | 0.2 | Upper-middle ellipsoid |
-| `bottom_left` | `float` | -0.01 | -0.2 | Lower-left ellipsoid |
-| `middle_low` | `float` | 0.01 | 0.2 | Lower-middle ellipsoid |
-| `bottom_center` | `float` | 0.01 | 0.2 | Bottom-centre ellipsoid |
-| `bottom_right` | `float` | 0.01 | 0.2 | Bottom-right ellipsoid |
-| `extra_1` | `float` | -0.02 | 0.0 | Extra ellipsoid 1 |
-| `extra_2` | `float` | -0.02 | 0.0 | Extra ellipsoid 2 |
+| `skull` | `float` | 2.0 | 1.0 | Outer skull boundary |
+| `brain` | `float` | -0.98 | -0.8 | Brain interior |
+| `right_big` | `float` | -0.02 | -0.2 | Large right ellipsoid |
+| `left_big` | `float` | -0.02 | -0.2 | Large left ellipsoid |
+| `top` | `float` | 0.01 | 0.1 | Top ellipsoid |
+| `middle_high` | `float` | 0.01 | 0.1 | Upper-middle ellipsoid |
+| `bottom_left` | `float` | 0.01 | 0.1 | Lower-left ellipsoid |
+| `middle_low` | `float` | 0.01 | 0.1 | Lower-middle ellipsoid |
+| `bottom_center` | `float` | 0.01 | 0.1 | Bottom-centre ellipsoid |
+| `bottom_right` | `float` | 0.01 | 0.1 | Bottom-right ellipsoid |
+| `extra_1` | `float` | 0.02 | 0.1 | Extra ellipsoid 1 |
+| `extra_2` | `float` | -0.02 | -0.1 | Extra ellipsoid 2 |
 
 Class methods:
 - `SheppLoganIntensities.ct_default()` — returns the CT intensity struct
@@ -331,6 +333,10 @@ GMPLib(lib_path: str | None = None)
 
 Loads the shared library.  If `lib_path` is `None`, the library bundled with
 the wheel is used.
+
+On Linux, the system libstdc++ can be too old for the library. If the process has already loaded it, the constructor
+starts a script again with the bundled version in `LD_PRELOAD`. In an interactive session (REPL or Jupyter), it raises an
+`OSError` that contains the value of `LD_PRELOAD` to start Python with.
 
 ---
 

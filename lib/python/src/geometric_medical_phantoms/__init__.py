@@ -34,8 +34,8 @@ import os
 import platform
 import sys
 from ctypes import POINTER, c_double, c_float, c_int, c_char_p
-from dataclasses import dataclass, field
-from typing import Optional, Sequence, Tuple
+from dataclasses import astuple, dataclass, field
+from typing import Optional, Tuple
 
 import numpy as np
 
@@ -56,14 +56,12 @@ def _find_lib(search_dir: Optional[str] = None) -> str:
     if search_dir:
         candidates.append(os.path.join(search_dir, name))
 
-    # Bundle layout: lib/python/src/geometric_medical_phantoms/ → lib/build/lib/
     here = os.path.dirname(os.path.abspath(__file__))
     candidates += [
-        # Installed binary wheel: libs/ is bundled inside the package directory.
-        os.path.join(here, "libs", name),
-        # Development layout: lib/python/src/geometric_medical_phantoms/ → lib/build/lib/
-        os.path.join(here, "..", "..", "..", "build", "lib", name),
-        os.path.join(here, "..", "..", "build", "lib", name),
+        # Installed binary wheel: lib/ is bundled inside the package directory.
+        os.path.join(here, "lib", name),
+        # Development layout: lib/python/src/geometric_medical_phantoms/ → lib/build/
+        os.path.join(here, "..", "..", "..", "build", "bin" if platform.system() == "Windows" else "lib", name),
         name,  # rely on LD_LIBRARY_PATH / PATH
     ]
     for path in candidates:
@@ -72,40 +70,44 @@ def _find_lib(search_dir: Optional[str] = None) -> str:
     return name  # let ctypes try its own search
 
 
-def _preload_bundled_libstdcxx(lib_path: str) -> None:
-    """On Linux, ensure the bundled libstdc++ is used by the Julia runtime.
-
-    The compiled Julia runtime ships with a newer libstdc++ than the system may
-    provide.  Because Python itself already loads the system libstdc++.so.6 at
-    startup (SONAME conflict), a simple ctypes.CDLL call after the fact cannot
-    override it.  Instead, when a bundled libstdc++ is found, we re-exec the
-    current process with ``LD_PRELOAD`` pointing to the bundled copy so that it
-    wins the SONAME race at the very start of the new process.  A sentinel
-    environment variable prevents infinite re-exec loops.
-    """
-    if platform.system() != "Linux":
-        return
-    if os.environ.get("_GMP_STDC_PRELOADED"):
-        return  # already in the re-exec'd process
-    # The bundled julia/ directory sits next to the main library file.
+def _bundled_libstdcxx(lib_path: str) -> Optional[str]:
+    """Path of the libstdc++ that is installed with the library on Linux."""
     julia_dir = os.path.join(os.path.dirname(os.path.abspath(lib_path)), "julia")
-    if not os.path.isdir(julia_dir):
-        return
-    # Prefer the versioned .so.6.x file so the linker resolves GLIBCXX symbols.
-    candidates = sorted(
-        (f for f in os.listdir(julia_dir) if f.startswith("libstdc++.so.6.")),
-        reverse=True,  # highest version string first
-    )
-    if not candidates:
-        return
-    bundled = os.path.join(julia_dir, candidates[0])
-    # Re-exec this Python process with the bundled libstdc++ preloaded.
-    existing = os.environ.get("LD_PRELOAD", "")
-    os.environ["LD_PRELOAD"] = (bundled + ":" + existing) if existing else bundled
-    os.environ["_GMP_STDC_PRELOADED"] = "1"
-    os.execv(sys.executable, [sys.executable] + sys.argv)
-    # execv replaces the current process; the line below is never reached.
-    return  # pragma: no cover
+    if platform.system() != "Linux" or not os.path.isdir(julia_dir):
+        return None
+    # The unversioned names are links to this file.
+    names = sorted(f for f in os.listdir(julia_dir) if f.startswith("libstdc++.so.6."))
+    return os.path.join(julia_dir, names[-1]) if names else None
+
+
+def _load_library(lib_path: str) -> ctypes.CDLL:
+    """Load the shared library.
+
+    The Julia runtime can need a newer libstdc++ than the one of the system. If
+    the process has already loaded the latter, for example with another Python
+    package, the library cannot be loaded, and only ``LD_PRELOAD`` can select the
+    bundled version. A script is then started again with this variable. In an
+    interactive session, this would discard its state, so it is an error there.
+    """
+    try:
+        return ctypes.CDLL(lib_path)
+    except OSError as error:
+        bundled = _bundled_libstdcxx(lib_path)
+        if "GLIBCXX" not in str(error) or bundled is None or os.environ.get("_GMP_STDC_PRELOADED"):
+            raise
+        existing = os.environ.get("LD_PRELOAD", "")
+        preload = f"{bundled}:{existing}" if existing else bundled
+        if not os.path.isfile(sys.argv[0]) or hasattr(sys, "ps1") or "ipykernel" in sys.modules:
+            raise OSError(
+                "The system libstdc++ is too old for the library. "
+                f"Start Python with the environment variable LD_PRELOAD={preload}"
+            ) from error
+        os.environ["LD_PRELOAD"] = preload
+        os.environ["_GMP_STDC_PRELOADED"] = "1"
+        # The process is replaced without writing the buffered output.
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os.execv(sys.executable, sys.orig_argv if hasattr(sys, "orig_argv") else [sys.executable] + sys.argv)
 
 
 # ---------------------------------------------------------------------------
@@ -221,6 +223,9 @@ class _SheppLoganIntensities(ctypes.Structure):
 
 # ---------------------------------------------------------------------------
 # Public dataclasses (user-facing)
+#
+# The fields are in the same order as in the ctypes structs. The defaults repeat
+# those of the library, which lib/test/smoke_test_python.py checks.
 # ---------------------------------------------------------------------------
 
 @dataclass
@@ -234,11 +239,7 @@ class RespiratoryPhysiology:
     rr_var_freq: float = 0.03
 
     def _to_c(self) -> _RespiratoryPhysiology:
-        return _RespiratoryPhysiology(
-            self.minL, self.maxL, self.asym_amp,
-            self.amp_mod_amp, self.amp_mod_freq,
-            self.rr_var_amp, self.rr_var_freq,
-        )
+        return _RespiratoryPhysiology(*astuple(self))
 
 
 @dataclass
@@ -283,24 +284,7 @@ class CardiacPhysiology:
     ra_contr_width: float = 0.03
 
     def _to_c(self) -> _CardiacPhysiology:
-        return _CardiacPhysiology(
-            self.lv_edv, self.lv_esv, self.rv_edv, self.rv_esv,
-            self.la_min, self.la_max, self.ra_min, self.ra_max,
-            self.hr_var_amp, self.hr_var_freq,
-            self.v_amp_amp, self.v_amp_freq,
-            self.a_amp_amp, self.a_amp_freq,
-            self.bw_amp, self.bw_freq,
-            self.s_frac_base,
-            self.s_frac_mod_amp, self.s_frac_mod_freq,
-            self.ventricular_ejection_power,
-            self.lv_filling_power, self.rv_filling_power,
-            self.atrial_fill_power, self.atrial_emptying_power,
-            self.atrial_phase_shift, self.atrial_bw_coupling,
-            self.lv_kick_amp_frac, self.lv_kick_center, self.lv_kick_width,
-            self.rv_kick_amp_frac, self.rv_kick_center, self.rv_kick_width,
-            self.la_contr_amp_frac, self.la_contr_center, self.la_contr_width,
-            self.ra_contr_amp_frac, self.ra_contr_center, self.ra_contr_width,
-        )
+        return _CardiacPhysiology(*astuple(self))
 
 
 @dataclass
@@ -318,11 +302,7 @@ class TissueIntensities:
     ra_blood: float = 0.96
 
     def _to_c(self) -> _TissueIntensities:
-        return _TissueIntensities(
-            self.lung, self.heart, self.vessels_blood, self.bones,
-            self.liver, self.stomach, self.body,
-            self.lv_blood, self.rv_blood, self.la_blood, self.ra_blood,
-        )
+        return _TissueIntensities(*astuple(self))
 
 
 @dataclass
@@ -334,10 +314,7 @@ class TubesGeometry:
     gap_fraction: float = 0.3
 
     def _to_c(self) -> _TubesGeometry:
-        return _TubesGeometry(
-            self.outer_radius, self.outer_height, self.tubes_height_fraction,
-            self.tube_wall_thickness, self.gap_fraction,
-        )
+        return _TubesGeometry(*astuple(self))
 
 
 @dataclass
@@ -375,11 +352,7 @@ class SheppLoganIntensities:
     extra_2: float = 0.0
 
     def _to_c(self) -> _SheppLoganIntensities:
-        return _SheppLoganIntensities(
-            self.skull, self.brain, self.right_big, self.left_big,
-            self.top, self.middle_high, self.bottom_left, self.middle_low,
-            self.bottom_center, self.bottom_right, self.extra_1, self.extra_2,
-        )
+        return _SheppLoganIntensities(*astuple(self))
 
     @staticmethod
     def ct_default() -> "SheppLoganIntensities":
@@ -396,7 +369,7 @@ class SheppLoganIntensities:
         return SheppLoganIntensities(
             skull=1.0, brain=-0.8, right_big=-0.2, left_big=-0.2,
             top=0.1, middle_high=0.1, bottom_left=0.1, middle_low=0.1,
-            bottom_center=0.1, bottom_right=0.1, extra_1=0.2, extra_2=-0.2,
+            bottom_center=0.1, bottom_right=0.1, extra_1=0.1, extra_2=-0.1,
         )
 
 
@@ -423,11 +396,7 @@ class GMPLib:
 
     def __init__(self, lib_path: Optional[str] = None) -> None:
         path = lib_path or _find_lib()
-        # On Linux, pre-load the bundled libstdc++ (if present) so the dynamic
-        # linker uses the newer version shipped with the Julia runtime rather
-        # than the (potentially older) system library.
-        _preload_bundled_libstdcxx(path)
-        self._lib = ctypes.CDLL(path)
+        self._lib = _load_library(path)
         self._setup_signatures()
 
     # ------------------------------------------------------------------
@@ -527,11 +496,24 @@ class GMPLib:
             raise RuntimeError(f"{name} returned error code {ret}")
 
     @staticmethod
-    def _to_double_ptr(arr: Optional[np.ndarray]):
-        if arr is None:
-            return None
-        a = np.ascontiguousarray(arr, dtype=np.float64)
-        return a.ctypes.data_as(POINTER(c_double)), a  # return array to keep alive
+    def _read_default(filler, struct_type, dataclass_type):
+        s = struct_type()
+        filler(ctypes.byref(s))
+        return dataclass_type(*(getattr(s, name) for name, _ in s._fields_))
+
+    @staticmethod
+    def _signal_args(resp_signal, cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra):
+        """Return the number of frames and the arrays (or None) of the five signals."""
+        signals = [
+            None if s is None else np.ascontiguousarray(s, dtype=np.float64).ravel()
+            for s in (resp_signal, cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra)
+        ]
+        if len({s is None for s in signals[1:]}) > 1:
+            raise ValueError("cardiac_lv, cardiac_rv, cardiac_la and cardiac_ra must be given together")
+        lengths = {len(s) for s in signals if s is not None}
+        if len(lengths) > 1 or 0 in lengths:
+            raise ValueError("the signals must have the same non-zero length")
+        return max(lengths, default=1), signals
 
     # ------------------------------------------------------------------
     # Utility
@@ -543,57 +525,26 @@ class GMPLib:
 
     def signal_length(self, duration: float, fs: float) -> int:
         """Return the number of samples for a signal with given duration/fs."""
-        return int(self._lib.gmp_signal_length(c_double(duration), c_double(fs)))
+        n = self._lib.gmp_signal_length(duration, fs)
+        if n < 0:
+            raise ValueError(f"invalid duration or sampling frequency: {duration}, {fs}")
+        return n
 
     # ------------------------------------------------------------------
     # Default-filler factory methods
     # ------------------------------------------------------------------
 
     def respiratory_physiology_default(self) -> RespiratoryPhysiology:
-        s = _RespiratoryPhysiology()
-        self._lib.gmp_respiratory_physiology_default(ctypes.byref(s))
-        return RespiratoryPhysiology(
-            s.minL, s.maxL, s.asym_amp, s.amp_mod_amp, s.amp_mod_freq,
-            s.rr_var_amp, s.rr_var_freq,
-        )
+        return self._read_default(self._lib.gmp_respiratory_physiology_default, _RespiratoryPhysiology, RespiratoryPhysiology)
 
     def cardiac_physiology_default(self) -> CardiacPhysiology:
-        s = _CardiacPhysiology()
-        self._lib.gmp_cardiac_physiology_default(ctypes.byref(s))
-        return CardiacPhysiology(
-            s.lv_edv, s.lv_esv, s.rv_edv, s.rv_esv,
-            s.la_min, s.la_max, s.ra_min, s.ra_max,
-            s.hr_var_amp, s.hr_var_freq,
-            s.v_amp_amp, s.v_amp_freq,
-            s.a_amp_amp, s.a_amp_freq,
-            s.bw_amp, s.bw_freq,
-            s.s_frac_base,
-            s.s_frac_mod_amp, s.s_frac_mod_freq,
-            s.ventricular_ejection_power,
-            s.lv_filling_power, s.rv_filling_power,
-            s.atrial_fill_power, s.atrial_emptying_power,
-            s.atrial_phase_shift, s.atrial_bw_coupling,
-            s.lv_kick_amp_frac, s.lv_kick_center, s.lv_kick_width,
-            s.rv_kick_amp_frac, s.rv_kick_center, s.rv_kick_width,
-            s.la_contr_amp_frac, s.la_contr_center, s.la_contr_width,
-            s.ra_contr_amp_frac, s.ra_contr_center, s.ra_contr_width,
-        )
+        return self._read_default(self._lib.gmp_cardiac_physiology_default, _CardiacPhysiology, CardiacPhysiology)
 
     def tissue_intensities_default(self) -> TissueIntensities:
-        s = _TissueIntensities()
-        self._lib.gmp_tissue_intensities_default(ctypes.byref(s))
-        return TissueIntensities(
-            s.lung, s.heart, s.vessels_blood, s.bones, s.liver,
-            s.stomach, s.body, s.lv_blood, s.rv_blood, s.la_blood, s.ra_blood,
-        )
+        return self._read_default(self._lib.gmp_tissue_intensities_default, _TissueIntensities, TissueIntensities)
 
     def tubes_geometry_default(self) -> TubesGeometry:
-        s = _TubesGeometry()
-        self._lib.gmp_tubes_geometry_default(ctypes.byref(s))
-        return TubesGeometry(
-            s.outer_radius, s.outer_height, s.tubes_height_fraction,
-            s.tube_wall_thickness, s.gap_fraction,
-        )
+        return self._read_default(self._lib.gmp_tubes_geometry_default, _TubesGeometry, TubesGeometry)
 
     def tubes_intensities_default(self, n_tubes: int = 6) -> TubesIntensities:
         arr = (c_double * n_tubes)()
@@ -604,22 +555,10 @@ class GMPLib:
         return TubesIntensities(s.outer_cylinder, s.tube_wall, list(arr))
 
     def shepp_logan_ct_default(self) -> SheppLoganIntensities:
-        s = _SheppLoganIntensities()
-        self._lib.gmp_shepp_logan_ct_default(ctypes.byref(s))
-        return SheppLoganIntensities(
-            s.skull, s.brain, s.right_big, s.left_big, s.top, s.middle_high,
-            s.bottom_left, s.middle_low, s.bottom_center, s.bottom_right,
-            s.extra_1, s.extra_2,
-        )
+        return self._read_default(self._lib.gmp_shepp_logan_ct_default, _SheppLoganIntensities, SheppLoganIntensities)
 
     def shepp_logan_mri_default(self) -> SheppLoganIntensities:
-        s = _SheppLoganIntensities()
-        self._lib.gmp_shepp_logan_mri_default(ctypes.byref(s))
-        return SheppLoganIntensities(
-            s.skull, s.brain, s.right_big, s.left_big, s.top, s.middle_high,
-            s.bottom_left, s.middle_low, s.bottom_center, s.bottom_right,
-            s.extra_1, s.extra_2,
-        )
+        return self._read_default(self._lib.gmp_shepp_logan_mri_default, _SheppLoganIntensities, SheppLoganIntensities)
 
     # ------------------------------------------------------------------
     # Signal generation
@@ -793,26 +732,13 @@ class GMPLib:
         """
         ti = (tissue or TissueIntensities())._to_c()
 
-        signals = [resp_signal, cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra]
-        n_frames = max((len(s) for s in signals if s is not None), default=0)
-        nf = max(n_frames, 1)
-
-        def _ptr(arr):
-            if arr is None:
-                return None, None
-            a = np.ascontiguousarray(arr, dtype=np.float64)
-            return a.ctypes.data_as(POINTER(c_double)), a
-
-        r_ptr,  r_arr  = _ptr(resp_signal)
-        lv_ptr, lv_arr = _ptr(cardiac_lv)
-        rv_ptr, rv_arr = _ptr(cardiac_rv)
-        la_ptr, la_arr = _ptr(cardiac_la)
-        ra_ptr, ra_arr = _ptr(cardiac_ra)
+        nf, signals = self._signal_args(resp_signal, cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra)
+        signal_ptrs = [None if a is None else a.ctypes.data_as(POINTER(c_double)) for a in signals]
 
         buf = np.empty(nx * ny * nz * nf, dtype=np.float32)
         ret = self._lib.gmp_create_torso_phantom_3d(
             c_int(nx), c_int(ny), c_int(nz), c_int(nf),
-            r_ptr, lv_ptr, rv_ptr, la_ptr, ra_ptr,
+            *signal_ptrs,
             ctypes.byref(ti),
             buf.ctypes.data_as(POINTER(c_float)),
         )
@@ -839,27 +765,14 @@ class GMPLib:
         """
         ti = (tissue or TissueIntensities())._to_c()
 
-        signals = [resp_signal, cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra]
-        n_frames = max((len(s) for s in signals if s is not None), default=0)
-        nf = max(n_frames, 1)
-
-        def _ptr(arr):
-            if arr is None:
-                return None, None
-            a = np.ascontiguousarray(arr, dtype=np.float64)
-            return a.ctypes.data_as(POINTER(c_double)), a
-
-        r_ptr,  r_arr  = _ptr(resp_signal)
-        lv_ptr, lv_arr = _ptr(cardiac_lv)
-        rv_ptr, rv_arr = _ptr(cardiac_rv)
-        la_ptr, la_arr = _ptr(cardiac_la)
-        ra_ptr, ra_arr = _ptr(cardiac_ra)
+        nf, signals = self._signal_args(resp_signal, cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra)
+        signal_ptrs = [None if a is None else a.ctypes.data_as(POINTER(c_double)) for a in signals]
 
         buf = np.empty(nx * ny * nf, dtype=np.float32)
         ret = self._lib.gmp_create_torso_phantom_2d(
             c_int(nx), c_int(ny), c_int(axis), c_double(slice_position),
             c_int(nf),
-            r_ptr, lv_ptr, rv_ptr, la_ptr, ra_ptr,
+            *signal_ptrs,
             ctypes.byref(ti),
             buf.ctypes.data_as(POINTER(c_float)),
         )

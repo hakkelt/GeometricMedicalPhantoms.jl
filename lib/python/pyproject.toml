@@ -1,11 +1,10 @@
 [build-system]
 requires = ["hatchling"]
-build-backend = "build_backend"
-backend-path = ["."]
+build-backend = "hatchling.build"
 
 [project]
 name = "geometric-medical-phantoms"
-version = "dynamic"
+dynamic = ["version"]
 description = "Python bindings for the GeometricMedicalPhantoms shared library — synthetic MRI/CT phantoms (Shepp-Logan, Tubes, Torso) with physiological motion signals"
 readme = "README.md"
 license = "MIT"
@@ -37,6 +36,10 @@ Homepage = "https://github.com/hakkelt/GeometricMedicalPhantoms.jl"
 Documentation = "https://hakkelt.github.io/GeometricMedicalPhantoms.jl"
 "Bug Tracker" = "https://github.com/hakkelt/GeometricMedicalPhantoms.jl/issues"
 
+# The version of the Julia package. Source distributions contain it in their metadata.
+[tool.hatch.version]
+path = "../../Project.toml"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/geometric_medical_phantoms"]
 
@@ -47,5 +50,5 @@ packages = ["src/geometric_medical_phantoms"]
 
 [tool.hatch.build.targets.sdist]
 exclude = [
-    "src/geometric_medical_phantoms/libs",
+    "src/geometric_medical_phantoms/lib",
 ]

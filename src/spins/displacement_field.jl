@@ -1,3 +1,12 @@
+# Largest change of a displacement in the last sweep, relative to the smallest distance between voxels
+const DISPLACEMENT_TOLERANCE = 1.0e-4
+const MAX_SWEEPS = 5000
+# Factor of successive over-relaxation, between 1 (Gauss-Seidel) and 2 (unstable). Values close to 2 suit
+# large grids.
+const OVER_RELAXATION = 1.8
+# Several chunks per thread balance the load.
+const CHUNKS_PER_THREAD = 4
+
 # Every point of a shape moves with the affine map that takes the reference pose of the shape to its
 # current pose.
 @inline function shape_displacement(from::ShapePose, to::ShapePose, p::NTuple{3, Float64})
@@ -53,20 +62,20 @@ function DisplacementSolver(
                 top = max(top, other)
             end
         end
-        driver[n] = at_interface ? top : owner[I]
+        driver[n] = top
         at_interface || push!(free[1 + isodd(sum(Tuple(I)))], n)
     end
     spacing = ntuple(d -> fov[d] / size(owner, d) / scale_cm, Val(3))
-    # Weights of the 7-point Laplacian, relative to the finest direction
+    # Weights of the 7-point Laplacian, relative to the finest direction. Neighbors 2d - 1 and 2d are along axis d.
     weights = ntuple(k -> (minimum(spacing) / spacing[(k + 1) ÷ 2])^2, Val(6))
-    return DisplacementSolver(points, driver, neighbors, weights, free, 1.0e-4 * minimum(spacing))
+    return DisplacementSolver(points, driver, neighbors, weights, free, DISPLACEMENT_TOLERANCE * minimum(spacing))
 end
 
 """
 Overwrite the 3 x N matrix `u` with the displacements that take the shapes from the poses `from` to
 the poses `to`. If `warm_start`, the values of `u` at the free voxels are the initial guess.
 """
-function solve_displacement!(u::Matrix{Float64}, solver::DisplacementSolver, from::Vector{ShapePose}, to::Vector{ShapePose}; warm_start::Bool, max_sweeps::Int = 5000)
+function solve_displacement!(u::Matrix{Float64}, solver::DisplacementSolver, from::Vector{ShapePose}, to::Vector{ShapePose}; warm_start::Bool, max_sweeps::Int = MAX_SWEEPS)
     is_free = falses(length(solver.points))
     foreach(color -> is_free[color] .= true, solver.free)
     for n in eachindex(solver.points)
@@ -77,7 +86,7 @@ function solve_displacement!(u::Matrix{Float64}, solver::DisplacementSolver, fro
             u[d, n] = v[d]
         end
     end
-    changes = zeros(4 * Threads.nthreads())
+    changes = zeros(CHUNKS_PER_THREAD * Threads.nthreads())
     for _ in 1:max_sweeps
         change = max(relax_color!(u, solver, solver.free[1], changes), relax_color!(u, solver, solver.free[2], changes))
         change <= solver.tolerance && return u
@@ -102,7 +111,6 @@ function relax_range!(
         u::AbstractMatrix, neighbors::AbstractMatrix, weights::NTuple{6, Float64},
         color::AbstractVector, range::UnitRange{Int}
     )
-    over_relaxation = 1.8
     largest = 0.0
     for i in range
         n = color[i]
@@ -117,9 +125,9 @@ function relax_range!(
             total += w
         end
         total == 0 && continue
-        δ1 = over_relaxation * (s1 / total - u[1, n])
-        δ2 = over_relaxation * (s2 / total - u[2, n])
-        δ3 = over_relaxation * (s3 / total - u[3, n])
+        δ1 = OVER_RELAXATION * (s1 / total - u[1, n])
+        δ2 = OVER_RELAXATION * (s2 / total - u[2, n])
+        δ3 = OVER_RELAXATION * (s3 / total - u[3, n])
         u[1, n] += δ1
         u[2, n] += δ2
         u[3, n] += δ3

@@ -177,9 +177,12 @@ function test_outputs(run_cli)
 
             volumes = (; lv = [130.0, 100.0], rv = [140.0, 110.0], la = [40.0, 50.0], ra = [41.0, 51.0])
             write(path("volumes.csv"), "t,lv,rv,la,ra\r\n0,130,140,40,41\r\n1,100,110,50,51\r\n")
-            args = ["--cardiac-signal", path("volumes.csv")]
-            @test phantom("torso", "--size", "20,16", "--out", path("other.npy"), args...) == 0
-            @test read_phantom(path("other.npy")) == create_torso_phantom(20, 16, :axial; cardiac_volumes = volumes)
+            write(path("volumes_only.csv"), "130,140,40,41\n100,110,50,51\n")
+            for file in ("volumes.csv", "volumes_only.csv")
+                args = ["--cardiac-signal", path(file)]
+                @test phantom("torso", "--size", "20,16", "--out", path("other.npy"), args...) == 0
+                @test read_phantom(path("other.npy")) == create_torso_phantom(20, 16, :axial; cardiac_volumes = volumes)
+            end
         end
 
         @testset "JSON options" begin
@@ -220,7 +223,9 @@ function test_outputs(run_cli)
             @test read_phantom(out) ==
                 create_shepp_logan_phantom(12, 10, :axial; slice_position = -2.5, ti = CTSheppLoganIntensities())
             meta = JSON3.read(read(out * ".json", String))
+            @test meta.type == "shepp-logan"
             @test meta.size == [12, 10]
+            @test occursin(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$", meta.timestamp)
             @test meta.slice_position == -2.5
             @test meta.output == out
             @test meta.package_version == string(pkgversion(GeometricMedicalPhantoms))
@@ -256,6 +261,10 @@ function test_outputs(run_cli)
                     torso("--mask", """{"heart": true} x"""),
                     torso("--intensity", """{"lung": "a"}"""),
                     torso("--resp-signal", path("missing.json")),
+                    torso("--geometry", "{}"),
+                    torso("--stack", "[{}]"),
+                    ["phantom", "tubes", "--size", "12,10", "--mask", "{}", "--out", path("bad.npy")],
+                    ["phantom", "shepp-logan", "--size", "12,10", "--resp-signal", "[2.5]", "--out", path("bad.npy")],
                 )
                 @test run_cli(args) == 1
             end

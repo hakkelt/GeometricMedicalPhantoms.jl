@@ -41,25 +41,19 @@ save_tiff(path::String, data::AbstractMatrix; plane::Union{Nothing, Symbol} = no
     write_tiff(path, reshape(to_gray(data), size(data)..., 1))
 
 save_tiff(path::String, data::AbstractArray{<:Real, 3}; plane::Union{Nothing, Symbol} = nothing) =
-    write_tiff(path, tiff_frames(to_gray(data), plane))
+    save_tiff(path, reshape(data, size(data)..., 1); plane)
 
 function save_tiff(path::String, data::AbstractArray{<:Real, 4}; plane::Union{Nothing, Symbol} = nothing)
-    gray = to_gray(data)
-    volumes = [tiff_frames(gray[:, :, :, t], plane) for t in axes(gray, 4)]
-    height, width, n = size(volumes[1])
-    frames = Array{UInt8, 3}(undef, height, width, n * length(volumes))
-    for (t, volume) in enumerate(volumes)
-        frames[:, :, ((t - 1) * n + 1):(t * n)] = volume
-    end
-    write_tiff(path, frames)
+    frames = tiff_frames(to_gray(data), plane)
+    write_tiff(path, reshape(frames, size(frames, 1), size(frames, 2), :))
     return nothing
 end
 
-# Reorders a volume so that the last dimension runs over the slices of `plane`.
-function tiff_frames(volume::Array{UInt8, 3}, plane::Union{Nothing, Symbol})
-    plane === :coronal && return permutedims(volume, (1, 3, 2))
-    plane === :sagittal && return permutedims(volume, (2, 3, 1))
-    return volume
+# Reorders the volumes so that the third dimension runs over the slices of `plane`.
+function tiff_frames(volumes::Array{UInt8, 4}, plane::Union{Nothing, Symbol})
+    plane === :coronal && return permutedims(volumes, (1, 3, 2, 4))
+    plane === :sagittal && return permutedims(volumes, (2, 3, 1, 4))
+    return volumes
 end
 
 # Data types of TIFF directory entries

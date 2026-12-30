@@ -17,6 +17,8 @@ Pre-built bundles are attached to every
 | macOS arm64   | `geomphantoms-lib-macos-aarch64.tar.xz` |
 | Windows x86-64| `geomphantoms-lib-windows-x86_64.zip` |
 
+The Linux files need glibc 2.28 or newer, for example Debian 10, Ubuntu 20.04 or RHEL 8. The macOS files need macOS 11 or newer. On older systems, build the library from source as described below.
+
 Extract the archive; the bundle contains only the shared-library build output
 and the public C header:
 
@@ -374,18 +376,18 @@ typedef struct {
 
 ```c
 typedef struct {
-    double skull;         // Outer skull boundary  CT:  2.0   MRI: 0.0
-    double brain;         // Brain interior        CT: -0.98  MRI: 1.0
-    double right_big;     // Large right ellipsoid CT: -0.02  MRI: -0.8
-    double left_big;      // Large left ellipsoid  CT: -0.02  MRI: -0.8
-    double top;           // Top ellipsoid         CT:  0.01  MRI: 0.4
-    double middle_high;   // Upper-middle          CT:  0.01  MRI: 0.2
-    double bottom_left;   // Lower-left            CT: -0.01  MRI: -0.2
-    double middle_low;    // Lower-middle          CT:  0.01  MRI: 0.2
-    double bottom_center; // Bottom-centre         CT:  0.01  MRI: 0.2
-    double bottom_right;  // Bottom-right          CT:  0.01  MRI: 0.2
-    double extra_1;       // Extra ellipsoid 1     CT: -0.02  MRI: 0.0
-    double extra_2;       // Extra ellipsoid 2     CT: -0.02  MRI: 0.0
+    double skull;         // Outer skull boundary  CT:   2.0  MRI:  1.0
+    double brain;         // Brain interior        CT: -0.98  MRI: -0.8
+    double right_big;     // Large right ellipsoid CT: -0.02  MRI: -0.2
+    double left_big;      // Large left ellipsoid  CT: -0.02  MRI: -0.2
+    double top;           // Top ellipsoid         CT:  0.01  MRI:  0.1
+    double middle_high;   // Upper-middle          CT:  0.01  MRI:  0.1
+    double bottom_left;   // Lower-left            CT:  0.01  MRI:  0.1
+    double middle_low;    // Lower-middle          CT:  0.01  MRI:  0.1
+    double bottom_center; // Bottom-centre         CT:  0.01  MRI:  0.1
+    double bottom_right;  // Bottom-right          CT:  0.01  MRI:  0.1
+    double extra_1;       // Extra ellipsoid 1     CT:  0.02  MRI:  0.1
+    double extra_2;       // Extra ellipsoid 2     CT: -0.02  MRI: -0.1
 } GmpSheppLoganIntensities;
 ```
 
@@ -394,7 +396,7 @@ typedef struct {
 ### Utility functions
 
 ```c
-void        gmp_init(void);
+int         gmp_init(void);
 void        gmp_cleanup(void);
 const char *gmp_version(void);
 int         gmp_signal_length(double duration, double fs);
@@ -402,10 +404,12 @@ int         gmp_signal_length(double duration, double fs);
 
 | Function | Description |
 |---|---|
-| `gmp_init()` | Initialize the Julia runtime.  Called automatically; safe to call multiple times. |
-| `gmp_cleanup()` | Shut down the Julia runtime.  Call once at program exit (optional). |
+| `gmp_init()` | Optional: registers the calling thread with the Julia runtime. |
+| `gmp_cleanup()` | Does nothing: the Julia runtime runs until the process ends. |
 | `gmp_version()` | Returns a null-terminated string with the package version, e.g. `"2.0.0"`. |
-| `gmp_signal_length(duration, fs)` | Returns `round(duration × fs)` — the number of samples for a signal. |
+| `gmp_signal_length(duration, fs)` | Returns the number of samples of a signal: the time points `0, 1/fs, 2/fs, …` up to `duration - 1/fs`. Returns `-1` for invalid arguments. |
+
+The library uses one Julia thread. `JULIA_NUM_THREADS` has no effect on it.
 
 ---
 
@@ -427,7 +431,7 @@ void gmp_shepp_logan_mri_default       (GmpSheppLoganIntensities *out);
 
 For `gmp_tubes_intensities_default`, `fillings_out` must point to an array of
 at least `n_tubes` doubles.  The function sets `out->tube_fillings = fillings_out`
-and writes `n_tubes` evenly-spaced intensities into it.
+and fills the array with the default intensities, repeated if `n_tubes > 6`.
 
 ---
 
@@ -563,4 +567,5 @@ int gmp_create_torso_phantom_2d(
 ```
 
 When `n_frames == 1` and all signal pointers are `NULL`, a static phantom is
-produced.  Returns `0` on success, `−1` on error.
+produced.  More frames need at least one signal.  The volumes of the four chambers must be given together.
+Returns `0` on success, `−1` on error.

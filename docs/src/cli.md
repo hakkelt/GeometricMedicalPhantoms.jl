@@ -19,6 +19,9 @@ Download the latest release for your platform from the
 !!! info "CPU architecture"
     You need x86_64 binaries for Intel/AMD CPUs and aarch64 binaries for Apple Silicon or ARM-based Linux systems. ARM-based Windows is not currently supported.
 
+!!! info "System requirements"
+    The Linux files need glibc 2.28 or newer, for example Debian 10, Ubuntu 20.04 or RHEL 8. The macOS files need macOS 11 or newer. On older systems, build the app from source as described below.
+
 !!! tip "Quarantined binary on MacOS"
     Antivirus softwares may quarantine and/or block the downloaded binary on macOS.
     
@@ -176,7 +179,7 @@ geomphantoms phantom <type> --size <dimensions> --out <path> [options]
 | `--meta` | Metadata JSON path | String | `<out>.json` | Custom location for metadata |
 | `--no-meta` | Disable metadata output | Flag | `false` | Skips JSON sidecar creation |
 | `--intensity` | Intensity specification | String/JSON | Default preset | See [Intensity Specification](#intensity-specification) |
-| `--mask` | Mask specification | String/JSON | No masking | See [Mask Specification](#mask-specification) |
+| `--mask` | Mask specification | String/JSON | No masking | Shepp-Logan and torso only, see [Mask Specification](#mask-specification) |
 | `--geometry` | Geometry specification | String/JSON | Default geometry | See [Geometry Specification](#geometry-specification) |
 | `--stack` | Stack of intensity sets | String/JSON | Single intensity | See [Stack Specification](#stack-specification) |
 | `--resp-signal` | Respiratory signal file | File path | No motion | CSV, JSON, or NPY file |
@@ -224,7 +227,7 @@ The `--intensity` option controls tissue intensities. It accepts:
 
 #### Mask Specification
 
-The `--mask` option applies masking to the phantom. It accepts:
+The `--mask` option (Shepp-Logan and torso phantoms) applies masking to the phantom. It accepts:
 
 1. **JSON string**:
    ```bash

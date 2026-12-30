@@ -84,6 +84,9 @@ end
     return nothing
 end
 
+# Voxel centres of an `n`-voxel axis of length `fov` around 0, moved by `offset` voxels
+voxel_axis(n::Int, fov::Real, offset::Real) = (range(-(n - 1) / 2, (n - 1) / 2, length = n) .+ offset) .* (fov / n)
+
 # Area sampling: the mean of `supersample^D` point-sampled renderings, each on the voxel grid
 # shifted by a sub-voxel offset. `render(offset)` returns the phantom with every voxel centre
 # moved by `offset[d]` voxels along dimension `d`; the offsets are the centres of a regular
@@ -106,8 +109,9 @@ function mean_rendering!(acc::A, render, offsets, n) where {A}
     return acc
 end
 
-function check_supersample_eltype(supersample::Integer, is_mask::Bool)
-    supersample == 1 || !is_mask ||
-        throw(ArgumentError("supersample > 1 averages intensities and does not apply to a mask phantom"))
+function check_supersample_eltype(supersample::Integer, is_mask::Bool, ::Type{T}) where {T}
+    supersample == 1 && return nothing
+    is_mask && throw(ArgumentError("supersample > 1 averages intensities and does not apply to a mask phantom"))
+    T <: Integer && throw(ArgumentError("supersample > 1 averages intensities and does not support the element type $T"))
     return nothing
 end

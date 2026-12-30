@@ -185,6 +185,30 @@ int main(void)
         free(buf);
     }
 
+    /* --- Dynamic torso 2-D with default tissues (NULL) ------------------- */
+    {
+        const int nx = 16, ny = 16;
+        const double resp[2] = {2.4, 3.0};
+        const double lv[2] = {130.0, 80.0}, rv[2] = {140.0, 90.0};
+        const double la[2] = {40.0, 55.0}, ra[2] = {40.0, 55.0};
+        float buf[2 * 16 * 16];
+
+        ret = gmp_create_torso_phantom_2d(nx, ny, GMP_AXIS_CORONAL, 0.0, 2,
+                                          resp, lv, rv, la, ra, NULL, buf);
+        CHECK(ret, "create_torso_phantom_2d (dynamic)");
+        if (memcmp(buf, buf + nx * ny, (size_t)nx * ny * sizeof(float)) == 0) {
+            fputs("The torso does not move!\n", stderr); return 1;
+        }
+
+        ret = gmp_create_torso_phantom_2d(nx, ny, GMP_AXIS_CORONAL, 0.0, 2,
+                                          resp, lv, NULL, NULL, NULL, NULL, buf);
+        if (ret != -1) { fputs("Missing chamber volumes are not an error!\n", stderr); return 1; }
+        ret = gmp_create_torso_phantom_2d(nx, ny, GMP_AXIS_CORONAL, 0.0, 2,
+                                          NULL, NULL, NULL, NULL, NULL, NULL, buf);
+        if (ret != -1) { fputs("Several frames without signals are not an error!\n", stderr); return 1; }
+        printf("[torso_2d] dynamic frames differ\n");
+    }
+
     puts("\n=== All smoke tests passed ===");
     return 0;
 }

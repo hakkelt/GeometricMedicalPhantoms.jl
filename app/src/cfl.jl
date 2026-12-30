@@ -7,6 +7,9 @@ function save_cfl(path::String, data::AbstractArray)
         println(io, "# Dimensions")
         println(io, join([size(data, d) for d in 1:16], ' '))
     end
-    write_file(io -> write(io, ComplexF32.(data)), string(path, ".cfl"))
+    write_file(string(path, ".cfl")) do io
+        # Converts in blocks, because the complex copy of a large phantom takes twice its memory.
+        foreach(block -> write(io, ComplexF32.(block)), Iterators.partition(vec(data), 2^16))
+    end
     return nothing
 end

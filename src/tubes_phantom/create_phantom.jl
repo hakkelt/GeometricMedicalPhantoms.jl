@@ -1,3 +1,6 @@
+# Length in cm of one unit of the normalized coordinates in which the shapes are defined
+const TUBES_SCALE_CM = 10.0
+
 """
     create_tubes_phantom(nx::Int, ny::Int, nz::Int; kwargs...)
     create_tubes_phantom(nx::Int, ny::Int, axis::Symbol; kwargs...)
@@ -44,7 +47,7 @@ function create_tubes_phantom(
         supersample::Integer = 1
     ) where {T}
     tis = ti isa Vector ? ti : (ti,)
-    check_supersample_eltype(supersample, length(tis) == 1 && tis[1] isa TubesIntensities{Bool})
+    check_supersample_eltype(supersample, any(t -> t isa TubesIntensities{Bool}, tis), T)
     return render_supersampled(supersample, Val(3)) do offset
         if length(tis) == 1
             return _render_tubes_volume(nx, ny, nz, offset, T; fov = fov, tg = tg, ti = tis[1], force_eltype = Val(false))
@@ -67,7 +70,7 @@ function create_tubes_phantom(
         supersample::Integer = 1
     ) where {T}
     tis = ti isa Vector ? ti : (ti,)
-    check_supersample_eltype(supersample, length(tis) == 1 && tis[1] isa TubesIntensities{Bool})
+    check_supersample_eltype(supersample, any(t -> t isa TubesIntensities{Bool}, tis), T)
     return render_supersampled(supersample, Val(2)) do offset
         if length(tis) == 1
             return _render_tubes_slice(nx, ny, offset, T; fov = fov, slice_position = slice_position, tg = tg, ti = tis[1], force_eltype = Val(false), axis = axis)
@@ -88,10 +91,9 @@ _tubes_eltype(::TubesIntensities, ::Type{T}, ::Val) where {T} = T
 _tubes_axis(fov, n, offset) = collect(range(-fov / 2, fov / 2, length = n) .+ offset * (n > 1 ? fov / (n - 1) : 0.0))
 
 function _render_tubes_volume(nx, ny, nz, offset, ::Type{T}; fov, tg, ti, force_eltype) where {T}
-    norm_factor = 10.0
-    ax_x = _tubes_axis(fov[1], nx, offset[1]) / norm_factor
-    ax_y = _tubes_axis(fov[2], ny, offset[2]) / norm_factor
-    ax_z = _tubes_axis(fov[3], nz, offset[3]) / norm_factor
+    ax_x = _tubes_axis(fov[1], nx, offset[1]) / TUBES_SCALE_CM
+    ax_y = _tubes_axis(fov[2], ny, offset[2]) / TUBES_SCALE_CM
+    ax_z = _tubes_axis(fov[3], nz, offset[3]) / TUBES_SCALE_CM
     phantom = zeros(_tubes_eltype(ti, T, force_eltype), nx, ny, nz)
     ctx = DrawContext3D(phantom, ax_x, ax_y, ax_z)
     draw_tubes_shapes!(ctx, tg, ti)
@@ -113,10 +115,9 @@ function _render_tubes_slice(nx, ny, offset, ::Type{T}; fov, slice_position, tg,
 end
 
 function _render_tubes_slice_impl(nx, ny, ::Val{A}, offset, ::Type{T}; fov, slice_position, tg, ti, force_eltype) where {A, T}
-    norm_factor = 10.0
-    ax_1 = _tubes_axis(fov[1], nx, offset[1]) / norm_factor
-    ax_2 = _tubes_axis(fov[2], ny, offset[2]) / norm_factor
-    slice_pos_norm = slice_position / norm_factor
+    ax_1 = _tubes_axis(fov[1], nx, offset[1]) / TUBES_SCALE_CM
+    ax_2 = _tubes_axis(fov[2], ny, offset[2]) / TUBES_SCALE_CM
+    slice_pos_norm = slice_position / TUBES_SCALE_CM
     phantom = zeros(_tubes_eltype(ti, T, force_eltype), nx, ny)
     # A is a compile-time constant here — DrawContext2D{A} is fully typed.
     ctx = DrawContext2D{A}(phantom, ax_1, ax_2, slice_pos_norm)
