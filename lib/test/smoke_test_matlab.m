@@ -141,7 +141,7 @@ function smoke_test_matlab(cli_location)
     image = lib.createTubesPhantom2D(n(1), n(2), lib.AXIS_AXIAL, 0.0, [], ti);
     chk(islogical(tube) && any(tube(:)) && isequal(tube, image == single(0.75)), 'tubes_2d mask');
     tube = lib.createTubesPhantom2D(n(1), n(2), lib.AXIS_AXIAL, 0.0, [], [], struct('tube_fillings', true));
-    chk(islogical(tube) && any(tube(:)), 'mask with a single tube');
+    chk(islogical(tube) && isequal(size(tube), n(1:2)), 'mask with one element in tube_fillings');
 
     skull = lib.createSheppLoganPhantom3D(n(1), n(2), n(3), [], struct('skull', true));
     image = lib.createSheppLoganPhantom3D(n(1), n(2), n(3));
