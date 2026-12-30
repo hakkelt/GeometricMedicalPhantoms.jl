@@ -2,6 +2,7 @@ using Test
 
 @testset "GeometricMedicalPhantoms.jl" begin
     # Unit tests for geometries
+    include("test_draw.jl")
     include("test_cylinder.jl")
     include("test_superellipsoid.jl")
     include("test_rotated_ellipsoid.jl")

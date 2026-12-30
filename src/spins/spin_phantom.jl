@@ -138,8 +138,7 @@ with_intensity(s::Ellipsoid, v) = Ellipsoid(s.cx, s.cy, s.cz, s.rx, s.ry, s.rz, 
 with_intensity(s::SuperEllipsoid, v) = SuperEllipsoid(s.cx, s.cy, s.cz, s.rx, s.ry, s.rz, s.ex, v)
 with_intensity(s::RotatedEllipsoid, v) =
     RotatedEllipsoid(s.cx, s.cy, s.cz, s.rx, s.ry, s.rz, s.phi, s.theta, s.psi, v, s.plane)
-# Cylinders always mask and hold the bare value.
-with_intensity(s::CylinderZ, v::MaskingIntensityValue) = CylinderZ(s.cx, s.cy, s.cz, s.r, s.height, v.value)
+with_intensity(s::CylinderZ, v) = CylinderZ(s.cx, s.cy, s.cz, s.r, s.height, v)
 
 function draw_shape!(ctx::OwnerContext, shape::Shape)
     push!(ctx.tissue, tissue_index(shape.intensity))

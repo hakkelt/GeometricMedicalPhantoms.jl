@@ -1,15 +1,68 @@
 """
-Abstract type for geometric shapes used in medical phantoms.
+    Shape
+
+Supertype of the geometric shapes. A subtype needs a method of [`draw!`](@ref) for volumes, and one for
+slices. Coronal and sagittal slices also need [`rotate_coronal`](@ref GeometricMedicalPhantoms.rotate_coronal)
+and [`rotate_sagittal`](@ref GeometricMedicalPhantoms.rotate_sagittal).
 """
 abstract type Shape end
 
+"""
+    AdditiveIntensityValue(value)
+
+Intensity of a shape that is added to the voxels inside the shape.
+"""
 struct AdditiveIntensityValue{T}
     value::T
 end
 
+"""
+    MaskingIntensityValue(value)
+
+Intensity of a shape that replaces the voxels inside the shape. A plain number does the same.
+"""
 struct MaskingIntensityValue{T}
     value::T
 end
+
+"""
+    draw!(phantom::AbstractArray{T, 3}, ax_x, ax_y, ax_z, shape)
+    draw!(phantom::AbstractArray{T, 2}, ax_x, ax_y, z::Real, shape)
+
+Draw `shape` into a volume, or its cross-section at the height `z` into an image. The vectors `ax_x`,
+`ax_y` and `ax_z` hold the coordinates of the voxels along each dimension, in the units of the shape. They
+must be evenly spaced and increasing. Parts of the shape outside the axes are ignored.
+
+The type of the intensity of the shape determines how it combines with the content of `phantom`: a number
+or a [`MaskingIntensityValue`](@ref GeometricMedicalPhantoms.MaskingIntensityValue) replaces the voxels, an
+[`AdditiveIntensityValue`](@ref GeometricMedicalPhantoms.AdditiveIntensityValue) is added to them.
+
+# Example
+```jldoctest
+julia> ax = range(-1, 1, length = 5);
+
+julia> image = zeros(5, 5);
+
+julia> draw!(image, ax, ax, 0.0, Ellipsoid(0, 0, 0, 1, 0.5, 1, 2.0))
+
+julia> image
+5×5 Matrix{Float64}:
+ 0.0  0.0  2.0  0.0  0.0
+ 0.0  0.0  2.0  0.0  0.0
+ 0.0  2.0  2.0  2.0  0.0
+ 0.0  0.0  2.0  0.0  0.0
+ 0.0  0.0  2.0  0.0  0.0
+```
+"""
+function draw! end
+
+"""
+    draw_pixel!(image, intensity, idx...)
+
+Combine the `intensity` of a shape with the voxel of `image` at `idx`. See [`draw!`](@ref) for the types of
+intensities.
+"""
+function draw_pixel! end
 
 @inline function draw_pixel!(image, intensity::AdditiveIntensityValue, idx...)
     return image[idx...] += intensity.value
@@ -18,6 +71,11 @@ end
 @inline function draw_pixel!(image, intensity::MaskingIntensityValue, idx...)
     return image[idx...] = intensity.value
 end
+
+@inline draw_pixel!(image, intensity::Number, idx...) = image[idx...] = intensity
+
+# Type shared by the coordinates and sizes of a shape
+coordinate_type(args...) = promote_type(map(typeof, args)...)
 
 # Restrict computation to the enclosing axis-aligned box to avoid full-volume work
 @inline function idx_bounds(ax::AbstractVector, c::Real, r::Real)

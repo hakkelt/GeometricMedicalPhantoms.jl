@@ -13,7 +13,7 @@ Fields:
 - `rx::Real`: Radius in x-direction
 - `ry::Real`: Radius in y-direction
 - `rz::Real`: Radius in z-direction
-- `intensity::Real`: Intensity value for the ellipsoid
+- `intensity`: Intensity value for the ellipsoid. A number replaces the voxels inside the shape, see [`draw!`](@ref) for other modes.
 """
 struct Ellipsoid{T, T2} <: Shape
     cx::T
@@ -23,7 +23,11 @@ struct Ellipsoid{T, T2} <: Shape
     ry::T
     rz::T
     intensity::T2
+    Ellipsoid{T, T2}(cx, cy, cz, rx, ry, rz, intensity) where {T, T2} = new{T, T2}(cx, cy, cz, rx, ry, rz, intensity)
 end
+
+Ellipsoid(cx, cy, cz, rx, ry, rz, intensity) =
+    Ellipsoid{coordinate_type(cx, cy, cz, rx, ry, rz), typeof(intensity)}(cx, cy, cz, rx, ry, rz, intensity)
 
 rotate_coronal(shape::Ellipsoid) = Ellipsoid(shape.cx, shape.cz, shape.cy, shape.rx, shape.rz, shape.ry, shape.intensity)
 rotate_sagittal(shape::Ellipsoid) = Ellipsoid(shape.cy, shape.cz, shape.cx, shape.ry, shape.rz, shape.rx, shape.intensity)

@@ -15,7 +15,7 @@ Fields:
 - `cz::Real`: Z-coordinate of the center
 - `r::Real`: Radius of the cylinder
 - `height::Real`: Height of the cylinder along the z-axis
-- `intensity::Real`: Intensity value for the cylinder
+- `intensity`: Intensity value for the cylinder. A number replaces the voxels inside the shape, see [`draw!`](@ref) for other modes.
 """
 struct CylinderZ{T, T2} <: Shape
     cx::T
@@ -24,7 +24,11 @@ struct CylinderZ{T, T2} <: Shape
     r::T
     height::T
     intensity::T2
+    CylinderZ{T, T2}(cx, cy, cz, r, height, intensity) where {T, T2} = new{T, T2}(cx, cy, cz, r, height, intensity)
 end
+
+CylinderZ(cx, cy, cz, r, height, intensity) =
+    CylinderZ{coordinate_type(cx, cy, cz, r, height), typeof(intensity)}(cx, cy, cz, r, height, intensity)
 
 @doc raw"""
     CylinderY
@@ -43,7 +47,7 @@ Fields:
 - `cz::Real`: Z-coordinate of the center
 - `r::Real`: Radius of the cylinder
 - `height::Real`: Height of the cylinder along the y-axis
-- `intensity::Real`: Intensity value for the cylinder
+- `intensity`: Intensity value for the cylinder. A number replaces the voxels inside the shape, see [`draw!`](@ref) for other modes.
 """
 struct CylinderY{T, T2} <: Shape
     cx::T
@@ -52,7 +56,11 @@ struct CylinderY{T, T2} <: Shape
     r::T
     height::T
     intensity::T2
+    CylinderY{T, T2}(cx, cy, cz, r, height, intensity) where {T, T2} = new{T, T2}(cx, cy, cz, r, height, intensity)
 end
+
+CylinderY(cx, cy, cz, r, height, intensity) =
+    CylinderY{coordinate_type(cx, cy, cz, r, height), typeof(intensity)}(cx, cy, cz, r, height, intensity)
 
 @doc raw"""
     CylinderX
@@ -71,7 +79,7 @@ Fields:
 - `cz::Real`: Z-coordinate of the center
 - `r::Real`: Radius of the cylinder
 - `height::Real`: Height of the cylinder along the x-axis
-- `intensity::Real`: Intensity value for the cylinder
+- `intensity`: Intensity value for the cylinder. A number replaces the voxels inside the shape, see [`draw!`](@ref) for other modes.
 """
 struct CylinderX{T, T2} <: Shape
     cx::T
@@ -80,7 +88,11 @@ struct CylinderX{T, T2} <: Shape
     r::T
     height::T
     intensity::T2
+    CylinderX{T, T2}(cx, cy, cz, r, height, intensity) where {T, T2} = new{T, T2}(cx, cy, cz, r, height, intensity)
 end
+
+CylinderX(cx, cy, cz, r, height, intensity) =
+    CylinderX{coordinate_type(cx, cy, cz, r, height), typeof(intensity)}(cx, cy, cz, r, height, intensity)
 
 # Alias for backward compatibility
 const Cylinder = CylinderZ
@@ -109,7 +121,7 @@ function draw!(
     cx, cy, cz = cylinder.cx, cylinder.cy, cylinder.cz
     r = cylinder.r
     height = cylinder.height
-    intensity = MaskingIntensityValue(cylinder.intensity)
+    intensity = cylinder.intensity
 
     # Compute bounding box for the cylinder
     ix_min, ix_max = idx_bounds(ax_x, cx, r)
@@ -164,7 +176,7 @@ function draw!(
     cx, cy, cz = cylinder.cx, cylinder.cy, cylinder.cz
     r = cylinder.r
     height = cylinder.height
-    intensity = MaskingIntensityValue(cylinder.intensity)
+    intensity = cylinder.intensity
 
     # Compute bounding box for the cylinder
     ix_min, ix_max = idx_bounds(ax_x, cx, r)
@@ -219,7 +231,7 @@ function draw!(
     cx, cy, cz = cylinder.cx, cylinder.cy, cylinder.cz
     r = cylinder.r
     height = cylinder.height
-    intensity = MaskingIntensityValue(cylinder.intensity)
+    intensity = cylinder.intensity
 
     # Compute bounding box for the cylinder
     ix_min, ix_max = idx_bounds(ax_x, cx, height / 2)
@@ -274,7 +286,7 @@ function draw!(
     cx, cy, cz = cylinder.cx, cylinder.cy, cylinder.cz
     r = cylinder.r
     height = cylinder.height
-    intensity = MaskingIntensityValue(cylinder.intensity)
+    intensity = cylinder.intensity
 
     # Check if the slice is outside the cylinder's height bounds
     if abs(ax_z - cz) > height / 2
@@ -319,7 +331,7 @@ function draw!(
     cx, cy, cz = cylinder.cx, cylinder.cy, cylinder.cz
     r = cylinder.r
     height = cylinder.height
-    intensity = MaskingIntensityValue(cylinder.intensity)
+    intensity = cylinder.intensity
 
     # Check if the slice is within the cylinder's z bounds
     dist_from_cz = abs(ax_z - cz)
@@ -377,7 +389,7 @@ function draw!(
     cx, cy, cz = cylinder.cx, cylinder.cy, cylinder.cz
     r = cylinder.r
     height = cylinder.height
-    intensity = MaskingIntensityValue(cylinder.intensity)
+    intensity = cylinder.intensity
 
     # Check if the slice is within the cylinder's z bounds
     dist_from_cz = abs(ax_z - cz)

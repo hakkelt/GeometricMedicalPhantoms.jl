@@ -11,7 +11,7 @@ Fields:
 - `cx, cy, cz::Real`: Center coordinates
 - `rx, ry, rz::Real`: Radii
 - `phi, theta, psi::Real`: Rotation angles in radians (Z-Y-X order)
-- `intensity::Real`: Intensity value
+- `intensity`: Intensity value. A number replaces the voxels inside the shape, see [`draw!`](@ref) for other modes.
 """
 struct RotatedEllipsoid{T, T2} <: Shape
     cx::T
@@ -25,24 +25,16 @@ struct RotatedEllipsoid{T, T2} <: Shape
     psi::T
     intensity::T2
     plane::Symbol # To track axis permutations
-    function RotatedEllipsoid(
-            cx::T, cy::T, cz::T,
-            rx::T, ry::T, rz::T,
-            phi::T, theta::T, psi::T,
-            intensity::T2
-        ) where {T <: Real, T2}
-        return new{T, T2}(cx, cy, cz, rx, ry, rz, phi, theta, psi, intensity, :axial)
-    end
-    function RotatedEllipsoid(
-            cx::T, cy::T, cz::T,
-            rx::T, ry::T, rz::T,
-            phi::T, theta::T, psi::T,
-            intensity::T2,
-            plane::Symbol
-        ) where {T <: Real, T2}
-        @assert plane in (:axial, :coronal, :sagittal) "Invalid plane symbol"
+    function RotatedEllipsoid{T, T2}(cx, cy, cz, rx, ry, rz, phi, theta, psi, intensity, plane = :axial) where {T, T2}
+        plane in (:axial, :coronal, :sagittal) ||
+            throw(ArgumentError("plane must be :axial, :coronal, or :sagittal, got $(repr(plane))"))
         return new{T, T2}(cx, cy, cz, rx, ry, rz, phi, theta, psi, intensity, plane)
     end
+end
+
+function RotatedEllipsoid(cx, cy, cz, rx, ry, rz, phi, theta, psi, intensity, plane::Symbol = :axial)
+    T = coordinate_type(cx, cy, cz, rx, ry, rz, phi, theta, psi)
+    return RotatedEllipsoid{T, typeof(intensity)}(cx, cy, cz, rx, ry, rz, phi, theta, psi, intensity, plane)
 end
 
 rotate_coronal(s::RotatedEllipsoid) = RotatedEllipsoid(s.cx, s.cz, s.cy, s.rx, s.ry, s.rz, s.phi, s.theta, s.psi, s.intensity, :coronal)
