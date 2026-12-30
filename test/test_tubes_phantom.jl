@@ -130,6 +130,20 @@ using GeometricMedicalPhantoms
         end
     end
 
+    @testset "Single tube" begin
+        tg = TubesGeometry(outer_radius = 0.4, gap_fraction = 0.3)
+        ti = TubesIntensities(outer_cylinder = 0.25, tube_wall = 0.5, tube_fillings = [1.0])
+        n = 200
+        phantom = create_tubes_phantom(n, n, :axial; tg, ti)
+        area(intensity) = count(==(Float32(intensity)), phantom) / n^2
+        # The wall ends at 85 % and the filling at 70 % of the outer radius.
+        @test area(1.0) ≈ π * 0.28^2 rtol = 0.02
+        @test area(0.5) ≈ π * (0.34^2 - 0.28^2) rtol = 0.02
+        @test area(0.25) ≈ π * (0.4^2 - 0.34^2) rtol = 0.02
+        @test phantom == reverse(phantom; dims = 1) == reverse(phantom; dims = 2)
+        @test create_tubes_phantom(n, n, :axial; tg, ti = TubesMask(tube_fillings = [true])) == (phantom .== 1)
+    end
+
     @testset "2D phantom multi-intensities" begin
         ti_list = [
             TubesIntensities(outer_cylinder = 0.3, tube_fillings = [0.2]),
@@ -152,9 +166,12 @@ using GeometricMedicalPhantoms
 
     @testset "Data type support - Bool" begin
         ti = TubesIntensities(outer_cylinder = 0.2, tube_wall = 0.4, tube_fillings = [0.6, 0.8, 1.0])
-        parts(; outer_cylinder = false, tube_wall = false, tube_fillings = fill(false, 3)) =
-            TubesMask(; outer_cylinder, tube_wall, tube_fillings)
-        masks = [parts(outer_cylinder = true), parts(tube_wall = true), parts(tube_fillings = [false, true, false])]
+        none = fill(false, 3)
+        masks = [
+            TubesMask(outer_cylinder = true, tube_fillings = none),
+            TubesMask(tube_wall = true, tube_fillings = none),
+            TubesMask(tube_fillings = [false, true, false]),
+        ]
         for args in ((32, 32, 16), (48, 40, :axial), (48, 40, :coronal), (48, 40, :sagittal))
             phantom = create_tubes_phantom(args...; ti, eltype = Float64)
             for (mask, intensity) in zip(masks, (0.2, 0.4, 0.8))
