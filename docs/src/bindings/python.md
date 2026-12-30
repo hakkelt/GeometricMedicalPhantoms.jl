@@ -426,7 +426,7 @@ Returns `(t, lv, rv, la, ra)` — all `float64` arrays of length
 ```python
 lib.create_shepp_logan_phantom_3d(
     nx: int, ny: int, nz: int,
-    intensities: SheppLoganIntensities | None = None,
+    intensities: SheppLoganIntensities | SheppLoganMask | None = None,
 ) -> np.ndarray   # float32, shape (nx, ny, nz), Fortran order
 ```
 
@@ -435,7 +435,7 @@ lib.create_shepp_logan_phantom_2d(
     nx: int, ny: int,
     axis: int = AXIS_AXIAL,
     slice_position: float = 0.0,
-    intensities: SheppLoganIntensities | None = None,
+    intensities: SheppLoganIntensities | SheppLoganMask | None = None,
 ) -> np.ndarray   # float32, shape (nx, ny)
 ```
 
@@ -447,7 +447,7 @@ lib.create_shepp_logan_phantom_2d(
 lib.create_tubes_phantom_3d(
     nx: int, ny: int, nz: int,
     geometry: TubesGeometry | None = None,
-    intensities: TubesIntensities | None = None,
+    intensities: TubesIntensities | TubesMask | None = None,
 ) -> np.ndarray   # float32, shape (nx, ny, nz), Fortran order
 ```
 
@@ -457,7 +457,7 @@ lib.create_tubes_phantom_2d(
     axis: int = AXIS_AXIAL,
     slice_position: float = 0.0,
     geometry: TubesGeometry | None = None,
-    intensities: TubesIntensities | None = None,
+    intensities: TubesIntensities | TubesMask | None = None,
 ) -> np.ndarray   # float32, shape (nx, ny)
 ```
 
@@ -473,7 +473,7 @@ lib.create_torso_phantom_3d(
     cardiac_rv: np.ndarray | None = None,
     cardiac_la: np.ndarray | None = None,
     cardiac_ra: np.ndarray | None = None,
-    tissue: TissueIntensities | None = None,
+    tissue: TissueIntensities | TissueMask | None = None,
 ) -> np.ndarray   # float32, shape (nx, ny, nz) or (nx, ny, nz, n_frames)
 ```
 
@@ -487,10 +487,30 @@ lib.create_torso_phantom_2d(
     cardiac_rv: np.ndarray | None = None,
     cardiac_la: np.ndarray | None = None,
     cardiac_ra: np.ndarray | None = None,
-    tissue: TissueIntensities | None = None,
+    tissue: TissueIntensities | TissueMask | None = None,
 ) -> np.ndarray   # float32, shape (nx, ny) or (nx, ny, n_frames)
 ```
 
 When any signal vector is provided, `n_frames` equals the length of that
 vector and a 4-D (3-D) array is returned.  All provided signal vectors must
 have the same length.
+
+---
+
+#### Masks
+
+With a `SheppLoganMask`, `TubesMask` or `TissueMask` in place of the intensities, the methods return an array with the dtype
+`bool`, which is `True` for the voxels of the selected parts. The masks have the fields of the intensities. All fields are
+`False` by default:
+
+```python
+from geometric_medical_phantoms import GMPLib, TissueMask, TubesMask
+
+lib = GMPLib()
+lungs = lib.create_torso_phantom_3d(64, 64, 64, tissue=TissueMask(lung=True))
+second_tube = lib.create_tubes_phantom_2d(
+    128, 128, intensities=TubesMask(tube_fillings=[False, True, False, False, False, False])
+)
+```
+
+The length of `tube_fillings` sets the number of tubes, so it has to be the same as for the phantom.

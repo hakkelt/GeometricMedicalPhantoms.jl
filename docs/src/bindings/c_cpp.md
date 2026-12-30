@@ -92,6 +92,8 @@ All phantom arrays use **column-major (Fortran/Julia) memory order**:
 | 2-D | `nx × ny` floats | `x + nx*y` |
 | 2-D+time | `nx × ny × nt` floats | `x + nx*(y + ny*t)` |
 
+Masks have the same layout with `bool` elements.
+
 The caller allocates all output buffers.  Use [`gmp_signal_length`](#utility) to
 pre-size signal buffers.
 
@@ -397,7 +399,6 @@ typedef struct {
 
 ```c
 int         gmp_init(void);
-void        gmp_cleanup(void);
 const char *gmp_version(void);
 int         gmp_set_num_threads(int n);
 int         gmp_get_num_threads(void);
@@ -408,8 +409,7 @@ int         gmp_signal_length(double duration, double fs);
 
 | Function | Description |
 |---|---|
-| `gmp_init()` | Starts the Julia runtime. Optional if the library is used from a single thread. If it is used from several threads, `gmp_init()`, `gmp_set_num_threads()` or `gmp_set_max_threads()` has to be the first call, or later calls can block forever. |
-| `gmp_cleanup()` | Does nothing: the Julia runtime runs until the process ends. |
+| `gmp_init()` | Starts the Julia runtime, which runs until the process ends. Optional if the library is used from a single thread. If it is used from several threads, `gmp_init()`, `gmp_set_num_threads()` or `gmp_set_max_threads()` has to be the first call, or later calls can block forever. |
 | `gmp_version()` | Returns a null-terminated string with the package version, e.g. `"2.0.0"`. |
 | `gmp_set_num_threads(n)` | Sets the number of threads, see below. Returns `0`, or `-1` if `n` is not available. |
 | `gmp_get_num_threads()` | Returns the number of threads. |
@@ -602,3 +602,34 @@ int gmp_create_torso_phantom_2d(
 When `n_frames == 1` and all signal pointers are `NULL`, a static phantom is
 produced.  More frames need at least one signal.  The volumes of the four chambers must be given together.
 Returns `0` on success, `−1` on error.
+
+---
+
+### Masks
+
+The mask functions write `true` for the voxels of the selected parts of a phantom and `false` for all others. They have the
+same parameters as the phantom functions, but take a mask instead of the intensities and a `bool` buffer:
+
+| Phantom | Functions | Mask |
+|---|---|---|
+| Shepp-Logan | `gmp_create_shepp_logan_mask_3d`, `gmp_create_shepp_logan_mask_2d` | `GmpSheppLoganMask` |
+| Tubes | `gmp_create_tubes_mask_3d`, `gmp_create_tubes_mask_2d` | `GmpTubesMask` |
+| Torso | `gmp_create_torso_mask_3d`, `gmp_create_torso_mask_2d` | `GmpTissueMask` |
+
+The masks have the fields of the intensities with the type `bool`. Initialize them with `{0}` to select nothing:
+
+```c
+GmpTissueMask lung = {0};
+lung.lung = true;
+bool *lung_mask = malloc(nx * ny * nz * sizeof(bool));
+int ret = gmp_create_torso_mask_3d(nx, ny, nz, 1, NULL, NULL, NULL, NULL, NULL, &lung, lung_mask);
+
+/* The second of six tubes */
+const bool second[6] = {false, true};
+GmpTubesMask tube = {false, false, second, 6};
+ret = gmp_create_tubes_mask_3d(nx, ny, nz, NULL, &tube, lung_mask);
+```
+
+`n_tubes` sets the number of tubes, also of those that are not selected, so it has to be the same as for the phantom.
+
+The functions return `0` on success, `−1` if the mask is `NULL` or for other errors, and `−2` for an invalid axis.

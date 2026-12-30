@@ -20,7 +20,7 @@ The package provides three distinct phantom types suited to different needs:
 |---------|---------|-----------|----------|
 | **Shepp-Logan** | Classic test phantom | 2D slices or 3D volume | Multiple intensity options, tissue masking |
 | **Torso** | Validation for dynamic imaging | 2D slices of 3D anatomy | Heart, lungs, liver, vessels, physiological motion |
-| **Tubes** | Validation & QC | 2D or 3D | Geometric precision, customizable configuration |
+| **Tubes** | Validation & QC | 2D or 3D | Geometric precision, customizable configuration, masking |
 
 ## Quick Start
 

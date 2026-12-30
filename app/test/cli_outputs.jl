@@ -213,6 +213,25 @@ function test_outputs(run_cli)
             @test phantom("torso", "--size", "24,20", "--mask", """{"heart": 1, "lung": 0}""", "--out", out) == 0
             @test read_phantom(out) == create_torso_phantom(24, 20, :axial; ti = TissueMask(heart = true))
 
+            # The mask selects only the given parts.
+            tubes_mask(; outer_cylinder = false, tube_wall = false, tube_fillings = fill(false, 6)) =
+                TubesMask(; outer_cylinder, tube_wall, tube_fillings)
+            for (mask, ti) in (
+                    ("""{"tube_wall": true}""", tubes_mask(tube_wall = true)),
+                    ("""{"tube_fillings": [false, 1, 0]}""", tubes_mask(tube_fillings = [false, true, false])),
+                    ("""{"tube_fillings": true}""", tubes_mask(tube_fillings = [true])),
+                    ("{}", tubes_mask()),
+                )
+                @test phantom("tubes", "--size", "24,20,6", "--mask", mask, "--out", out) == 0
+                @test read_phantom(out) == create_tubes_phantom(24, 20, 6; ti)
+                @test eltype(read_phantom(out)) == Bool
+            end
+            @test phantom("tubes", "--size", "24,20", "--mask", """{"outer_cylinder": true}""", "--out", path("m.mat")) == 0
+            @test MAT.matread(path("m.mat"))["phantom"] ==
+                create_tubes_phantom(24, 20, :axial; ti = tubes_mask(outer_cylinder = true))
+            @test phantom("shepp-logan", "--size", "24,20", "--mask", """{"skull": true}""", "--out", out) == 0
+            @test read_phantom(out) == create_shepp_logan_phantom(24, 20, :axial; ti = SheppLoganMask(skull = true))
+
             @test phantom("tubes", "--size", "24,20", "--geometry", """{"outer_radius": 0.3}""", "--out", out) == 0
             @test read_phantom(out) == create_tubes_phantom(24, 20, :axial; tg = TubesGeometry(outer_radius = 0.3))
         end
@@ -263,7 +282,10 @@ function test_outputs(run_cli)
                     torso("--resp-signal", path("missing.json")),
                     torso("--geometry", "{}"),
                     torso("--stack", "[{}]"),
-                    ["phantom", "tubes", "--size", "12,10", "--mask", "{}", "--out", path("bad.npy")],
+                    torso("--mask", "{}", "--intensity", "{}"),
+                    ["phantom", "tubes", "--size", "12,10", "--mask", "{}", "--stack", "[{}]", "--out", path("bad.npy")],
+                    ["phantom", "tubes", "--size", "12,10", "--mask", """{"tube_fillings": 2}""", "--out", path("bad.npy")],
+                    ["phantom", "tubes", "--size", "12,10", "--mask", """{"tube_fillings": "a"}""", "--out", path("bad.npy")],
                     ["phantom", "shepp-logan", "--size", "12,10", "--resp-signal", "[2.5]", "--out", path("bad.npy")],
                 )
                 @test run_cli(args) == 1

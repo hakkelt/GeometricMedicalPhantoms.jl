@@ -121,11 +121,6 @@ jobs:
         if: matrix.os == 'macos-latest'
         uses: matlab-actions/setup-matlab@v3
 
-      - name: Write a mask for the MATLAB smoke test
-        if: matrix.os == 'macos-latest'
-        run: |
-          ./app/build/bin/${{ matrix.exe-name }} phantom torso --size 16,16,16 --mask '{"heart": true}' --out mask.mat
-
       - name: Run MATLAB smoke test
         if: matrix.os == 'macos-latest'
         uses: matlab-actions/run-command@v3
@@ -133,8 +128,6 @@ jobs:
           command: >
             addpath('lib/test');
             smoke_test_matlab('${{ github.workspace }}/app/build/bin/${{ matrix.exe-name }}');
-            mask = load('mask.mat').phantom;
-            assert(islogical(mask) && isequal(size(mask), [16 16 16]) && any(mask(:)) && ~all(mask(:)));
 
       # The empty version selects the one in Project.toml.
       - name: Build MATLAB toolbox

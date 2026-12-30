@@ -17,7 +17,10 @@ end
 """
     TubesMask(; kwargs...)
 
-Create a boolean mask for the tubes phantom.
+Create a boolean mask for the tubes phantom. All parts are selected by default.
+
+The number of tubes is the length of `tube_fillings`. A mask matches a phantom only if both have the same number of
+tubes.
 
 # Example
 ```julia

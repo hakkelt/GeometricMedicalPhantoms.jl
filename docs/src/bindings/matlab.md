@@ -116,7 +116,7 @@ torso4d = lib.createTorsoPhantom3D(64, 64, 64, ...
 
 ## Data layout
 
-Phantoms are returned as MATLAB `single` arrays. The memory layout is
+Phantoms are returned as MATLAB `single` arrays, and masks as `logical` arrays. The memory layout is
 column-major, which is native to both Julia and MATLAB, so no transposition is
 needed.
 
@@ -314,13 +314,13 @@ Returns `1 × n double` vectors:
 ### Shepp-Logan phantom
 
 #### `phantom = lib.createSheppLoganPhantom3D(nx, ny, nz)`
-#### `phantom = lib.createSheppLoganPhantom3D(nx, ny, nz, ti)`
+#### `phantom = lib.createSheppLoganPhantom3D(nx, ny, nz, ti, mask)`
 
 Creates a 3-D Shepp-Logan phantom.  Returns a `single` array of size `nx × ny × nz`
 in column-major order.  `ti` defaults to `sheppLoganCtDefault()`.
 
 #### `slice = lib.createSheppLoganPhantom2D(nx, ny)`
-#### `slice = lib.createSheppLoganPhantom2D(nx, ny, axis, slice_pos, ti)`
+#### `slice = lib.createSheppLoganPhantom2D(nx, ny, axis, slice_pos, ti, mask)`
 
 Creates a 2-D Shepp-Logan slice.  Returns a `single` array of size `nx × ny`.
 
@@ -329,19 +329,20 @@ Creates a 2-D Shepp-Logan slice.  Returns a `single` array of size `nx × ny`.
 | `axis` | `AXIS_AXIAL` | Slice orientation (see axis constants) |
 | `slice_pos` | `0.0` | Slice position along the perpendicular axis (cm) |
 | `ti` | CT defaults | Intensity parameters |
+| `mask` | `[]` | See [Masks](#Masks) |
 
 ---
 
 ### Tubes phantom
 
 #### `phantom = lib.createTubesPhantom3D(nx, ny, nz)`
-#### `phantom = lib.createTubesPhantom3D(nx, ny, nz, tg, ti)`
+#### `phantom = lib.createTubesPhantom3D(nx, ny, nz, tg, ti, mask)`
 
 Creates a 3-D tubes phantom.  Returns a `single` array of size `nx × ny × nz`.
 `tg` defaults to `tubesGeometryDefault()`, `ti` to `tubesIntensitiesDefault()`.
 
 #### `slice = lib.createTubesPhantom2D(nx, ny)`
-#### `slice = lib.createTubesPhantom2D(nx, ny, axis, slice_pos, tg, ti)`
+#### `slice = lib.createTubesPhantom2D(nx, ny, axis, slice_pos, tg, ti, mask)`
 
 Creates a 2-D tubes phantom slice.  Returns a `single` array of size `nx × ny`.
 Argument defaults are the same as the 3-D version.
@@ -357,6 +358,7 @@ Creates a 3-D (static) or 4-D (dynamic) torso phantom.
 | Name–value pair | Default | Description |
 |---|---|---|
 | `'tissue'` | `tissueIntensitiesDefault()` | Tissue intensities struct |
+| `'mask'` | `[]` | See [Masks](#Masks) |
 | `'resp_signal'` | `[]` | Respiratory signal vector (L); sets number of frames |
 | `'cardiac_lv'` | `[]` | LV volume signal (mL) |
 | `'cardiac_rv'` | `[]` | RV volume signal (mL) |
@@ -374,3 +376,20 @@ Creates a 2-D torso slice, optionally with time.  `axis` defaults to
 version.  Returns a `single` array:
 - `nx × ny` for a static slice
 - `nx × ny × n_frames` for a dynamic slice
+
+---
+
+### Masks
+
+With a mask, the methods return a `logical` array that is `true` for the voxels of the selected parts. A mask is a struct with
+the fields of the intensities. Parts that are not given are not selected:
+
+```matlab
+lungs = lib.createTorsoPhantom3D(64, 64, 64, 'mask', struct('lung', true));
+skull = lib.createSheppLoganPhantom3D(64, 64, 64, [], struct('skull', true));
+second_tube = lib.createTubesPhantom3D(64, 64, 64, [], [], ...
+    struct('tube_fillings', [false true false false false false]));
+```
+
+The length of `tube_fillings` sets the number of tubes, so it has to be the same as for the phantom. A mask cannot be
+combined with intensities.

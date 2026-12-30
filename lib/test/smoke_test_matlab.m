@@ -122,6 +122,42 @@ function smoke_test_matlab(cli_location)
     chk(nonzero_tor > 0, 'torso_3d has non-zero voxels');
 
     % ----------------------------------------------------------------
+    % Masks
+    % ----------------------------------------------------------------
+    n = [24 20 16];
+    lungs = lib.createTorsoPhantom3D(n(1), n(2), n(3), 'mask', struct('lung', true));
+    image = lib.createTorsoPhantom3D(n(1), n(2), n(3));
+    chk(islogical(lungs) && any(lungs(:)) && isequal(lungs, image == single(tissue.lung)), 'torso_3d mask');
+    lungs = lib.createTorsoPhantom2D(n(1), n(2), lib.AXIS_CORONAL, 0.0, 'mask', struct('lung', true));
+    image = lib.createTorsoPhantom2D(n(1), n(2), lib.AXIS_CORONAL, 0.0);
+    chk(islogical(lungs) && any(lungs(:)) && isequal(lungs, image == single(tissue.lung)), 'torso_2d mask');
+
+    ti.tube_fillings = [0.5 0.75 1.0];
+    mask = struct('tube_fillings', [false true false]);
+    tube = lib.createTubesPhantom3D(n(1), n(2), n(3), [], [], mask);
+    image = lib.createTubesPhantom3D(n(1), n(2), n(3), [], ti);
+    chk(islogical(tube) && any(tube(:)) && isequal(tube, image == single(0.75)), 'tubes_3d mask');
+    tube = lib.createTubesPhantom2D(n(1), n(2), lib.AXIS_AXIAL, 0.0, [], [], mask);
+    image = lib.createTubesPhantom2D(n(1), n(2), lib.AXIS_AXIAL, 0.0, [], ti);
+    chk(islogical(tube) && any(tube(:)) && isequal(tube, image == single(0.75)), 'tubes_2d mask');
+    tube = lib.createTubesPhantom2D(n(1), n(2), lib.AXIS_AXIAL, 0.0, [], [], struct('tube_fillings', true));
+    chk(islogical(tube) && any(tube(:)), 'mask with a single tube');
+
+    skull = lib.createSheppLoganPhantom3D(n(1), n(2), n(3), [], struct('skull', true));
+    image = lib.createSheppLoganPhantom3D(n(1), n(2), n(3));
+    chk(islogical(skull) && any(skull(:)) && isequal(skull, image == 2), 'shepp_logan_3d mask');
+    skull = lib.createSheppLoganPhantom2D(n(1), n(2), lib.AXIS_AXIAL, 0.0, [], struct('skull', true));
+    image = lib.createSheppLoganPhantom2D(n(1), n(2), lib.AXIS_AXIAL, 0.0);
+    chk(islogical(skull) && any(skull(:)) && isequal(skull, image == 2), 'shepp_logan_2d mask');
+
+    try
+        lib.createTorsoPhantom2D(16, 16, [], [], 'tissue', tissue, 'mask', struct('lung', true));
+        chk(false, 'a mask together with intensities is rejected');
+    catch
+        chk(true, 'a mask together with intensities is rejected');
+    end
+
+    % ----------------------------------------------------------------
     % Result
     % ----------------------------------------------------------------
     if isempty(failures)

@@ -5,7 +5,7 @@ const TUBES_SCALE_CM = 10.0
     create_tubes_phantom(nx::Int, ny::Int, nz::Int; kwargs...)
     create_tubes_phantom(nx::Int, ny::Int, axis::Symbol; kwargs...)
 
-Generate a tubes phantom. When invoked with three dimensions, a 3D volume is returned; when invoked with an axis symbol, a 2D slice is produced. In both modes the `ti` keyword accepts either a single `TubesIntensities` or a vector of intensities to render a stack of frames (resulting in a 4D volume or 3D stack, respectively).
+Generate a tubes phantom. When invoked with three dimensions, a 3D volume is returned; when invoked with an axis symbol, a 2D slice is produced. In both modes the `ti` keyword accepts either a single `TubesIntensities` or a vector of intensities to render a stack of frames (resulting in a 4D volume or 3D stack, respectively). With [`TubesMask`](@ref) in place of the intensities, the result is a mask.
 
 # Arguments
 - `nx::Int`: Number of voxels in the x direction
@@ -19,7 +19,7 @@ Generate a tubes phantom. When invoked with three dimensions, a 3D volume is ret
 - `slice_position::Real`: Position along the perpendicular axis in cm (default: 0.0, slice mode only)
 - `tg::TubesGeometry`: Geometry parameters (default: TubesGeometry())
 - `ti::Union{TubesIntensities, Vector{<:TubesIntensities}}`: Either a single intensity set or a collection of intensity sets to produce multiple frames (default: TubesIntensities())
-- `eltype::Type`: Element type for the phantom array (default: Float32)
+- `eltype::Type`: Element type for the phantom array (default: Float32). Masks always have the element type `Bool`.
 - `supersample::Integer`: Sample points per voxel along each spatial (volume mode) or in-plane
   (slice mode) dimension (default: 1). Each voxel holds the mean of `supersample^D` point samples
   spread evenly over the voxel (area sampling), which reduces the aliasing of the rasterized
@@ -52,9 +52,10 @@ function create_tubes_phantom(
         if length(tis) == 1
             return _render_tubes_volume(nx, ny, nz, offset, T; fov = fov, tg = tg, ti = tis[1], force_eltype = Val(false))
         end
-        result = Array{T, 4}(undef, nx, ny, nz, length(tis))
+        E = _tubes_stack_eltype(ti, T)
+        result = Array{E, 4}(undef, nx, ny, nz, length(tis))
         for (idx, intensity) in enumerate(tis)
-            result[:, :, :, idx] = _render_tubes_volume(nx, ny, nz, offset, T; fov = fov, tg = tg, ti = intensity, force_eltype = Val(true))
+            result[:, :, :, idx] = _render_tubes_volume(nx, ny, nz, offset, E; fov = fov, tg = tg, ti = intensity, force_eltype = Val(true))
         end
         return result
     end
@@ -75,9 +76,10 @@ function create_tubes_phantom(
         if length(tis) == 1
             return _render_tubes_slice(nx, ny, offset, T; fov = fov, slice_position = slice_position, tg = tg, ti = tis[1], force_eltype = Val(false), axis = axis)
         end
-        result = Array{T, 3}(undef, nx, ny, length(tis))
+        E = _tubes_stack_eltype(ti, T)
+        result = Array{E, 3}(undef, nx, ny, length(tis))
         for (idx, intensity) in enumerate(tis)
-            result[:, :, idx] = _render_tubes_slice(nx, ny, offset, T; fov = fov, slice_position = slice_position, tg = tg, ti = intensity, force_eltype = Val(true), axis = axis)
+            result[:, :, idx] = _render_tubes_slice(nx, ny, offset, E; fov = fov, slice_position = slice_position, tg = tg, ti = intensity, force_eltype = Val(true), axis = axis)
         end
         return result
     end
@@ -85,6 +87,9 @@ end
 
 _tubes_eltype(::TubesIntensities{Bool}, ::Type{T}, ::Val{false}) where {T} = Bool
 _tubes_eltype(::TubesIntensities, ::Type{T}, ::Val) where {T} = T
+
+_tubes_stack_eltype(::Vector{TubesIntensities{Bool}}, ::Type{T}) where {T} = Bool
+_tubes_stack_eltype(_, ::Type{T}) where {T} = T
 
 # The axes span `-fov/2:fov/2` endpoint to endpoint; `offset` moves every sample by that many
 # grid steps.

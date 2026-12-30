@@ -14,9 +14,11 @@ import os
 # Allow running directly from lib/test/ without installing the package.
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "python", "src"))
 
+import numpy as np
+
 from geometric_medical_phantoms import (
-    GMPLib, AXIS_AXIAL, CardiacPhysiology, RespiratoryPhysiology, SheppLoganIntensities,
-    TissueIntensities, TubesGeometry, TubesIntensities,
+    GMPLib, AXIS_AXIAL, CardiacPhysiology, RespiratoryPhysiology, SheppLoganIntensities, SheppLoganMask,
+    TissueIntensities, TissueMask, TubesGeometry, TubesIntensities, TubesMask,
     _find_lib,
 )
 
@@ -123,6 +125,24 @@ for duration, fs in ((10.0, 0.0), (1.0e9, 1.0e9)):
         check(False, f"duration {duration} and fs {fs} are rejected")
     except ValueError:
         check(True, f"duration {duration} and fs {fs} are rejected")
+
+# --- Masks ---
+size = {"3d": (24, 20, 16), "2d": (24, 20)}
+fillings = [0.5, 0.75, 1.0]
+for dims, n in size.items():
+    for phantom, parameters, mask, intensity in (
+        ("torso", dict(tissue=TissueIntensities()), dict(tissue=TissueMask(lung=True)), 0.08),
+        ("tubes", dict(intensities=TubesIntensities(tube_fillings=fillings)),
+         dict(intensities=TubesMask(tube_fillings=[False, True, False])), 0.75),
+        ("shepp_logan", dict(intensities=SheppLoganIntensities.ct_default()),
+         dict(intensities=SheppLoganMask(skull=True)), 2.0),
+    ):
+        create = getattr(lib, f"create_{phantom}_phantom_{dims}")
+        image, selected = create(*n, **parameters), create(*n, **mask)
+        check(selected.dtype == bool and selected.any() and np.array_equal(selected, image == np.float32(intensity)),
+              f"{phantom}_{dims} mask")
+heart = lib.create_torso_phantom_3d(16, 16, 16, resp_signal=sig[:200:50], tissue=TissueMask(heart=True), **volumes)
+check(heart.shape == (16, 16, 16, 4) and bool((heart[..., 0] != heart[..., 1]).any()), "dynamic torso_3d mask")
 
 # --- Result ---
 if _failures:

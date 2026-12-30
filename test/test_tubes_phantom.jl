@@ -151,8 +151,23 @@ using GeometricMedicalPhantoms
     end
 
     @testset "Data type support - Bool" begin
-        # Boolean masks require special setup - using draw_pixel! with Bool arrays
-        # For now, we test that eltype parameter works correctly
+        ti = TubesIntensities(outer_cylinder = 0.2, tube_wall = 0.4, tube_fillings = [0.6, 0.8, 1.0])
+        parts(; outer_cylinder = false, tube_wall = false, tube_fillings = fill(false, 3)) =
+            TubesMask(; outer_cylinder, tube_wall, tube_fillings)
+        masks = [parts(outer_cylinder = true), parts(tube_wall = true), parts(tube_fillings = [false, true, false])]
+        for args in ((32, 32, 16), (48, 40, :axial), (48, 40, :coronal), (48, 40, :sagittal))
+            phantom = create_tubes_phantom(args...; ti, eltype = Float64)
+            for (mask, intensity) in zip(masks, (0.2, 0.4, 0.8))
+                selected = create_tubes_phantom(args...; ti = mask)
+                @test eltype(selected) == Bool
+                @test selected == (phantom .== intensity)
+            end
+            @test any(create_tubes_phantom(args...; ti = masks[1]))
+            stack = create_tubes_phantom(args...; ti = masks)
+            @test eltype(stack) == Bool
+            @test stack == cat((create_tubes_phantom(args...; ti = mask) for mask in masks)...; dims = ndims(stack))
+        end
+
         phantom_f32 = create_tubes_phantom(32, 32, 32; eltype = Float32)
         phantom_f64 = create_tubes_phantom(32, 32, 32; eltype = Float64)
 

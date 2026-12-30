@@ -13,7 +13,7 @@
  *   2-D phantom:   out[x + nx*y]
  *   3-D (2D+t):    out[x + nx*(y + ny*t)]
  *
- * All phantom values are 32-bit floats (float).
+ * All phantom values are 32-bit floats (float), and masks are bool.
  * Signal arrays (time, volumes, respiratory) are 64-bit doubles (double).
  *
  * AXIS CONSTANTS
@@ -54,6 +54,7 @@
 extern "C" {
 #endif
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /* -------------------------------------------------------------------------
@@ -70,10 +71,10 @@ extern "C" {
  * Each struct mirrors the Julia struct of the same name without the prefix
  * (GmpTubesIntensities: the one in lib/src/GeometricMedicalPhantomsLib.jl).
  * Field order, types and alignment must match exactly.  All fields are native
- * double / int on 64-bit targets.
+ * double / int / bool on 64-bit targets.
  *
  * Functions that take a pointer to one of these structs accept NULL for the
- * defaults (Shepp-Logan: the CT intensities).
+ * defaults (Shepp-Logan: the CT intensities), except for the masks.
  * ---------------------------------------------------------------------- */
 
 /**
@@ -199,12 +200,62 @@ typedef struct {
     double extra_2;
 } GmpSheppLoganIntensities;
 
+/*
+ * Masks select the parts of a phantom for the gmp_create_*_mask_* functions.
+ * Initialize them with {0} to select nothing, and then set fields to true.
+ */
+
+/** TissueMask — selects tissues of the torso phantom. */
+typedef struct {
+    bool lung;
+    bool heart;
+    bool vessels_blood;
+    bool bones;
+    bool liver;
+    bool stomach;
+    bool body;
+    bool lv_blood;
+    bool rv_blood;
+    bool la_blood;
+    bool ra_blood;
+} GmpTissueMask;
+
+/**
+ * TubesMask — selects parts of the tubes phantom.
+ *
+ * tube_fillings points to a caller-owned array of n_tubes values.  n_tubes sets
+ * the number of tubes, also of those that are not selected, so it has to be the
+ * same as in the GmpTubesIntensities of the phantom that the mask belongs to.
+ */
+typedef struct {
+    bool        outer_cylinder;
+    bool        tube_wall;
+    const bool *tube_fillings;
+    int         n_tubes;
+} GmpTubesMask;
+
+/** SheppLoganMask — selects ellipsoids of the Shepp-Logan phantom. */
+typedef struct {
+    bool skull;
+    bool brain;
+    bool right_big;
+    bool left_big;
+    bool top;
+    bool middle_high;
+    bool bottom_left;
+    bool middle_low;
+    bool bottom_center;
+    bool bottom_right;
+    bool extra_1;
+    bool extra_2;
+} GmpSheppLoganMask;
+
 /* -------------------------------------------------------------------------
  * Utility
  * ---------------------------------------------------------------------- */
 
 /**
- * gmp_init — start the Julia runtime.
+ * gmp_init — start the Julia runtime, which runs until the process ends.
  *
  * Optional if the library is used from a single thread, see INITIALISATION.
  * Safe to call multiple times.
@@ -212,13 +263,6 @@ typedef struct {
  * Returns 0.
  */
 int gmp_init(void);
-
-/**
- * gmp_cleanup — does nothing.
- *
- * The Julia runtime runs until the process ends.
- */
-void gmp_cleanup(void);
 
 /**
  * gmp_set_num_threads — set the number of threads that render the frames of a
@@ -494,6 +538,81 @@ int gmp_create_torso_phantom_2d(
     const double             *cardiac_ra,
     const GmpTissueIntensities *ti,
     float                    *out);
+
+/* -------------------------------------------------------------------------
+ * Masks
+ *
+ * These functions have the same parameters as the gmp_create_*_phantom_*
+ * functions, but take a mask instead of the intensities, and write true for the
+ * voxels of the selected parts and false for all others.  A voxel belongs to
+ * the part that is visible there, for example to a tube and not to the cylinder
+ * around it.
+ *
+ * out is a caller-allocated bool buffer with one element per voxel and frame, in
+ * the same layout as the phantom.
+ *
+ * They return 0 on success, -1 if mask is NULL or for other errors, and -2 for
+ * an invalid axis.
+ * ---------------------------------------------------------------------- */
+
+int gmp_create_shepp_logan_mask_3d(
+    int                      nx,
+    int                      ny,
+    int                      nz,
+    const GmpSheppLoganMask *mask,
+    bool                    *out);
+
+int gmp_create_shepp_logan_mask_2d(
+    int                      nx,
+    int                      ny,
+    int                      axis,
+    double                   slice_pos,
+    const GmpSheppLoganMask *mask,
+    bool                    *out);
+
+int gmp_create_tubes_mask_3d(
+    int                     nx,
+    int                     ny,
+    int                     nz,
+    const GmpTubesGeometry *tg,
+    const GmpTubesMask     *mask,
+    bool                   *out);
+
+int gmp_create_tubes_mask_2d(
+    int                     nx,
+    int                     ny,
+    int                     axis,
+    double                  slice_pos,
+    const GmpTubesGeometry *tg,
+    const GmpTubesMask     *mask,
+    bool                   *out);
+
+int gmp_create_torso_mask_3d(
+    int                  nx,
+    int                  ny,
+    int                  nz,
+    int                  n_frames,
+    const double        *resp,
+    const double        *cardiac_lv,
+    const double        *cardiac_rv,
+    const double        *cardiac_la,
+    const double        *cardiac_ra,
+    const GmpTissueMask *mask,
+    bool                *out);
+
+int gmp_create_torso_mask_2d(
+    int                  nx,
+    int                  ny,
+    int                  axis,
+    double               slice_pos,
+    int                  n_frames,
+    const double        *resp,
+    const double        *cardiac_lv,
+    const double        *cardiac_rv,
+    const double        *cardiac_la,
+    const double        *cardiac_ra,
+    const GmpTissueMask *mask,
+    bool                *out);
 
 #ifdef __cplusplus
 } /* extern "C" */
