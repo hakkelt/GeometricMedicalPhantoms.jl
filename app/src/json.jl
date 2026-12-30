@@ -66,10 +66,7 @@ end
 # A single value is accepted as a vector of length 1, because MATLAB encodes such vectors as single values.
 function json_value(::Type{Vector{T}}, json::JSONValue, name::String) where {T <: Union{Float64, Bool}}
     is_json_type(json, JSON.JSONTypes.ARRAY) && return T[json_value(T, item, name) for item in json_items(json)]
-    if any(type -> is_json_type(json, type), (JSON.JSONTypes.NUMBER, JSON.JSONTypes.TRUE, JSON.JSONTypes.FALSE))
-        return T[json_value(T, json, name)]
-    end
-    return fail("'$name' must be an array")
+    return T[json_value(T, json, name)]
 end
 
 # `S(f(1), f(2), ...)`. The call is written out because Julia does not infer long splatted tuples.

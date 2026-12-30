@@ -277,6 +277,10 @@ int main(void)
             gmp_create_torso_mask_2d(NX, NY, 3, 0.0, 1, NULL, NULL, NULL, NULL, NULL, &lung, mask) != -2) {
             fputs("Invalid arguments of masks are not an error!\n", stderr); return 1;
         }
+        const GmpTubesMask no_fillings = {true, false, NULL, 6};
+        if (gmp_create_tubes_mask_2d(NX, NY, GMP_AXIS_AXIAL, 0.0, NULL, &no_fillings, mask) != -1) {
+            fputs("Missing tube_fillings are not an error!\n", stderr); return 1;
+        }
         puts("[masks] match the phantoms");
     }
 

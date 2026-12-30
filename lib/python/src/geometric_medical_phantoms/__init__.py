@@ -641,12 +641,14 @@ class GMPLib:
         if ret != 0:
             raise RuntimeError(f"{name} returned error code {ret}")
 
-    def _create(self, phantom: str, dims: str, shape: tuple, is_mask: bool, *args) -> np.ndarray:
-        """Call gmp_create_<phantom>_<phantom or mask>_<dims> with a new array as the last argument."""
-        kind, value, dtype = ("mask", c_bool, np.bool_) if is_mask else ("phantom", c_float, np.float32)
+    def _create(self, phantom: str, dims: str, shape: tuple, parts: ctypes.Structure, *args) -> np.ndarray:
+        """Call gmp_create_<phantom>_<phantom or mask>_<dims> with the intensities or the mask and a new array."""
+        is_mask = isinstance(parts, (_SheppLoganMask, _TubesMask, _TissueMask))
+        kind, dtype = ("mask", np.bool_) if is_mask else ("phantom", np.float32)
         name = f"gmp_create_{phantom}_{kind}_{dims}"
         array = np.empty(shape, dtype=dtype, order="F")
-        ret = getattr(self._lib, name)(*args, array.ctypes.data_as(POINTER(value)))
+        function = getattr(self._lib, name)
+        ret = function(*args, ctypes.byref(parts), array.ctypes.data_as(function.argtypes[-1]))
         self._check(ret, name)
         return array
 
@@ -793,8 +795,8 @@ class GMPLib:
         """Create a 3-D Shepp-Logan phantom or mask.  Returns array of shape (nx, ny, nz)."""
         ti = (intensities or SheppLoganIntensities.ct_default())._to_c()
         return self._create(
-            "shepp_logan", "3d", (nx, ny, nz), isinstance(ti, _SheppLoganMask),
-            nx, ny, nz, ctypes.byref(ti),
+            "shepp_logan", "3d", (nx, ny, nz), ti,
+            nx, ny, nz,
         )
 
     def create_shepp_logan_phantom_2d(
@@ -808,8 +810,8 @@ class GMPLib:
         """Create a 2-D Shepp-Logan slice or its mask.  Returns array of shape (nx, ny)."""
         ti = (intensities or SheppLoganIntensities.ct_default())._to_c()
         return self._create(
-            "shepp_logan", "2d", (nx, ny), isinstance(ti, _SheppLoganMask),
-            nx, ny, axis, slice_position, ctypes.byref(ti),
+            "shepp_logan", "2d", (nx, ny), ti,
+            nx, ny, axis, slice_position,
         )
 
     def create_tubes_phantom_3d(
@@ -824,8 +826,8 @@ class GMPLib:
         tg = (geometry or TubesGeometry())._to_c()
         ti, _ti_arr = (intensities or TubesIntensities())._to_c()
         return self._create(
-            "tubes", "3d", (nx, ny, nz), isinstance(ti, _TubesMask),
-            nx, ny, nz, ctypes.byref(tg), ctypes.byref(ti),
+            "tubes", "3d", (nx, ny, nz), ti,
+            nx, ny, nz, ctypes.byref(tg),
         )
 
     def create_tubes_phantom_2d(
@@ -841,8 +843,8 @@ class GMPLib:
         tg = (geometry or TubesGeometry())._to_c()
         ti, _ti_arr = (intensities or TubesIntensities())._to_c()
         return self._create(
-            "tubes", "2d", (nx, ny), isinstance(ti, _TubesMask),
-            nx, ny, axis, slice_position, ctypes.byref(tg), ctypes.byref(ti),
+            "tubes", "2d", (nx, ny), ti,
+            nx, ny, axis, slice_position, ctypes.byref(tg),
         )
 
     def create_torso_phantom_3d(
@@ -867,8 +869,8 @@ class GMPLib:
         nf, signals = self._signal_args(resp_signal, cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra)
         signal_ptrs = [None if a is None else a.ctypes.data_as(POINTER(c_double)) for a in signals]
         return self._create(
-            "torso", "3d", (nx, ny, nz, nf), isinstance(ti, _TissueMask),
-            nx, ny, nz, nf, *signal_ptrs, ctypes.byref(ti),
+            "torso", "3d", (nx, ny, nz, nf), ti,
+            nx, ny, nz, nf, *signal_ptrs,
         )
 
     def create_torso_phantom_2d(
@@ -893,6 +895,6 @@ class GMPLib:
         nf, signals = self._signal_args(resp_signal, cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra)
         signal_ptrs = [None if a is None else a.ctypes.data_as(POINTER(c_double)) for a in signals]
         return self._create(
-            "torso", "2d", (nx, ny, nf), isinstance(ti, _TissueMask),
-            nx, ny, axis, slice_position, nf, *signal_ptrs, ctypes.byref(ti),
+            "torso", "2d", (nx, ny, nf), ti,
+            nx, ny, axis, slice_position, nf, *signal_ptrs,
         )

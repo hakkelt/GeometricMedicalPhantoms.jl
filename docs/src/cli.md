@@ -179,9 +179,9 @@ geomphantoms phantom <type> --size <dimensions> --out <path> [options]
 | `--meta` | Metadata JSON path | String | `<out>.json` | Custom location for metadata |
 | `--no-meta` | Disable metadata output | Flag | `false` | Skips JSON sidecar creation |
 | `--intensity` | Intensity specification | String/JSON | Default preset | See [Intensity Specification](#intensity-specification) |
-| `--mask` | Mask specification | String/JSON | No masking | See [Mask Specification](#mask-specification). Cannot be combined with `--intensity` or `--stack` |
+| `--mask` | Mask specification | String/JSON | No masking | See [Mask Specification](#mask-specification). Cannot be combined with `--intensity` |
 | `--geometry` | Geometry specification | String/JSON | Default geometry | See [Geometry Specification](#geometry-specification) |
-| `--stack` | Stack of intensity sets | String/JSON | Single intensity | See [Stack Specification](#stack-specification) |
+| `--stack` | Stack of intensity sets | String/JSON | Single intensity | See [Stack Specification](#stack-specification). Cannot be combined with `--intensity` or `--mask` |
 | `--resp-signal` | Respiratory signal file | File path | No motion | CSV, JSON, or NPY file |
 | `--cardiac-signal` | Cardiac volumes file | File path | No motion | CSV or JSON file |
 

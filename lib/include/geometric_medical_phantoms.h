@@ -203,6 +203,8 @@ typedef struct {
 /*
  * Masks select the parts of a phantom for the gmp_create_*_mask_* functions.
  * Initialize them with {0} to select nothing, and then set fields to true.
+ * GmpTubesMask also needs tube_fillings and n_tubes >= 1: with n_tubes = 0, the
+ * mask functions return -1.
  */
 
 /** TissueMask — selects tissues of the torso phantom. */

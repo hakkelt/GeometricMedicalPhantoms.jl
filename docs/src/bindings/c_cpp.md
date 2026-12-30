@@ -616,7 +616,8 @@ same parameters as the phantom functions, but take a mask instead of the intensi
 | Tubes | `gmp_create_tubes_mask_3d`, `gmp_create_tubes_mask_2d` | `GmpTubesMask` |
 | Torso | `gmp_create_torso_mask_3d`, `gmp_create_torso_mask_2d` | `GmpTissueMask` |
 
-The masks have the fields of the intensities with the type `bool`. Initialize them with `{0}` to select nothing:
+The masks have the fields of the intensities with the type `bool`. Initialize them with `{0}` to select nothing.
+`GmpTubesMask` also needs `tube_fillings` and `n_tubes` of at least 1, even if no filling is selected:
 
 ```c
 GmpTissueMask lung = {0};

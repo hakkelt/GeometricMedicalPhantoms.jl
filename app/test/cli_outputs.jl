@@ -282,6 +282,7 @@ function test_outputs(run_cli)
                     torso("--stack", "[{}]"),
                     torso("--mask", "{}", "--intensity", "{}"),
                     ["phantom", "tubes", "--size", "12,10", "--mask", "{}", "--stack", "[{}]", "--out", path("bad.npy")],
+                    ["phantom", "tubes", "--size", "12,10", "--intensity", "{}", "--stack", "[{}]", "--out", path("bad.npy")],
                     ["phantom", "tubes", "--size", "12,10", "--mask", """{"tube_fillings": 2}""", "--out", path("bad.npy")],
                     ["phantom", "tubes", "--size", "12,10", "--mask", """{"tube_fillings": "a"}""", "--out", path("bad.npy")],
                     ["phantom", "shepp-logan", "--size", "12,10", "--resp-signal", "[2.5]", "--out", path("bad.npy")],

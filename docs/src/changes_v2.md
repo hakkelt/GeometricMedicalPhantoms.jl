@@ -49,7 +49,7 @@ See [MRI Simulation with KomaMRI](komamri.md) for a guide and the limitations.
 - An invalid command line exits with code 2 instead of 1, the names of options cannot be shortened, and an option cannot be repeated. Errors and help are written to stderr. Without arguments, the app shows the help and exits with code 0.
 - Masks are stored as 8-bit integers in NIfTI files instead of single bits, which few programs can read.
 - `--mask` works for the tubes phantom too. It was ignored in 1.x.
-- An option that does not apply to the phantom, such as `--stack` for the torso phantom, and `--mask` together with `--intensity` or `--stack` are errors. They were ignored in 1.x.
+- An option that does not apply to the phantom, such as `--stack` for the torso phantom, is an error. It was ignored in 1.x. Only one of `--intensity`, `--mask` and `--stack` can be given.
 - The Linux files need glibc 2.28 instead of 2.38, and the macOS files need macOS 11. This also applies to the shared library and the Python wheels.
 
 ### Language bindings

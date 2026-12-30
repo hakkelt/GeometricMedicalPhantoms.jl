@@ -44,19 +44,26 @@ const GmpTubesMask = GmpTubesParameters{Bool}
 # Loading of arguments
 # ---------------------------------------------------------------------------
 
-load_or(ptr::Ptr{T}, default::T) where {T} = ptr == C_NULL ? default : unsafe_load(ptr)
+load_struct(ptr::Ptr) = unsafe_load(ptr)
 
-load_or(ptr::Ptr{GmpTubesIntensities}, default::TubesIntensities{Float64}) = ptr == C_NULL ? default : load_tubes(ptr)
-
-function load_tubes(ptr::Ptr{GmpTubesParameters{T}}) where {T}
+function load_struct(ptr::Ptr{GmpTubesParameters{T}}) where {T}
     ti = unsafe_load(ptr)
+    ti.tube_fillings == C_NULL && throw(ArgumentError("tube_fillings is required"))
     return TubesIntensities{T}(;
         ti.outer_cylinder, ti.tube_wall, tube_fillings = load_vector(ti.tube_fillings, Int(ti.n_tubes))
     )
 end
 
-load_mask(ptr::Ptr{T}) where {T} = unsafe_load(ptr)
-load_mask(ptr::Ptr{GmpTubesMask}) = load_tubes(ptr)
+load_or(ptr::Ptr, default) = ptr == C_NULL ? default : load_struct(ptr)
+
+# Intensities have defaults, and masks are required.
+load_parts(ptr::Ptr{GmpSheppLoganIntensities}) = load_or(ptr, CTSheppLoganIntensities())
+load_parts(ptr::Ptr{GmpTubesIntensities}) = load_or(ptr, TubesIntensities())
+load_parts(ptr::Ptr{GmpTissueIntensities}) = load_or(ptr, TissueIntensities())
+function load_parts(ptr::Ptr{<:Union{GmpSheppLoganMask, GmpTubesMask, GmpTissueMask}})
+    ptr == C_NULL && throw(ArgumentError("the mask is required"))
+    return load_struct(ptr)
+end
 
 load_vector(ptr::Ptr, n::Int) = [unsafe_load(ptr, i) for i in 1:n]
 
@@ -67,6 +74,20 @@ function load_cardiac_volumes(chambers::NTuple{4, Ptr{Cdouble}}, n::Int)
     any(==(C_NULL), chambers) && throw(ArgumentError("the volumes of all four chambers are required"))
     lv, rv, la, ra = map(ptr -> load_vector(ptr, n), chambers)
     return (; lv, rv, la, ra)
+end
+
+# ---------------------------------------------------------------------------
+# Error codes
+# ---------------------------------------------------------------------------
+
+# Runs `f` and returns an error code.
+function guard(f::F)::Cint where {F}
+    try
+        f()
+        return Cint(0)
+    catch
+        return Cint(-1)
+    end
 end
 
 # ---------------------------------------------------------------------------
@@ -198,7 +219,7 @@ Base.@ccallable function gmp_generate_respiratory_signal(
         sig_out::Ptr{Cdouble},
         n::Cint,
     )::Cint
-    try
+    return guard() do
         phys = load_or(phys_ptr, RespiratoryPhysiology())
         t, sig = generate_respiratory_signal(Float64(duration), Float64(fs), Float64(rr); physiology = phys)
         len = min(length(t), Int(n))
@@ -206,9 +227,6 @@ Base.@ccallable function gmp_generate_respiratory_signal(
             unsafe_store!(t_out, t[i], i)
             unsafe_store!(sig_out, sig[i], i)
         end
-        return Cint(0)
-    catch
-        return Cint(-1)
     end
 end
 
@@ -224,7 +242,7 @@ Base.@ccallable function gmp_generate_cardiac_signals(
         ra_out::Ptr{Cdouble},
         n::Cint,
     )::Cint
-    try
+    return guard() do
         phys = load_or(phys_ptr, CardiacPhysiology())
         t, vols = generate_cardiac_signals(Float64(duration), Float64(fs), Float64(hr); physiology = phys)
         len = min(length(t), Int(n))
@@ -235,9 +253,6 @@ Base.@ccallable function gmp_generate_cardiac_signals(
             unsafe_store!(la_out, vols.la[i], i)
             unsafe_store!(ra_out, vols.ra[i], i)
         end
-        return Cint(0)
-    catch
-        return Cint(-1)
     end
 end
 
@@ -247,16 +262,6 @@ end
 
 # The phantom functions write intensities (`Cfloat`) or masks (`Bool`) into the buffer of the caller.
 # Data layout: Fortran (column-major) order, time as last dimension.
-
-# Runs `f` and returns an error code.
-function guard(f::F)::Cint where {F}
-    try
-        f()
-        return Cint(0)
-    catch
-        return Cint(-1)
-    end
-end
 
 function store(out::Ptr, phantom::AbstractArray)
     copyto!(unsafe_wrap(Array, out, size(phantom)), phantom)
@@ -276,16 +281,16 @@ end
 # Shepp-Logan phantom
 # ---------------------------------------------------------------------------
 
-shepp_logan_3d(nx, ny, nz, ti, out) = guard() do
-    store(out, create_shepp_logan_phantom(Int(nx), Int(ny), Int(nz); ti))
+shepp_logan_3d(nx, ny, nz, ti_ptr, out) = guard() do
+    store(out, create_shepp_logan_phantom(Int(nx), Int(ny), Int(nz); ti = load_parts(ti_ptr)))
 end
 
 # axis: 0=axial, 1=coronal, 2=sagittal
-function shepp_logan_2d(nx, ny, axis, slice_pos, ti, out)
+function shepp_logan_2d(nx, ny, axis, slice_pos, ti_ptr, out)
     ax = axis_from_cint(axis)
     ax === nothing && return Cint(-2)
     return guard() do
-        store(out, create_shepp_logan_phantom(Int(nx), Int(ny), ax; slice_position = slice_pos, ti))
+        store(out, create_shepp_logan_phantom(Int(nx), Int(ny), ax; slice_position = slice_pos, ti = load_parts(ti_ptr)))
     end
 end
 
@@ -296,7 +301,7 @@ Base.@ccallable function gmp_create_shepp_logan_phantom_3d(
         ti_ptr::Ptr{GmpSheppLoganIntensities},
         out::Ptr{Cfloat},
     )::Cint
-    return shepp_logan_3d(nx, ny, nz, load_or(ti_ptr, CTSheppLoganIntensities()), out)
+    return shepp_logan_3d(nx, ny, nz, ti_ptr, out)
 end
 
 Base.@ccallable function gmp_create_shepp_logan_mask_3d(
@@ -306,8 +311,7 @@ Base.@ccallable function gmp_create_shepp_logan_mask_3d(
         mask_ptr::Ptr{GmpSheppLoganMask},
         out::Ptr{Bool},
     )::Cint
-    mask_ptr == C_NULL && return Cint(-1)
-    return shepp_logan_3d(nx, ny, nz, load_mask(mask_ptr), out)
+    return shepp_logan_3d(nx, ny, nz, mask_ptr, out)
 end
 
 Base.@ccallable function gmp_create_shepp_logan_phantom_2d(
@@ -318,7 +322,7 @@ Base.@ccallable function gmp_create_shepp_logan_phantom_2d(
         ti_ptr::Ptr{GmpSheppLoganIntensities},
         out::Ptr{Cfloat},
     )::Cint
-    return shepp_logan_2d(nx, ny, axis, slice_pos, load_or(ti_ptr, CTSheppLoganIntensities()), out)
+    return shepp_logan_2d(nx, ny, axis, slice_pos, ti_ptr, out)
 end
 
 Base.@ccallable function gmp_create_shepp_logan_mask_2d(
@@ -329,23 +333,24 @@ Base.@ccallable function gmp_create_shepp_logan_mask_2d(
         mask_ptr::Ptr{GmpSheppLoganMask},
         out::Ptr{Bool},
     )::Cint
-    mask_ptr == C_NULL && return Cint(-1)
-    return shepp_logan_2d(nx, ny, axis, slice_pos, load_mask(mask_ptr), out)
+    return shepp_logan_2d(nx, ny, axis, slice_pos, mask_ptr, out)
 end
 
 # ---------------------------------------------------------------------------
 # Tubes phantom
 # ---------------------------------------------------------------------------
 
-tubes_3d(nx, ny, nz, tg, ti, out) = guard() do
-    store(out, create_tubes_phantom(Int(nx), Int(ny), Int(nz); tg, ti))
+tubes_3d(nx, ny, nz, tg_ptr, ti_ptr, out) = guard() do
+    tg = load_or(tg_ptr, TubesGeometry())
+    store(out, create_tubes_phantom(Int(nx), Int(ny), Int(nz); tg, ti = load_parts(ti_ptr)))
 end
 
-function tubes_2d(nx, ny, axis, slice_pos, tg, ti, out)
+function tubes_2d(nx, ny, axis, slice_pos, tg_ptr, ti_ptr, out)
     ax = axis_from_cint(axis)
     ax === nothing && return Cint(-2)
     return guard() do
-        store(out, create_tubes_phantom(Int(nx), Int(ny), ax; slice_position = slice_pos, tg, ti))
+        tg = load_or(tg_ptr, TubesGeometry())
+        store(out, create_tubes_phantom(Int(nx), Int(ny), ax; slice_position = slice_pos, tg, ti = load_parts(ti_ptr)))
     end
 end
 
@@ -357,7 +362,7 @@ Base.@ccallable function gmp_create_tubes_phantom_3d(
         ti_ptr::Ptr{GmpTubesIntensities},
         out::Ptr{Cfloat},
     )::Cint
-    return tubes_3d(nx, ny, nz, load_or(tg_ptr, TubesGeometry()), load_or(ti_ptr, TubesIntensities()), out)
+    return tubes_3d(nx, ny, nz, tg_ptr, ti_ptr, out)
 end
 
 Base.@ccallable function gmp_create_tubes_mask_3d(
@@ -368,8 +373,7 @@ Base.@ccallable function gmp_create_tubes_mask_3d(
         mask_ptr::Ptr{GmpTubesMask},
         out::Ptr{Bool},
     )::Cint
-    mask_ptr == C_NULL && return Cint(-1)
-    return tubes_3d(nx, ny, nz, load_or(tg_ptr, TubesGeometry()), load_mask(mask_ptr), out)
+    return tubes_3d(nx, ny, nz, tg_ptr, mask_ptr, out)
 end
 
 Base.@ccallable function gmp_create_tubes_phantom_2d(
@@ -381,7 +385,7 @@ Base.@ccallable function gmp_create_tubes_phantom_2d(
         ti_ptr::Ptr{GmpTubesIntensities},
         out::Ptr{Cfloat},
     )::Cint
-    return tubes_2d(nx, ny, axis, slice_pos, load_or(tg_ptr, TubesGeometry()), load_or(ti_ptr, TubesIntensities()), out)
+    return tubes_2d(nx, ny, axis, slice_pos, tg_ptr, ti_ptr, out)
 end
 
 Base.@ccallable function gmp_create_tubes_mask_2d(
@@ -393,8 +397,7 @@ Base.@ccallable function gmp_create_tubes_mask_2d(
         mask_ptr::Ptr{GmpTubesMask},
         out::Ptr{Bool},
     )::Cint
-    mask_ptr == C_NULL && return Cint(-1)
-    return tubes_2d(nx, ny, axis, slice_pos, load_or(tg_ptr, TubesGeometry()), load_mask(mask_ptr), out)
+    return tubes_2d(nx, ny, axis, slice_pos, tg_ptr, mask_ptr, out)
 end
 
 # ---------------------------------------------------------------------------
@@ -419,9 +422,10 @@ function with_signals(f::F, n_frames, resp, chambers) where {F}
     return nothing
 end
 
-function torso_3d(nx, ny, nz, n_frames, resp, chambers, ti, out::Ptr{T}) where {T}
+function torso_3d(nx, ny, nz, n_frames, resp, chambers, ti_ptr, out::Ptr{T}) where {T}
     min(nx, ny, nz) >= 1 || return Cint(-1)
     return guard() do
+        ti = load_parts(ti_ptr)
         with_signals(n_frames, resp, chambers) do nf, r, c
             # Renders into the buffer of the caller, because a copy would take as long as rendering.
             frames = unsafe_wrap(Array, out, (Int(nx), Int(ny), Int(nz), nf))
@@ -432,10 +436,11 @@ function torso_3d(nx, ny, nz, n_frames, resp, chambers, ti, out::Ptr{T}) where {
     end
 end
 
-function torso_2d(nx, ny, axis, slice_pos, n_frames, resp, chambers, ti, out)
+function torso_2d(nx, ny, axis, slice_pos, n_frames, resp, chambers, ti_ptr, out)
     ax = axis_from_cint(axis)
     ax === nothing && return Cint(-2)
     return guard() do
+        ti = load_parts(ti_ptr)
         with_signals(n_frames, resp, chambers) do nf, r, c
             phantom = create_torso_phantom(
                 Int(nx), Int(ny), ax;
@@ -459,7 +464,7 @@ Base.@ccallable function gmp_create_torso_phantom_3d(
         ti_ptr::Ptr{GmpTissueIntensities},
         out::Ptr{Cfloat},
     )::Cint
-    return torso_3d(nx, ny, nz, n_frames, resp, (cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra), load_or(ti_ptr, TissueIntensities()), out)
+    return torso_3d(nx, ny, nz, n_frames, resp, (cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra), ti_ptr, out)
 end
 
 Base.@ccallable function gmp_create_torso_mask_3d(
@@ -475,8 +480,7 @@ Base.@ccallable function gmp_create_torso_mask_3d(
         mask_ptr::Ptr{GmpTissueMask},
         out::Ptr{Bool},
     )::Cint
-    mask_ptr == C_NULL && return Cint(-1)
-    return torso_3d(nx, ny, nz, n_frames, resp, (cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra), load_mask(mask_ptr), out)
+    return torso_3d(nx, ny, nz, n_frames, resp, (cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra), mask_ptr, out)
 end
 
 Base.@ccallable function gmp_create_torso_phantom_2d(
@@ -493,7 +497,7 @@ Base.@ccallable function gmp_create_torso_phantom_2d(
         ti_ptr::Ptr{GmpTissueIntensities},
         out::Ptr{Cfloat},
     )::Cint
-    return torso_2d(nx, ny, axis, slice_pos, n_frames, resp, (cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra), load_or(ti_ptr, TissueIntensities()), out)
+    return torso_2d(nx, ny, axis, slice_pos, n_frames, resp, (cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra), ti_ptr, out)
 end
 
 Base.@ccallable function gmp_create_torso_mask_2d(
@@ -510,8 +514,7 @@ Base.@ccallable function gmp_create_torso_mask_2d(
         mask_ptr::Ptr{GmpTissueMask},
         out::Ptr{Bool},
     )::Cint
-    mask_ptr == C_NULL && return Cint(-1)
-    return torso_2d(nx, ny, axis, slice_pos, n_frames, resp, (cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra), load_mask(mask_ptr), out)
+    return torso_2d(nx, ny, axis, slice_pos, n_frames, resp, (cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra), mask_ptr, out)
 end
 
 end # module GeometricMedicalPhantomsLib
