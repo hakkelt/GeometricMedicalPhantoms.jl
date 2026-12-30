@@ -17,20 +17,20 @@ end
 """
     TubesMask(; kwargs...)
 
-Create a boolean mask for the tubes phantom. All parts are selected by default.
+Create a boolean mask for the tubes phantom. No part is selected by default.
 
 The number of tubes is the length of `tube_fillings`. A mask matches a phantom only if both have the same number of
 tubes.
 
 # Example
 ```julia
-mask = TubesMask(outer_cylinder=true, tube_wall=false, tube_fillings=[true, true, true, true, true, true])
+mask = TubesMask(tube_fillings=[false, true, false, false, false, false])  # the second of six tubes
 ```
 """
 function TubesMask(;
-        outer_cylinder::Bool = true,
-        tube_wall::Bool = true,
-        tube_fillings::Vector{Bool} = fill(true, 6)
+        outer_cylinder::Bool = false,
+        tube_wall::Bool = false,
+        tube_fillings::Vector{Bool} = fill(false, 6)
     )
     return TubesIntensities{Bool}(
         outer_cylinder = outer_cylinder,

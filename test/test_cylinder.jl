@@ -457,13 +457,13 @@ end
 
     @testset "TubesMask helper" begin
         mask = TubesMask()
-        @test mask.outer_cylinder == true
-        @test mask.tube_wall == true
-        @test mask.tube_fillings == fill(true, 6)
+        @test mask.outer_cylinder == false
+        @test mask.tube_wall == false
+        @test mask.tube_fillings == fill(false, 6)
 
-        mask_custom = TubesMask(outer_cylinder = false, tube_wall = false, tube_fillings = fill(false, 6))
-        @test mask_custom.outer_cylinder == false
-        @test mask_custom.tube_wall == false
-        @test count(mask_custom.tube_fillings) == 0
+        mask_custom = TubesMask(outer_cylinder = true, tube_wall = true, tube_fillings = fill(true, 3))
+        @test mask_custom.outer_cylinder == true
+        @test mask_custom.tube_wall == true
+        @test mask_custom.tube_fillings == fill(true, 3)
     end
 end

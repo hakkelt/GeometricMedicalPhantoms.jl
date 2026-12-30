@@ -214,13 +214,11 @@ function test_outputs(run_cli)
             @test read_phantom(out) == create_torso_phantom(24, 20, :axial; ti = TissueMask(heart = true))
 
             # The mask selects only the given parts.
-            tubes_mask(; outer_cylinder = false, tube_wall = false, tube_fillings = fill(false, 6)) =
-                TubesMask(; outer_cylinder, tube_wall, tube_fillings)
             for (mask, ti) in (
-                    ("""{"tube_wall": true}""", tubes_mask(tube_wall = true)),
-                    ("""{"tube_fillings": [false, 1, 0]}""", tubes_mask(tube_fillings = [false, true, false])),
-                    ("""{"tube_fillings": true}""", tubes_mask(tube_fillings = [true])),
-                    ("{}", tubes_mask()),
+                    ("""{"tube_wall": true}""", TubesMask(tube_wall = true)),
+                    ("""{"tube_fillings": [false, 1, 0]}""", TubesMask(tube_fillings = [false, true, false])),
+                    ("""{"tube_fillings": true}""", TubesMask(tube_fillings = [true])),
+                    ("{}", TubesMask()),
                 )
                 @test phantom("tubes", "--size", "24,20,6", "--mask", mask, "--out", out) == 0
                 @test read_phantom(out) == create_tubes_phantom(24, 20, 6; ti)
@@ -228,7 +226,7 @@ function test_outputs(run_cli)
             end
             @test phantom("tubes", "--size", "24,20", "--mask", """{"outer_cylinder": true}""", "--out", path("m.mat")) == 0
             @test MAT.matread(path("m.mat"))["phantom"] ==
-                create_tubes_phantom(24, 20, :axial; ti = tubes_mask(outer_cylinder = true))
+                create_tubes_phantom(24, 20, :axial; ti = TubesMask(outer_cylinder = true))
             @test phantom("shepp-logan", "--size", "24,20", "--mask", """{"skull": true}""", "--out", out) == 0
             @test read_phantom(out) == create_shepp_logan_phantom(24, 20, :axial; ti = SheppLoganMask(skull = true))
 

@@ -106,9 +106,6 @@ function render_torso(
     return nothing
 end
 
-# `TubesMask()` selects all parts, but the option selects only the given ones, as for the other phantoms.
-const EMPTY_TUBES_MASK = TubesMask(outer_cylinder = false, tube_wall = false, tube_fillings = fill(false, 6))
-
 function render_tubes(save::F, request::PhantomRequest) where {F}
     intensity = request.intensity
     mask = request.mask
@@ -116,7 +113,7 @@ function render_tubes(save::F, request::PhantomRequest) where {F}
     stack = request.stack
     tg = geometry === nothing ? TubesGeometry() : replace_fields(TubesGeometry(), read_json_option(geometry))
     if mask !== nothing
-        render_tubes(save, request, tg, replace_fields(EMPTY_TUBES_MASK, read_json_option(mask)))
+        render_tubes(save, request, tg, replace_fields(TubesMask(), read_json_option(mask)))
     elseif stack !== nothing
         json = read_json_option(stack)
         items = is_json_type(json, JSON.JSONTypes.ARRAY) ? json_items(json) : JSONValue[]

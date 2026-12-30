@@ -8,7 +8,8 @@ The major version was increased because the images of torso phantoms with a card
 
 | Upgrading from | What to check |
 |----------------|---------------|
-| Any 1.x version | Torso phantoms with several frames and `cardiac_volumes` changed (see [Heart and lung volumes](@ref)). Regenerate stored reference images. All other images are the same as in 1.1. |
+| Any 1.x version | Torso phantoms with several frames and `cardiac_volumes` changed (see [Heart and lung volumes](@ref)). Regenerate stored reference images. Except for tubes phantoms with a single tube, all other images are the same as in 1.1. |
+| Any 1.x version | `TubesMask()` selects no part by default, like the masks of the other phantoms. It selected all parts in 1.x. Pass the parts to select, for example `TubesMask(outer_cylinder = true, tube_wall = true, tube_fillings = fill(true, 6))`. |
 | 1.0.2 or older | `generate_cardiac_signals` varies the heart rate by 3 % by default. For a constant heart rate, pass `physiology = CardiacPhysiology(hr_var_amp = 0.0)`. |
 | 1.0.1 or older | The keyword `fovs` of the `create_*_phantom` functions is now called `fov`. |
 | 1.0.0 | The anatomy of the torso changed, including the position of the liver and the stomach, so all torso images differ. |
@@ -64,6 +65,7 @@ See [MRI Simulation with KomaMRI](komamri.md) for a guide and the limitations.
 ### Fixes
 
 - Torso phantoms with a respiratory or cardiac signal no longer fail on ARM processors, such as Apple Silicon, when Julia runs with several threads.
+- A tubes phantom with a single tube contains the tube, in the center of the outer cylinder. The tube had no volume in 1.x, so it was missing.
 - [`create_tubes_phantom`](@ref) returns `Bool` values for a vector of masks, as for a single mask, instead of numbers.
 - Empty motion signals, and `supersample > 1` with a stack of masks or an integer element type, are rejected with a clear error.
 - Drawing a cylinder that contains no grid point no longer fails with an assertion error.

@@ -48,7 +48,7 @@ end
         @test_throws ArgumentError create_shepp_logan_phantom(16, 16, :axial; supersample = 0)
         @test_throws ArgumentError create_shepp_logan_phantom(16, 16, :axial; ti = SheppLoganMask(skull = true), supersample = 2)
         @test_throws ArgumentError create_torso_phantom(16, 16, :axial; ti = TissueMask(lung = true), supersample = 2)
-        masks = [TubesMask(), TubesMask(tube_wall = false)]
+        masks = [TubesMask(), TubesMask(tube_wall = true)]
         @test_throws "does not apply to a mask" create_tubes_phantom(16, 16, :axial; ti = masks, supersample = 2)
         @test_throws "does not apply to a mask" create_tubes_phantom(16, 16, 8; ti = masks, supersample = 2)
         integers = TubesIntensities(outer_cylinder = 1.0, tube_fillings = [2.0, 3.0])

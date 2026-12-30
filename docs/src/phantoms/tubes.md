@@ -144,14 +144,14 @@ Extract the outer cylinder, the tube walls or the fillings of individual tubes:
 ```@example imports
 # Create mask of the second tube
 tube_mask = create_tubes_phantom(256, 256, :axial;
-    ti=TubesMask(outer_cylinder=false, tube_wall=false, tube_fillings=[false, true, false, false, false, false]))
+    ti=TubesMask(tube_fillings=[false, true, false, false, false, false]))
 jim(tube_mask; title="Mask of the Second Tube", yflip=false)
 savefig("tubes_mask.png"); nothing # hide
 ```
 
 ![tubes_mask.png](tubes_mask.png)
 
-[`TubesMask`](@ref) selects all parts by default. The length of `tube_fillings` sets the number of tubes, so it has to be the same as in the [`TubesIntensities`](@ref) of the phantom.
+[`TubesMask`](@ref) selects no part by default. The length of `tube_fillings` sets the number of tubes, so it has to be the same as in the [`TubesIntensities`](@ref) of the phantom.
 
 ## Multi-Frame Stack Generation
 
