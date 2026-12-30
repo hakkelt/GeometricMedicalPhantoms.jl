@@ -282,10 +282,10 @@ written as regular Python attributes.
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `outer_radius` | `float` | 0.4 | Outer cylinder radius (fraction of FOV) |
-| `outer_height` | `float` | 0.8 | Outer cylinder height (fraction of FOV) |
+| `outer_radius` | `float` | 0.4 | Outer cylinder radius (unit: 10 cm) |
+| `outer_height` | `float` | 0.8 | Outer cylinder height (unit: 10 cm) |
 | `tubes_height_fraction` | `float` | 0.9 | Tube height / outer height |
-| `tube_wall_thickness` | `float` | 0.025 | Wall thickness (fraction of FOV) |
+| `tube_wall_thickness` | `float` | 0.02 | Wall thickness (unit: 10 cm) |
 | `gap_fraction` | `float` | 0.3 | Gap fraction between tubes |
 
 ---

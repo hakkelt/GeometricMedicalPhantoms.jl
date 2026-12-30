@@ -99,16 +99,16 @@ savefig("tubes_planes.png"); nothing # hide
 
 ## Geometry Customization
 
-Modify the phantom's geometric properties to suit your needs:
+Modify the phantom's geometric properties to suit your needs. A length of 1 corresponds to 10 cm, whatever the field of view is:
 
 ```@example imports
 # Create custom geometry
 custom_geometry = TubesGeometry(
-    outer_radius=0.8,           # Outer cylinder radius in cm (default: 0.4)
-    outer_height=2.0,           # Outer cylinder height in cm (default: 0.8)
-    tubes_height_fraction=0.9,  # Tubes height as fraction of outer height
-    tube_wall_thickness=0.025,  # Wall thickness (default: 0.025)
-    gap_fraction=0.3            # Gap between tubes (default: 0.3)
+    outer_radius=0.45,          # Outer cylinder radius (default: 0.4)
+    outer_height=0.6,           # Outer cylinder height (default: 0.8)
+    tubes_height_fraction=0.8,  # Tubes height as fraction of outer height (default: 0.9)
+    tube_wall_thickness=0.01,   # Wall thickness (default: 0.02)
+    gap_fraction=0.1            # Gap between tubes as fraction of their largest possible radius (default: 0.3)
 )
 
 phantom_custom_geom = create_tubes_phantom(256, 256, 256; tg=custom_geometry)

@@ -242,10 +242,10 @@ Returns a struct for the tubes phantom geometry:
 
 | Field | Default | Description |
 |---|---|---|
-| `outer_radius` | 0.4 | Outer cylinder radius (fraction of FOV) |
-| `outer_height` | 0.8 | Outer cylinder height (fraction of FOV) |
+| `outer_radius` | 0.4 | Outer cylinder radius (unit: 10 cm) |
+| `outer_height` | 0.8 | Outer cylinder height (unit: 10 cm) |
 | `tubes_height_fraction` | 0.9 | Tube height relative to outer cylinder |
-| `tube_wall_thickness` | 0.025 | Tube wall thickness (fraction of FOV) |
+| `tube_wall_thickness` | 0.02 | Tube wall thickness (unit: 10 cm) |
 | `gap_fraction` | 0.3 | Gap fraction between adjacent tubes |
 
 #### `ti = lib.tubesIntensitiesDefault()`

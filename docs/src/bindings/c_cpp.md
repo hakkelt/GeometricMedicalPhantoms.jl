@@ -346,10 +346,10 @@ typedef struct {
 
 ```c
 typedef struct {
-    double outer_radius;           // Outer cylinder radius (FOV fraction) default: 0.4
-    double outer_height;           // Outer cylinder height (FOV fraction) default: 0.8
+    double outer_radius;           // Outer cylinder radius (10 cm)        default: 0.4
+    double outer_height;           // Outer cylinder height (10 cm)        default: 0.8
     double tubes_height_fraction;  // Tube height / outer height            default: 0.9
-    double tube_wall_thickness;    // Wall thickness (FOV fraction)         default: 0.025
+    double tube_wall_thickness;    // Wall thickness (10 cm)                default: 0.02
     double gap_fraction;           // Gap between tubes (fraction)          default: 0.3
 } GmpTubesGeometry;
 ```

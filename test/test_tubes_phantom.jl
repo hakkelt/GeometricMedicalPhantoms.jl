@@ -80,7 +80,7 @@ using GeometricMedicalPhantoms
 
     @testset "Small geometry configuration" begin
         # Test that phantom works even with very small geometry
-        tg = TubesGeometry(outer_radius = 0.1, outer_height = 0.2)
+        tg = TubesGeometry(outer_radius = 0.1, outer_height = 0.2, tube_wall_thickness = 0.005)
         ti = TubesIntensities(
             outer_cylinder = 0.25, tube_wall = 0.0,
             tube_fillings = collect(0.1:0.1:1.0)
@@ -131,17 +131,32 @@ using GeometricMedicalPhantoms
     end
 
     @testset "Single tube" begin
-        tg = TubesGeometry(outer_radius = 0.4, gap_fraction = 0.3)
+        tg = TubesGeometry(outer_radius = 0.4, gap_fraction = 0.3, tube_wall_thickness = 0.06)
         ti = TubesIntensities(outer_cylinder = 0.25, tube_wall = 0.5, tube_fillings = [1.0])
         n = 200
         phantom = create_tubes_phantom(n, n, :axial; tg, ti)
         area(intensity) = count(==(Float32(intensity)), phantom) / n^2
-        # The wall ends at 85 % and the filling at 70 % of the outer radius.
+        # The gap ends at 85 % of the outer radius, and the wall inside it is 0.06 thick.
         @test area(1.0) ≈ π * 0.28^2 rtol = 0.02
         @test area(0.5) ≈ π * (0.34^2 - 0.28^2) rtol = 0.02
         @test area(0.25) ≈ π * (0.4^2 - 0.34^2) rtol = 0.02
         @test phantom == reverse(phantom; dims = 1) == reverse(phantom; dims = 2)
         @test create_tubes_phantom(n, n, :axial; tg, ti = TubesMask(tube_fillings = [true])) == (phantom .== 1)
+    end
+
+    @testset "Wall thickness" begin
+        ti = TubesIntensities(outer_cylinder = 0.25, tube_wall = 0.5, tube_fillings = [1.0])
+        n = 500 # voxels of 0.2 mm
+        for thickness in (0.01, 0.03), gap_fraction in (0.1, 0.3)
+            tg = TubesGeometry(; tube_wall_thickness = thickness, gap_fraction)
+            slice = create_tubes_phantom(n, n, :coronal; tg, ti)
+            # Both walls are on a line through the tube, along its axis and across it.
+            @test count(==(0.5f0), slice[n ÷ 2, :]) ≈ 2 * thickness * n atol = 2
+            @test count(==(0.5f0), slice[:, n ÷ 2]) ≈ 2 * thickness * n atol = 2
+        end
+        @test_throws "leaves no room" create_tubes_phantom(8, 8, 8; tg = TubesGeometry(tube_wall_thickness = 0.12))
+        @test_throws "leaves no room" create_tubes_phantom(8, 8, :axial; tg = TubesGeometry(outer_height = 0.04))
+        @test_throws "leaves no room" tubes_spins(8, 8, 8; tg = TubesGeometry(outer_radius = 0.05))
     end
 
     @testset "2D phantom multi-intensities" begin

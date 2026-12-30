@@ -355,7 +355,7 @@ class TubesGeometry:
     outer_radius: float = 0.4
     outer_height: float = 0.8
     tubes_height_fraction: float = 0.9
-    tube_wall_thickness: float = 0.025
+    tube_wall_thickness: float = 0.02
     gap_fraction: float = 0.3
 
     def _to_c(self) -> _TubesGeometry:

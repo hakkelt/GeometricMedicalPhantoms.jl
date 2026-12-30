@@ -1,22 +1,41 @@
 """
-    TubesGeometry
+    TubesGeometry(; outer_radius=0.4, outer_height=0.8, tubes_height_fraction=0.9, tube_wall_thickness=0.02, gap_fraction=0.3)
 
-Geometry parameters for the tubes phantom.
+Geometry parameters for the tubes phantom. A length of 1 corresponds to 10 cm, so the default outer cylinder has a
+radius of 4 cm and a height of 8 cm. The lengths do not depend on the field of view.
 
 # Fields
 - `outer_radius::Float64`: Radius of the outer cylinder
 - `outer_height::Float64`: Height of the outer cylinder
-- `tube_wall_thickness::Float64`: Thickness of tube walls
-- `gap_fraction::Float64`: Fraction of space between tubes
+- `tubes_height_fraction::Float64`: Height of the tubes including their walls, as a fraction of `outer_height`
+- `tube_wall_thickness::Float64`: Thickness of the tube walls, on the side and at both ends of the tubes
+- `gap_fraction::Float64`: Gap between neighboring tubes, as a fraction of the radius that the tubes would have without gaps
 
-The tubes are as large as the outer cylinder and the gaps allow. A single tube is in the center of the outer cylinder.
+The tubes are as large as the outer cylinder and the gaps allow. The walls take their space from the inside of the
+tubes. A single tube is in the center of the outer cylinder, and `gap_fraction / 2` of the radius separates it from
+the surface.
 """
 Base.@kwdef struct TubesGeometry
     outer_radius::Float64 = 0.4
     outer_height::Float64 = 0.8
     tubes_height_fraction::Float64 = 0.9
-    tube_wall_thickness::Float64 = 0.025
+    tube_wall_thickness::Float64 = 0.02
     gap_fraction::Float64 = 0.3
+end
+
+# Sizes of the tubes, and the distance of their axes from the axis of the outer cylinder.
+function tube_sizes(tg::TubesGeometry, n_tubes::Int)
+    R = tg.outer_radius
+    # Circles of radius r touch the outer cylinder and their neighbors. A single tube has no neighbors.
+    r = n_tubes == 1 ? R : R * sin(π / n_tubes) / (1.0 + sin(π / n_tubes))
+    outer_radius = r * (1 - tg.gap_fraction / 2)
+    outer_height = tg.outer_height * tg.tubes_height_fraction
+    inner_radius = outer_radius - tg.tube_wall_thickness
+    inner_height = outer_height - 2 * tg.tube_wall_thickness
+    inner_radius > 0 && inner_height > 0 || throw(
+        ArgumentError("tube_wall_thickness leaves no room inside the tubes; use thinner walls, fewer tubes, or a larger outer cylinder")
+    )
+    return (; center_distance = R - r, outer_radius, outer_height, inner_radius, inner_height)
 end
 
 """
@@ -25,15 +44,7 @@ tube's wall + filling pair is drawn.
 """
 function draw_tubes_shapes!(ctx, tg::TubesGeometry, ti::TubesIntensities)
     n_tubes = length(ti.tube_fillings)
-
-    R = tg.outer_radius
-    # Circles of radius r touch the outer cylinder and their neighbors. A single tube has no neighbors.
-    r = n_tubes == 1 ? R : R * sin(π / n_tubes) / (1.0 + sin(π / n_tubes))
-    R_centers = R - r
-    wall_radius = r * (1 - tg.gap_fraction / 2)
-    tube_radius = r * (1 - tg.gap_fraction)
-    tube_outer_height = tg.outer_height * tg.tubes_height_fraction
-    tube_inner_height = tube_outer_height - 2 * tg.tube_wall_thickness
+    tube = tube_sizes(tg, n_tubes)
 
     # Outer cylinder
     draw_shape!(ctx, CylinderZ(0.0, 0.0, 0.0, tg.outer_radius, tg.outer_height, ti.outer_cylinder))
@@ -41,10 +52,10 @@ function draw_tubes_shapes!(ctx, tg::TubesGeometry, ti::TubesIntensities)
     # Individual tubes (wall + filling)
     for i in 1:n_tubes
         angle = 2π * (i - 1) / n_tubes
-        cx = R_centers * cos(angle)
-        cy = R_centers * sin(angle)
-        draw_shape!(ctx, CylinderZ(cx, cy, 0.0, wall_radius, tube_outer_height, ti.tube_wall))
-        draw_shape!(ctx, CylinderZ(cx, cy, 0.0, tube_radius, tube_inner_height, ti.tube_fillings[i]))
+        cx = tube.center_distance * cos(angle)
+        cy = tube.center_distance * sin(angle)
+        draw_shape!(ctx, CylinderZ(cx, cy, 0.0, tube.outer_radius, tube.outer_height, ti.tube_wall))
+        draw_shape!(ctx, CylinderZ(cx, cy, 0.0, tube.inner_radius, tube.inner_height, ti.tube_fillings[i]))
     end
     return nothing
 end

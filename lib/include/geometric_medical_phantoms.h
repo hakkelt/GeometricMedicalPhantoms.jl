@@ -162,7 +162,7 @@ typedef struct {
     double outer_radius;          /**< Outer cylinder radius (0.4)          */
     double outer_height;          /**< Outer cylinder height (0.8)          */
     double tubes_height_fraction; /**< Tube height as fraction (0.9)        */
-    double tube_wall_thickness;   /**< Tube wall thickness (0.025)          */
+    double tube_wall_thickness;   /**< Tube wall thickness (0.02)           */
     double gap_fraction;          /**< Gap fraction between tubes (0.3)     */
 } GmpTubesGeometry;
 

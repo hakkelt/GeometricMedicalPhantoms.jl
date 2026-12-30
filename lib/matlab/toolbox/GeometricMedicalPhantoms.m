@@ -106,7 +106,7 @@ classdef GeometricMedicalPhantoms
         end
 
         function tg = tubesGeometryDefault(obj)
-            tg = GeometricMedicalPhantoms.vecToStruct([0.4, 0.8, 0.9, 0.025, 0.3], obj.TGEOM_FIELDS);
+            tg = GeometricMedicalPhantoms.vecToStruct([0.4, 0.8, 0.9, 0.02, 0.3], obj.TGEOM_FIELDS);
         end
 
         function ti = tubesIntensitiesDefault(~)
