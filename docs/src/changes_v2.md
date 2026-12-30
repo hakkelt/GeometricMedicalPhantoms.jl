@@ -64,6 +64,7 @@ See [MRI Simulation with KomaMRI](komamri.md) for a guide and the limitations.
 
 ### Fixes
 
+- Sagittal slices of the tubes phantom have the right orientation. The cylinders lay along the wrong axis in 1.x, so the slices did not match the volume.
 - Torso phantoms with a respiratory or cardiac signal no longer fail on ARM processors, such as Apple Silicon, when Julia runs with several threads.
 - A tubes phantom with a single tube contains the tube, in the center of the outer cylinder. The tube had no volume in 1.x, so it was missing.
 - [`create_tubes_phantom`](@ref) returns `Bool` values for a vector of masks, as for a single mask, instead of numbers.

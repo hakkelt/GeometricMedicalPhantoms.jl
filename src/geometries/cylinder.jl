@@ -85,17 +85,19 @@ end
 # Alias for backward compatibility
 const Cylinder = CylinderZ
 
+# `rotate_coronal` maps the axes (x, y, z) to (x, z, y), and `rotate_sagittal` maps them to (y, z, x).
+
 # Rotation functions for CylinderZ
 rotate_coronal(shape::CylinderZ) = CylinderY(shape.cx, shape.cz, shape.cy, shape.r, shape.height, shape.intensity)
-rotate_sagittal(shape::CylinderZ) = CylinderX(shape.cy, shape.cz, shape.cx, shape.r, shape.height, shape.intensity)
+rotate_sagittal(shape::CylinderZ) = CylinderY(shape.cy, shape.cz, shape.cx, shape.r, shape.height, shape.intensity)
 
 # Rotation functions for CylinderY
 rotate_coronal(shape::CylinderY) = CylinderZ(shape.cx, shape.cz, shape.cy, shape.r, shape.height, shape.intensity)
-rotate_sagittal(shape::CylinderY) = CylinderX(shape.cz, shape.cy, shape.cx, shape.r, shape.height, shape.intensity)
+rotate_sagittal(shape::CylinderY) = CylinderX(shape.cy, shape.cz, shape.cx, shape.r, shape.height, shape.intensity)
 
 # Rotation functions for CylinderX
 rotate_coronal(shape::CylinderX) = CylinderX(shape.cx, shape.cz, shape.cy, shape.r, shape.height, shape.intensity)
-rotate_sagittal(shape::CylinderX) = CylinderY(shape.cz, shape.cy, shape.cx, shape.r, shape.height, shape.intensity)
+rotate_sagittal(shape::CylinderX) = CylinderZ(shape.cy, shape.cz, shape.cx, shape.r, shape.height, shape.intensity)
 
 # Draw a 3D cylinder (Z-aligned) defined by a CylinderZ object
 # onto phantom using normalized axes ax_x, ax_y, ax_z.

@@ -209,6 +209,19 @@ using GeometricMedicalPhantoms
         @test any(phantom_3d[:, :, mid_z] .> 0.0)
     end
 
+    @testset "Slices match the volume" begin
+        n = 45
+        tg = TubesGeometry(outer_height = 0.5)
+        volume = create_tubes_phantom(n, n, n; tg)
+        positions = range(-5, 5, length = n)
+        for i in (15, 23, 29)
+            slice(axis) = create_tubes_phantom(n, n, axis; tg, slice_position = positions[i])
+            @test slice(:axial) == volume[:, :, i]
+            @test slice(:coronal) == volume[:, i, :]
+            @test slice(:sagittal) == volume[i, :, :]
+        end
+    end
+
     @testset "Parameter ranges" begin
         # Test with various parameter combinations
         phantom1 = create_tubes_phantom(32, 32, 32; fov = (5.0, 5.0, 5.0))

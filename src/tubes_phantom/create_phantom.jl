@@ -11,7 +11,7 @@ Generate a tubes phantom. When invoked with three dimensions, a 3D volume is ret
 - `nx::Int`: Number of voxels in the x direction
 - `ny::Int`: Number of voxels in the y direction
 - `nz::Int`: Number of voxels in the z direction (only for volume mode)
-- `axis::Symbol`: Slice orientation (`:axial`, `:coronal`, or `:sagittal`)
+- `axis::Symbol`: Slice orientation. With `volume = create_tubes_phantom(nx, ny, nz)`, an `:axial` slice corresponds to `volume[:, :, k]`, a `:coronal` slice to `volume[:, j, :]`, and a `:sagittal` slice to `volume[i, :, :]`.
 
 # Keyword Arguments
 - `fov::Tuple{Real,Real,Real}`: Field of view in cm for volume mode (default: (10.0, 10.0, 10.0))
