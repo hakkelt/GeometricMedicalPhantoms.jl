@@ -3,7 +3,7 @@ function check_grid(ns::NTuple{N, Int}, fov) where {N}
     all(>(0), ns) || throw(ArgumentError("the numbers of voxels nx, ny, nz must be positive integers"))
     length(fov) == N && all(f -> isfinite(f) && f > 0, fov) ||
         throw(ArgumentError(N == 2 ? "fov must have 2 positive elements for a slice" : "fov must have 3 positive elements for a volume"))
-    return ntuple(d -> Float64(fov[d]), Val(N))
+    return NTuple{N, Float64}(fov)
 end
 
 check_slice_position(slice_position::Real) =
@@ -27,20 +27,20 @@ end
 modulated_time(t, amplitude::Float64, frequency::Float64) = @. t + amplitude * π * frequency * (t * sinc(frequency * t))^2
 
 # Mean distance between the coordinates of an axis with at least two points
-axis_spacing(ax::AbstractVector) = (ax[end] - ax[1]) / (length(ax) - 1)
+axis_spacing(ax::AbstractVector) = (last(ax) - first(ax)) / (length(ax) - 1)
 
 evenly_increasing(ax::AbstractRange) = length(ax) <= 1 || step(ax) > 0
 function evenly_increasing(ax::AbstractVector)
     length(ax) <= 1 && return true
     spacing = axis_spacing(ax)
-    return spacing > 0 && all(i -> abs(ax[i] - ax[1] - (i - 1) * spacing) <= 0.01 * spacing, eachindex(ax))
+    return spacing > 0 && all(i -> abs(ax[i] - first(ax) - (i - firstindex(ax)) * spacing) <= 0.01 * spacing, eachindex(ax))
 end
 
 # The drawing loops skip bounds checks, so the axes must have exactly one coordinate for every voxel.
 # `idx_range` assumes that the coordinates increase in even steps.
 function check_axes(image::AbstractArray{<:Any, N}, axs::Vararg{AbstractVector, N}) where {N}
-    Base.require_one_based_indexing(image, axs...)
     size(image) == map(length, axs) || throw(ArgumentError("the lengths of the axes must match the size of the array"))
+    axes(image) == map(eachindex, axs) || throw(ArgumentError("the indices of the axes must match the indices of the array"))
     all(evenly_increasing, axs) ||
         throw(ArgumentError("the axes must be evenly spaced and increasing; reverse the image after drawing to flip an axis"))
     return nothing

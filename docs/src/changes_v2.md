@@ -107,6 +107,7 @@ See [MRI Simulation with KomaMRI](komamri.md) for a guide and the limitations.
 - Invalid arguments throw an `ArgumentError` that names the argument: numbers of voxels, field of view, slice position, motion signals, `duration`, `fs`, the respiratory and heart rates, the physiology parameters and the geometry of the tubes. The constructors of [`TubesGeometry`](@ref), [`CardiacPhysiology`](@ref), [`RespiratoryPhysiology`](@ref), [`SpinMotion`](@ref) and [`SpinPhantom`](@ref) check their arguments. Before, some of them gave empty images, `NaN` values or unrelated errors.
 - [`draw!`](@ref) checks that the axes match the array. Axes of the wrong length could write outside the array.
 - `fov` can be a vector as well as a tuple in all phantoms, and the numbers of voxels can be of any integer type.
+- Arrays with indices that do not start at 1, such as `OffsetArray`s, work as signals, `fov`, `center` and `tube_fillings`, and in [`draw!`](@ref). Before, such a respiratory signal gave wrong images. [`SpinMotion`](@ref) and [`SpinPhantom`](@ref) reject them.
 - The signal generators return all samples. Because of rounding, the last one was missing for some values, such as 1.2 s at 10 Hz.
 - An unknown part of a mask, such as `TorsoMask(lungs = true)`, and an `eltype` that cannot hold the intensities are errors with a clear message.
 - [`generate_respiratory_signal`](@ref) returns the mid-range lung volume with a `Vector` of time points for a single sample.

@@ -56,6 +56,14 @@ function setup_and_validate_motion_signals(
         end
     end
     nt = !isnothing(respiratory_signal) ? length(respiratory_signal) : !isnothing(cardiac_volumes) ? length(cardiac_volumes.lv) : 1
+    # The time frames are counted from 1, whatever the indices of the signals are.
+    isnothing(respiratory_signal) || (respiratory_signal = collect(respiratory_signal))
+    isnothing(cardiac_volumes) || (
+        cardiac_volumes = (
+            lv = collect(cardiac_volumes.lv), rv = collect(cardiac_volumes.rv),
+            la = collect(cardiac_volumes.la), ra = collect(cardiac_volumes.ra),
+        )
+    )
     # Without a signal, the lungs or the heart do not move.
     isnothing(respiratory_signal) && (respiratory_signal = fill(motion_model.static_lung_volume, nt))
     isnothing(cardiac_volumes) && (cardiac_volumes = constant_cardiac_volumes(nt, motion_model))

@@ -24,6 +24,7 @@ using Test
     include("test_koma_extension.jl")
 
     # Quality assurance tests
+    include("test_generic_axes.jl")
     include("test_aqua.jl")
     include("test_explicit_imports.jl")
     include("test_jet.jl")

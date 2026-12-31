@@ -16,6 +16,7 @@ struct SpinMotion{T <: AbstractFloat}
     t::Vector{T}
     t_unit::Vector{T}
     function SpinMotion{T}(dx, dy, dz, t, t_unit) where {T <: AbstractFloat}
+        Base.require_one_based_indexing(dx, dy, dz, t, t_unit)
         size(dx) == size(dy) == size(dz) || throw(ArgumentError("dx, dy and dz must have the same size"))
         length(t) == length(t_unit) || throw(ArgumentError("t and t_unit must have the same length"))
         return new{T}(dx, dy, dz, t, t_unit)
@@ -51,6 +52,7 @@ struct SpinPhantom{T <: AbstractFloat}
     tissue_names::Vector{Symbol}
     motion::Vector{SpinMotion{T}}
     function SpinPhantom{T}(x, y, z, tissue, tissue_names, motion) where {T <: AbstractFloat}
+        Base.require_one_based_indexing(x, y, z, tissue, tissue_names, motion)
         length(x) == length(y) == length(z) == length(tissue) ||
             throw(ArgumentError("x, y, z and tissue must have one element for every spin"))
         all(in(eachindex(tissue_names)), tissue) || throw(ArgumentError("tissue must hold indices of tissue_names"))
@@ -118,7 +120,7 @@ spin_axis(n::Int, fov::Real, center::Real) = collect(Float64, voxel_axis(n, fov,
 function spin_axes(ns::NTuple{3, Int}, fov, center)
     fov_cm = check_grid(ns, fov)
     length(center) == 3 && all(isfinite, center) || throw(ArgumentError("center must have 3 finite elements"))
-    return ntuple(d -> spin_axis(ns[d], fov_cm[d], center[d]), Val(3))
+    return map(spin_axis, ns, fov_cm, NTuple{3, Float64}(center))
 end
 
 """

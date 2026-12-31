@@ -89,6 +89,7 @@ Base.@kwdef struct TubesTissueProperties <: AbstractTissueProperties
     outer_cylinder::TissueProperties
     tube_wall::TissueProperties
     tube_fillings::Vector{TissueProperties}
+    TubesTissueProperties(outer_cylinder, tube_wall, tube_fillings) = new(outer_cylinder, tube_wall, collect(tube_fillings))
 end
 
 # The default methods compare the vector by identity.

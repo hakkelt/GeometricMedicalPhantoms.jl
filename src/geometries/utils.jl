@@ -31,7 +31,8 @@ end
 
 Draw `shape` into a volume, or its cross-section at the height `z` into an image. The vectors `ax_x`,
 `ax_y` and `ax_z` hold the coordinates of the voxels along each dimension, in the units of the shape. An
-`ArgumentError` is thrown if they are not evenly spaced and increasing. Parts of the shape outside the axes
+`ArgumentError` is thrown if they are not evenly spaced and increasing. The indices of `phantom` can start at any
+number, and each vector must have the same indices as its dimension of `phantom`. Parts of the shape outside the axes
 are ignored.
 
 The type of the intensity of the shape determines how it combines with the content of `phantom`: a number
@@ -104,9 +105,10 @@ include points just outside the interval. A [`draw!`](@ref) method uses it to vi
 @inline function idx_range(ax::AbstractVector, c::Real, r::Real)
     n = length(ax)
     step = n > 1 ? axis_spacing(ax) : 1.0
-    i_min = floor(Int, 1 + ((c - r) - ax[1]) / step)
-    i_max = ceil(Int, 1 + ((c + r) - ax[1]) / step)
-    return max(i_min, 1):min(i_max, n)
+    # Positions along the axis, counted from 1
+    i_min = floor(Int, 1 + ((c - r) - first(ax)) / step)
+    i_max = ceil(Int, 1 + ((c + r) - first(ax)) / step)
+    return (max(i_min, 1):min(i_max, n)) .+ (firstindex(ax) - 1)
 end
 
 # Indices of the points of the axis from `c - r` to `c + r`. `idx_range` can include points just outside.

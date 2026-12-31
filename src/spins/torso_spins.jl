@@ -46,7 +46,8 @@ function torso_spins(
         blood_inflow::Bool = true, eltype::Type{T} = Float32
     ) where {T <: AbstractFloat}
     respiratory_states >= 2 || throw(ArgumentError("respiratory_states must be at least 2, got $respiratory_states"))
-    axes_cm = spin_axes((nx, ny, nz), fov, center)
+    fov_cm = check_grid((nx, ny, nz), fov)
+    axes_cm = spin_axes((nx, ny, nz), fov_cm, center)
     signal, scales = torso_motion(respiratory_signal, cardiac_volumes)
     t = motion_times(T, time, length(signal))
     chamber_scales = ntuple(c -> [s.cavity[c] for s in scales], Val(4))
@@ -75,7 +76,7 @@ function torso_spins(
 
     motion = SpinMotion{T}[]
     if !isempty(parts)
-        solver = DisplacementSolver(owner, tissue, axes_cm, fov, TORSO_SCALE_CM)
+        solver = DisplacementSolver(owner, tissue, axes_cm, fov_cm, TORSO_SCALE_CM)
         reference = torso_poses(reference_volume, reference_scales)
         u = zeros(3, length(solver.points))
         for (curve, poses) in parts
@@ -90,7 +91,7 @@ function torso_spins(
     spins = spin_phantom(T, owner, tissue, axes_cm, tissue_names(TorsoTissueProperties), motion)
     blood_inflow || return spins
     relative_scales = map((s, reference) -> s ./ reference, chamber_scales, reference_scales.cavity)
-    return add_blood_inflow(spins, relative_scales, t, ntuple(d -> fov[d] / size(owner, d) / CM_PER_M, Val(3)))
+    return add_blood_inflow(spins, relative_scales, t, ntuple(d -> fov_cm[d] / size(owner, d) / CM_PER_M, Val(3)))
 end
 
 # Number of chamber sizes between which the displacement is interpolated. The wall is not a linear function of
@@ -115,7 +116,7 @@ function motion_times(::Type{T}, time, nt::Int) where {T}
         return T[0]
     end
     length(time) == nt || throw(ArgumentError("`time` must have as many elements as the signals ($nt), got $(length(time))"))
-    t = collect(T, time)
+    t = T.(collect(time))
     all(isfinite, t) && issorted(t; lt = <=) || throw(ArgumentError("`time` must be finite and strictly increasing in $T precision"))
     return t
 end
