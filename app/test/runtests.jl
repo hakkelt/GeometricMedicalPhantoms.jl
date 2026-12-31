@@ -69,29 +69,52 @@ end
             @test fmt == "nifti"
         end
 
-        @testset "bart extension error" begin
-            err = try
-                GeometricMedicalPhantomsApp.save_output(joinpath(dir, "bad.cfl"), "cfl", zeros(2, 2); voxel_size = (1.0, 1.0, 1.0), is_slice = true)
-                nothing
-            catch e
-                e
-            end
-            @test err !== nothing
+        @testset "unsupported data and paths" begin
+            save(name, format, data) = GeometricMedicalPhantomsApp.save_output(
+                joinpath(dir, name), format, data; voxel_size = (1.0, 1.0, 1.0), is_slice = true
+            )
+            @test_throws "without extension" save("bad.cfl", "cfl", zeros(2, 2))
+            @test_throws "3D array" save("bad.gif", "gif", zeros(16, 16, 8, 5))
+            @test_throws "2D array" save("bad.png", "png", zeros(16, 16, 8))
         end
 
-        @testset "GIF data dimension error" begin
-            err = try
-                GeometricMedicalPhantomsApp.save_gif(
-                    joinpath(dir, "bad.gif"),
-                    zeros(16, 16, 8, 5)
+        @testset "GIF with many different pixel sequences" begin
+            # Noise fills the table of the compression, which has at most 4096 codes.
+            data = Float32[mod(43758.5453 * sin(12.9898 * i + 78.233 * j + k), 1) for i in 1:150, j in 1:130, k in 1:2]
+            out = joinpath(dir, "noise.gif")
+            GeometricMedicalPhantomsApp.save_gif(out, data)
+            @test CLIOutputs.same_image(CLIOutputs.read_gif(out), data)
+        end
+
+        @testset "signal files that cannot be read" begin
+            values = [2.4, 2.5, 2.75, 2.6]
+            npy = CLIOutputs.npy_bytes("<f8", values)
+            npz = CLIOutputs.zip64_archive(("signal.npy" => npy,))
+            for (name, bytes, message) in (
+                    ("half.npy", CLIOutputs.npy_bytes("<f2", Float16.(values)), "Unsupported data type"),
+                    ("matrix.npy", CLIOutputs.npy_bytes("<f8", values; shape = "(2, 2)"), "must be one-dimensional"),
+                    ("short.npy", b"text", "Not a NumPy file"),
+                    ("text.npy", codeunits("a long line of text "^4), "Not a NumPy file"),
+                    ("header.npy", npy[1:40], "Incomplete NumPy file"),
+                    ("values.npy", npy[1:(end - 1)], "Incomplete NumPy file"),
+                    ("incomplete.npz", npz[1:100], "Incomplete NPZ archive"),
                 )
-                nothing
+                file = joinpath(dir, name)
+                write(file, bytes)
+                @test_throws message GeometricMedicalPhantomsApp.load_signal_vector(file)
+            end
+            @test_throws "Unsupported respiratory signal format: .txt" GeometricMedicalPhantomsApp.load_signal_vector("signal.txt")
+            @test_throws "Unsupported cardiac signal format: .npy" GeometricMedicalPhantomsApp.load_cardiac_volumes("volumes.npy")
+        end
+
+        @testset "messages of exceptions" begin
+            failed_task = try
+                wait(Threads.@spawn throw(ArgumentError("wrong value")))
             catch e
                 e
             end
-            @test err !== nothing
-            msg = string(err)
-            @test occursin("3D array", msg)
+            @test GeometricMedicalPhantomsApp.error_message(failed_task) == "wrong value"
+            @test GeometricMedicalPhantomsApp.error_message(BoundsError()) == "unexpected BoundsError"
         end
     end
 

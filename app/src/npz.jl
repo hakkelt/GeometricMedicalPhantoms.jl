@@ -120,6 +120,7 @@ function parse_npy(data::Vector{UInt8}, path::String)
     version1 = data[7] == 0x01
     header_length = version1 ? Int(read_le(data, UInt16, 9)) : Int(read_le(data, UInt32, 9))
     header_start = version1 ? 11 : 13
+    header_start + header_length - 1 <= length(data) || fail("Incomplete NumPy file")
     header = String(data[header_start:(header_start + header_length - 1)])
     shape = match(r"'shape': *\(([^)]*)\)", header)
     shape === nothing && fail("Invalid NumPy header: $path")

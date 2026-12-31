@@ -3,6 +3,7 @@
 module CLIOutputs
 
 using BartIO: BartIO
+using CodecZlib: DeflateCompressor
 using GeometricMedicalPhantoms
 using JSON3: JSON3
 using MAT: MAT
@@ -83,6 +84,35 @@ function decode_lzw(data, min_size)
     return
 end
 
+# Bytes of an NPY file with a given element type, such as "<f4"
+function npy_bytes(descr, values; shape = "($(length(values)),)")
+    header = "{'descr': '$descr', 'fortran_order': False, 'shape': $shape, }\n"
+    size = htol(UInt16(ncodeunits(header)))
+    order = startswith(descr, '>') ? hton : htol
+    return [b"\x93NUMPY\x01\x00"; reinterpret(UInt8, [size]); codeunits(header); reinterpret(UInt8, order.(values))]
+end
+
+# Bytes of an NPZ archive with the sizes in ZIP64 extra fields, as `numpy.savez` writes them. The central directory
+# has no entries, because the app reads only the members.
+function zip64_archive(members; deflate = false)
+    io = IOBuffer()
+    put(xs...) = foreach(x -> write(io, htol(x)), xs)
+    for (name, content) in members
+        # Signature, version, flags, method, time and date
+        put(0x04034b50, UInt16(45), 0x0000, deflate ? 0x0008 : 0x0000, 0x0000, 0x0021)
+        # Checksum (the app does not read it), sizes, and lengths of the name and the extra field
+        put(0x00000000, typemax(UInt32), typemax(UInt32), UInt16(ncodeunits(name)), UInt16(20))
+        write(io, name)
+        stored = deflate ? transcode(DeflateCompressor, content) : content
+        put(0x0001, UInt16(16), UInt64(length(content)), UInt64(length(stored)))
+        write(io, stored)
+    end
+    start = UInt32(position(io))
+    # End of the central directory: signature, disks, numbers of entries, size, start, and length of the comment
+    put(0x06054b50, 0x0000, 0x0000, 0x0000, 0x0000, 0x00000000, start, 0x0000)
+    return take!(io)
+end
+
 # `run_cli` takes the vector of arguments and returns the exit code.
 function test_outputs(run_cli)
     mktempdir() do dir
@@ -127,6 +157,9 @@ function test_outputs(run_cli)
             @test phantom("shepp-logan", "--size", "12,10", "--intensity", "mri", "--out", path("slice.png")) == 0
             expected = create_shepp_logan_phantom(12, 10, :axial; intensities = MRISheppLoganIntensities())
             @test same_image(gray_levels(PNGFiles.load(path("slice.png"))), expected)
+            @test phantom("shepp-logan", "--size", "12,10,8", "--fov", "20,18,16", "--out", path("volume.npy")) == 0
+            @test read_phantom(path("volume.npy")) ==
+                create_shepp_logan_phantom(12, 10, 8; fov = (20, 18, 16), intensities = CTSheppLoganIntensities())
             # Static slices of the torso have no time dimension.
             torso = create_torso_phantom(12, 10, :axial)
             for name in ("torso.png", "torso.gif")
@@ -186,11 +219,26 @@ function test_outputs(run_cli)
             write(path("column.csv"), join(signal, "\n"))
             write(path("pretty.json"), "{\r\n  \"signal\": [\r\n    24e-1, 2.5, 2.75E0,\r\n 2.6]\r\n}\r\n")
             NPZ.npzwrite(path("array.npy"), signal)
-            NPZ.npzwrite(path("archive.npz"), Dict("t" => t, "signal" => signal)) # compressed
+            NPZ.npzwrite(path("archive.npz"), Dict("t" => t, "signal" => signal))
             expected = create_torso_phantom(20, 16, :axial; respiratory_signal = signal)
             for file in ("header.csv", "no_header.csv", "column.csv", "pretty.json", "array.npy", "archive.npz")
                 @test phantom("torso", "--size", "20,16", "--resp-signal", path(file), "--out", path("other.npy")) == 0
                 @test read_phantom(path("other.npy")) == expected
+            end
+
+            # Element types and archives of NumPy
+            whole_signal = [2, 3, 2, 4]
+            whole_expected = create_torso_phantom(20, 16, :axial; respiratory_signal = Float64.(whole_signal))
+            files = [
+                "$(replace(descr, '<' => 'l', '>' => 'b')).npy" => npy_bytes(descr, T.(whole_signal)) for (descr, T) in
+                    (("<f8", Float64), ("<f4", Float32), ("<i8", Int64), ("<i4", Int32), (">f8", Float64), (">i4", Int32))
+            ]
+            members = ("signal.npy" => npy_bytes("<f8", Float64.(whole_signal)), "t.npy" => npy_bytes("<f8", zeros(4)))
+            push!(files, "zip64.npz" => zip64_archive(members), "compressed.npz" => zip64_archive(members; deflate = true))
+            for (file, bytes) in files
+                write(path(file), bytes)
+                @test phantom("torso", "--size", "20,16", "--resp-signal", path(file), "--out", path("other.npy")) == 0
+                @test read_phantom(path("other.npy")) == whole_expected
             end
 
             volumes = (; lv = [130.0, 100.0], rv = [140.0, 110.0], la = [40.0, 50.0], ra = [41.0, 51.0])
@@ -275,6 +323,7 @@ function test_outputs(run_cli)
             @test meta.output == out
             @test meta.package_version == string(pkgversion(GeometricMedicalPhantoms))
 
+            @test run_cli(["info"]) == 0
             @test run_cli(["phantom", "--help"]) == 0
             @test run_cli(["phantom", "-h"]) == 0
             @test run_cli(String[]) == 0
@@ -300,6 +349,7 @@ function test_outputs(run_cli)
                     ["phantom", "torso", "--size", "12,10", "--out", path("bad.xyz")],
                     ["phantom", "torso", "--size", "12,10,8", "--out", path("bad.gif")],
                     ["phantom", "tubes", "--size", "12,10,8", "--out", path("bad.gif")],
+                    ["phantom", "torso", "--size", "12,10,8", "--out", path("bad.png")],
                     torso("--fov", "30,30,30"),
                     torso("--mask", """{"nope": true}"""),
                     torso("--mask", """{"heart": null}"""),
@@ -322,6 +372,7 @@ function test_outputs(run_cli)
             end
             @test !isfile(path("bad.npy"))
             @test !isfile(path("bad.gif"))
+            @test !isfile(path("bad.png"))
         end
     end
     return nothing
