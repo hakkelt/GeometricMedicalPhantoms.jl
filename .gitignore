@@ -22,5 +22,9 @@ lib/python/.venv/
 lib/python/uv.lock
 lib/python/temp
 
+# WebAssembly module
+lib/javascript/dist/
+lib/javascript/tests/reference/
+
 # MATLAB toolbox
 *.mltbx

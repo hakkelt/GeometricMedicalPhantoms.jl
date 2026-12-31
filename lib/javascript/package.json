@@ -1,0 +1,21 @@
+{
+  "name": "geometric-medical-phantoms",
+  "version": "0.1.0",
+  "description": "Phantoms for medical imaging in the browser: GeometricMedicalPhantoms.jl compiled to WebAssembly (experimental)",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "exports": "./src/index.js",
+  "files": [
+    "src",
+    "dist"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hakkelt/GeometricMedicalPhantoms.jl.git",
+    "directory": "lib/javascript"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}

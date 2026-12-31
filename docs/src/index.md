@@ -98,7 +98,7 @@ savefig("index_tubes.png"); nothing # hide
 - Learn about the [Shepp-Logan phantom](phantoms/shepp_logan.md) and its intensity variants
 - Explore the [Torso phantom](phantoms/torso.md) with physiological motion
 - Use the [Tubes phantom](phantoms/tubes.md) for validation
-- Check out standalone [CLI interface](cli.md) for rendering phantoms without installing Julia, or use the [C/C++](bindings/c_cpp.md) interface, [Python bindings](bindings/python.md), and [MATLAB toolbox](bindings/matlab.md).
+- Check out standalone [CLI interface](cli.md) for rendering phantoms without installing Julia, or use the [C/C++](bindings/c_cpp.md) interface, [Python bindings](bindings/python.md), [MATLAB toolbox](bindings/matlab.md), and [JavaScript module](bindings/javascript.md).
 - Understand [geometry primitives](advanced/primitives.md) for building custom phantoms
 - Create your own phantom by following the [custom phantoms guide](advanced/custom_phantoms.md)
 - Simulate MRI acquisitions of the phantoms with [KomaMRI](komamri.md)
@@ -143,3 +143,9 @@ It does not depend on the shared library above, but it does require the CLI
 bundle to be installed or built locally.
 
 [GeometricMedicalPhantoms-matlab.mltbx](https://github.com/hakkelt/GeometricMedicalPhantoms.jl/releases/latest/download/GeometricMedicalPhantoms-matlab.mltbx)
+
+### WebAssembly module
+
+The module for web pages and Node.js is experimental, see [JavaScript](bindings/javascript.md).
+
+[geomphantoms-wasm.tar.xz](https://github.com/hakkelt/GeometricMedicalPhantoms.jl/releases/latest/download/geomphantoms-wasm.tar.xz)

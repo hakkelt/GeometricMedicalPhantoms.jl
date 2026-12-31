@@ -1,0 +1,63 @@
+name: Build WebAssembly
+
+on:
+  push:
+    branches:
+      - master
+    tags:
+      - 'v*'
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'lib/src/**'
+      - 'lib/wasm/**'
+      - 'lib/javascript/**'
+      - 'Project.toml'
+      - '.github/workflows/build-wasm.yml'
+  workflow_dispatch:
+
+concurrency:
+  # Skip intermediate builds: always.
+  # Cancel intermediate builds: only if it is a pull request build.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ startsWith(github.ref, 'refs/pull/') }}
+
+jobs:
+  wasm:
+    name: WebAssembly module
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: write
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          # Whisk has a WebAssembly runtime for some Julia releases only, and the newest can lack one.
+          version: '1.13.4'
+      - uses: julia-actions/cache@v3
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Build
+        run: |
+          julia --project=lib/wasm -e 'using Pkg; Pkg.instantiate()'
+          julia --project=lib/wasm lib/wasm/build.jl
+      - name: Test
+        run: |
+          julia --project=lib/wasm lib/javascript/tests/reference.jl
+          npm test --prefix lib/javascript
+      - name: Package
+        run: tar -cJf geomphantoms-wasm.tar.xz -C lib/javascript package.json README.md src dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: geomphantoms-wasm.tar.xz
+          path: geomphantoms-wasm.tar.xz
+      - name: Upload release asset
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v3
+        with:
+          files: geomphantoms-wasm.tar.xz
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
