@@ -111,9 +111,9 @@ These structure do not deform with physiological motion.
 
 ### Respiratory Parameters
 
-Given respiratory signal ``S_{resp}`` (Liters), default range [1.2, 6.0].
+Given respiratory signal ``S_{resp}`` (Liters), allowed range [1.2, 6.0].
 
-The heart takes space from the lung shapes. When the chambers hold ``\Delta V_{blood}`` more blood than on average (see [Heart](@ref "6. Heart")), the lung shapes grow by the same volume, so the visible lung volume follows ``S_{resp}`` during the heartbeat. As a consequence, the diaphragm and the chest wall move slightly with the heartbeat.
+The heart takes space from the lung shapes. When the chambers hold ``\Delta V_{blood}`` more blood than in the static phantom (see [Heart](@ref "6. Heart")), the lung shapes grow by the same volume, so the visible lung volume follows ``S_{resp}`` during the heartbeat. As a consequence, the diaphragm and the chest wall move slightly with the heartbeat.
 
 Normalized volume of the lung shapes ``\hat{r}``:
 ```math
@@ -181,7 +181,7 @@ R_{z,low} &= 0.480 S_{lower\_rz}
 
 ### Motion Parameters
 
-The chamber scale ``s_i = (V_i(t) / \bar{V}_i)^{1/3}`` relates the volume of chamber ``i`` to its mean over the signal.
+The chamber scale ``s_i = (V_i(t) / \bar{V}_i)^{1/3}`` relates the volume of chamber ``i`` to its reference volume ``\bar{V} = (77.4, 88.5, 39.3, 39.4)`` mL for LV, RV, LA, RA. The static phantom has the reference volumes. The allowed ranges are 30-250 mL for the ventricles and 10-100 mL for the atria.
 
 The myocardium and the tissue around it keep their volumes, so the walls get thicker when a chamber contracts. The wall scale ``w_i`` depends on the share ``\varphi_i`` of the cavity in the volume enclosed by the wall, and the scale ``k`` of the heart background depends on the total change of the blood volume:
 ```math
@@ -191,7 +191,7 @@ w_i &= \left(1 + \varphi_i (s_i^3 - 1)\right)^{1/3}, \quad \varphi = (0.51, 0.60
 k &= \left(1 + \Delta V_{blood} / 0.567\right)^{1/3}
 \end{aligned}
 ```
-The volumes are those of the drawn shapes at the mean chamber volumes. The fractions ``\varphi_i`` are tuned to keep the visible volume of the myocardium constant although the shapes overlap.
+The reference volumes are those of the drawn shapes at a scale of 1. The fractions ``\varphi_i`` are tuned to keep the visible volume of the myocardium constant although the shapes overlap.
 
 The heart background is a superellipsoid at ``(0.01, -y_{offset}, 0.24)`` with radii ``k \cdot (0.33885, 0.27108, 0.3993)`` and exponents ``(2.2, 2.2, 2.2)``.
 
@@ -412,15 +412,12 @@ W(t) = \sin(\theta(t)) + A_{asym} \sin(2\theta(t))
 &S_{raw}(t) = W(t) \cdot M(t)
 \end{aligned}
 ```
-4. **Normalization:**
+4. **Conversion to Liters**, where ``W_{max}`` is the largest value of ``W`` over all phases:
 ```math
-\begin{aligned}
-S_{norm} &= \frac{S_{raw}(t) - \min(S_{raw})}{\max(S_{raw}) - \min(S_{raw})} \\
-S_{resp}(t) &= physiology.min_volume .+ (physiology.max_volume - physiology.min_volume) .* S_{norm}
-\end{aligned}
+S_{resp}(t) = \frac{V_{min} + V_{max}}{2} + \frac{V_{max} - V_{min}}{2} \cdot \frac{S_{raw}(t)}{W_{max} (1 + |A_{am}|)}
 ```
 
-where `physiology` refers to the respiratory signal generation parameters defined, defaulting to `min_volume = 2.4` and `max_volume = 3.0` Liters. For more details, see [API Reference](../api.md).
+where ``V_{min}`` and ``V_{max}`` are the parameters `min_volume` (2.4 L by default) and `max_volume` (3.0 L by default) of `RespiratoryPhysiology`. Only the deepest breaths reach these volumes. For more details, see [API Reference](../api.md).
 
 ### Cardiac Signals
 
@@ -440,9 +437,9 @@ f_{HR} = HR/60, \qquad T = 1/f_{HR}
 
 To model mild beat-to-beat variability, the implementation uses a warped time variable:
 ```math
-t_{var}(t) = t + A_{HR}\sin(2\pi f_{HR,var} t)
+t_{var}(t) = t - \frac{A_{HR}}{2\pi f_{HR,var}} (\cos(2\pi f_{HR,var} t) - 1)
 ```
-where ``A_{HR} = physiology.hr\_var\_amp`` and ``f_{HR,var} = physiology.hr\_var\_freq``.
+where ``A_{HR} = physiology.hr\_var\_amp`` and ``f_{HR,var} = physiology.hr\_var\_freq``. The heart rate at time ``t`` is ``f_{HR} (1 + A_{HR} \sin(2\pi f_{HR,var} t))``.
 
 Phase is then:
 ```math

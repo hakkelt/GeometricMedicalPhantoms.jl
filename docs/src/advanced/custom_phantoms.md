@@ -17,43 +17,17 @@ When primitives overlap, their intensities combine according to one of two modes
 
 ### Additive Mode
 
-Intensities add together. If two primitives overlap at a point, the result is the sum of both intensities (or maximum, depending on implementation):
+The intensity of a primitive is added to the voxels that it covers. A voxel that several primitives cover holds the sum of their intensities. A primitive uses this mode if its intensity is an [`AdditiveIntensityValue`](@ref GeometricMedicalPhantoms.AdditiveIntensityValue).
 
-```julia
-# Pseudo-code
-for point in phantom
-    intensity = 0
-    for primitive in primitives
-        if point_in_primitive(point, primitive)
-            intensity += primitive.intensity
-        end
-    end
-end
-```
-
-**Use when**: Creating phantoms where structures have distinct tissue types that don't overlap (e.g., Shepp-Logan brain).
+**Use when**: The intensities are defined as differences from the surrounding structure, as in the Shepp-Logan phantom.
 
 ### Masking Mode
 
-Later primitives overwrite earlier ones. Order matters:
+Later primitives overwrite earlier ones, so the order matters. A primitive uses this mode if its intensity is a plain number or a [`MaskingIntensityValue`](@ref GeometricMedicalPhantoms.MaskingIntensityValue).
 
-```julia
-# Pseudo-code
-for point in phantom
-    intensity = 0
-    for primitive in primitives
-        if point_in_primitive(point, primitive)
-            intensity = primitive.intensity  # Overwrite
-        end
-    end
-end
-```
-
-**Use when**: Creating composites where you want inner structures to override outer ones (e.g., heart chambers inside the torso, blood vessels overriding tissue).
+**Use when**: Inner structures replace the outer ones, such as the heart chambers inside the torso.
 
 ## Combining Primitives
-
-Complex phantoms are created by combining multiple primitives. The order and intensity assignment mode (Additive vs. Masking) determine the final result.
 
 ```@setup custom_setup
 using GeometricMedicalPhantoms
@@ -61,16 +35,22 @@ using MIRTjim: jim
 using Plots
 ```
 
-```@example custom_setup
-# Combine ellipsoid and cylinder
-# Note: Constructors use positional arguments (cx, cy, cz, rx, ry, rz, intensity)
-combined_shapes = [
-    Ellipsoid(0.0, 0.0, 0.0, 0.7, 0.6, 0.5, 0.5),
-    CylinderZ(0.0, 0.0, 0.0, 0.2, 1.5, 0.9)
-]
+The example draws a cylinder inside an ellipsoid in both modes:
 
-# When using draw!, the order in the array matters for Masking primitives.
-# Additive primitives sum up.
+```@example custom_setup
+using GeometricMedicalPhantoms: AdditiveIntensityValue
+
+ax = range(-1, 1, length = 128)
+masking, additive = zeros(Float32, 128, 128), zeros(Float32, 128, 128)
+
+# Slices at z = 0. The arguments of the shapes are the center, the radii (or radius and height), and the intensity.
+draw!(masking, ax, ax, 0.0, Ellipsoid(0, 0, 0, 0.7, 0.6, 0.5, 0.5))
+draw!(masking, ax, ax, 0.0, CylinderZ(0, 0, 0, 0.2, 1.5, 0.9))
+
+draw!(additive, ax, ax, 0.0, Ellipsoid(0, 0, 0, 0.7, 0.6, 0.5, AdditiveIntensityValue(0.5)))
+draw!(additive, ax, ax, 0.0, CylinderZ(0, 0, 0, 0.2, 1.5, AdditiveIntensityValue(0.9)))
+
+println("Center: $(masking[64, 64]) with masking, $(additive[64, 64]) with adding")
 nothing # hide
 ```
 
@@ -106,14 +86,14 @@ function draw_brain_shapes!(ctx, geom::SimpleBrainGeometry, intensities)
     GeometricMedicalPhantoms.draw_shape!(ctx, Ellipsoid(
         0.0f0, 0.0f0, 0.0f0,  # center
         geom.brain_radius, geom.brain_radius * 1.1f0, geom.brain_radius * 0.9f0,  # radii
-        Float32(intensities.brain)
+        intensities.brain
     ))
     
     # Ventricles (overwrites brain interior)
     GeometricMedicalPhantoms.draw_shape!(ctx, Ellipsoid(
         0.0f0, 0.0f0, 0.0f0,
         geom.ventricle_radius, geom.ventricle_radius * 1.5f0, geom.ventricle_radius * 2f0,
-        Float32(intensities.ventricles)
+        intensities.ventricles
     ))
     
     # Tumor (overwrites everything at its location)
@@ -121,7 +101,7 @@ function draw_brain_shapes!(ctx, geom::SimpleBrainGeometry, intensities)
     GeometricMedicalPhantoms.draw_shape!(ctx, Ellipsoid(
         tx, ty, tz,
         geom.tumor_radius * 1.2f0, geom.tumor_radius * 1.0f0, geom.tumor_radius * 0.8f0,
-        Float32(intensities.tumor)
+        intensities.tumor
     ))
     return nothing
 end
@@ -130,55 +110,19 @@ nothing # hide
 
 ### Step 2: Define Intensity Structure
 
-This struct holds intensity values. We also define helper functions for both numeric and boolean (mask) intensities:
+This struct holds the intensities. With `Bool` values, it is a mask:
 
 ```@example custom_setup
-# Numeric intensities
-struct SimpleBrainIntensities
-    brain::Float32
-    ventricles::Float32
-    tumor::Float32
+struct SimpleBrainIntensities{T}
+    brain::T
+    ventricles::T
+    tumor::T
 end
 
-# Default constructor
 SimpleBrainIntensities() = SimpleBrainIntensities(0.6f0, 0.9f0, 1.0f0)
 
-# Helper function to get intensity by name (for numeric)
-function get_intensity(intensities::SimpleBrainIntensities, tissue::Symbol)
-    if tissue == :brain
-        return intensities.brain
-    elseif tissue == :ventricles
-        return intensities.ventricles
-    elseif tissue == :tumor
-        return intensities.tumor
-    else
-        return 0.0f0
-    end
-end
-
-# Boolean mask structure
-struct SimpleBrainMask
-    brain::Bool
-    ventricles::Bool
-    tumor::Bool
-end
-
-# Default: all false
-SimpleBrainMask(; brain=false, ventricles=false, tumor=false) = 
-    SimpleBrainMask(brain, ventricles, tumor)
-
-# Helper function for mask (returns 1.0 if enabled, 0.0 otherwise)
-function get_intensity(mask::SimpleBrainMask, tissue::Symbol)
-    if tissue == :brain && mask.brain
-        return 1.0f0
-    elseif tissue == :ventricles && mask.ventricles
-        return 1.0f0
-    elseif tissue == :tumor && mask.tumor
-        return 1.0f0
-    else
-        return 0.0f0
-    end
-end
+# Selects the given parts
+SimpleBrainMask(; brain = false, ventricles = false, tumor = false) = SimpleBrainIntensities(brain, ventricles, tumor)
 nothing # hide
 ```
 
@@ -187,6 +131,9 @@ nothing # hide
 Now create the main function that ties everything together:
 
 ```@example custom_setup
+# Coordinates of the centers of `n` voxels that cover the length `fov`
+voxel_centers(fov, n) = ((1:n) .- (n + 1) / 2) .* (fov / n)
+
 function create_simple_brain_phantom(
     nx::Int, ny::Int, nz::Int;
     fov::NTuple{3, Float32} = (2.0f0, 2.0f0, 2.0f0),
@@ -197,10 +144,8 @@ function create_simple_brain_phantom(
     # Initialize phantom array
     phantom = zeros(eltype, nx, ny, nz)
     
-    # Create coordinate axes in physical space
-    ax_x = collect(range(-fov[1]/2, fov[1]/2, length=nx))
-    ax_y = collect(range(-fov[2]/2, fov[2]/2, length=ny))
-    ax_z = collect(range(-fov[3]/2, fov[3]/2, length=nz))
+    # Coordinates of the voxel centers
+    ax_x, ax_y, ax_z = map(voxel_centers, fov, (nx, ny, nz))
     
     # Create drawing context and draw all shapes onto the phantom
     ctx = GeometricMedicalPhantoms.DrawContext3D(phantom, ax_x, ax_y, ax_z)
@@ -240,7 +185,8 @@ You can also create masks to extract specific structures:
 # Create a mask showing only the tumor
 tumor_mask = create_simple_brain_phantom(
     128, 128, 128; 
-    intensities=SimpleBrainMask(tumor=true)
+    intensities=SimpleBrainMask(tumor=true),
+    eltype=Bool
 )
 
 jim(tumor_mask[:, :, div(128, 2)]; title="Tumor Mask")
@@ -261,12 +207,13 @@ When building custom phantoms, follow these practices:
 - **Rendering function**: Creates axes, allocates the phantom, builds the `DrawContext`, calls the drawing function, and returns the result
 
 ### 2. Coordinate System
-Always work in physical space (cm), not voxel indices:
+Define shapes in physical units (cm), not voxel indices, so that the phantom does not depend on the resolution. The axes hold the coordinates of the voxel centers, which are half a voxel away from the edges of the field of view:
 
 ```julia
-x_coords = range(-fov[1]/2, fov[1]/2, length=nx)
-# Avoids confusion and makes phantoms independent of resolution
+x_coords = ((1:nx) .- (nx + 1) / 2) .* (fov[1] / nx)
 ```
+
+The axes must be evenly spaced and increasing. To flip an axis, reverse the image after drawing.
 
 ### 3. Rendering Order
 In masking mode, render in order from:

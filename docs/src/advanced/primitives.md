@@ -45,28 +45,10 @@ nothing # hide
 ### Visual Example
 
 ```@example primitives_setup
-# Draw a phantom containing a single ellipsoid
-primitives = [
-    Ellipsoid(0.0, 0.0, 0.0, 0.8, 0.6, 0.5, 1.0)
-]
-
-# Create simple 2D drawing function for visualization
+# Draw the slice of an ellipsoid at z = 0
+ax = range(-1, 1, length=128)
 phantom_2d = zeros(Float32, 128, 128)
-for i in 1:128
-    for j in 1:128
-        x = (i - 64) / 64  # Map to [-1, 1]
-        y = (j - 64) / 64
-        z = 0.0  # Center z-slice
-        
-        for prim in primitives
-            # Simple point-in-ellipsoid test
-            dx, dy, dz = x - prim.cx, y - prim.cy, z - prim.cz
-            if (dx/prim.rx)^2 + (dy/prim.ry)^2 + (dz/prim.rz)^2 <= 1.0
-                phantom_2d[i, j] = prim.intensity
-            end
-        end
-    end
-end
+draw!(phantom_2d, ax, ax, 0.0, Ellipsoid(0.0, 0.0, 0.0, 0.8, 0.6, 0.5, 1.0))
 
 jim(phantom_2d; title="Single Ellipsoid")
 savefig("ellipsoid_example.png"); nothing # hide
@@ -108,20 +90,8 @@ exponent_labels = ["Standard (2,2,2)", "Pointy (1.5,1.5,1.5)", "Rounded (2.5,2.5
 
 for (idx, (exp, label)) in enumerate(zip(exponents_list, exponent_labels))
     phantom_super = zeros(Float32, 128, 128)
-    for i in 1:128
-        for j in 1:128
-            x = (i - 64) / 64
-            y = (j - 64) / 64
-            z = 0.0
-            
-            # SuperEllipsoid point test
-            dx, dy, dz = x, y, z
-            if abs(dx/1.0)^exp[1] + abs(dy/0.8)^exp[2] + abs(dz/0.6)^exp[3] <= 1.0
-                phantom_super[i, j] = 1.0
-            end
-        end
-    end
-    
+    draw!(phantom_super, ax, ax, 0.0, SuperEllipsoid(0.0, 0.0, 0.0, 1.0, 0.8, 0.6, exp, 1.0))
+
     # Plot in subplot
     heatmap!(fig_superell[idx], phantom_super', title=label, aspect_ratio=:equal, color=:grays)
 end

@@ -61,7 +61,7 @@ The result can be passed to `simulate` of KomaMRI. Computing the motion takes mo
 
 ### How the motion is represented
 
-[`create_torso_phantom`](@ref) paints overlapping shapes onto a fixed grid in every frame, while a KomaMRI spin belongs to the same tissue throughout. The spins start from the mid-range lung volume and the mean chamber volumes. Spins at a tissue interface follow the shape whose surface forms the interface, and a harmonic interpolation moves the spins in between.
+[`create_torso_phantom`](@ref) paints overlapping shapes onto a fixed grid in every frame, while a KomaMRI spin belongs to the same tissue throughout. The spins start from the mid-range lung volume and the mean chamber volumes of the signals. Spins at a tissue interface follow the shape whose surface forms the interface, and a harmonic interpolation moves the spins in between.
 
 Instead of one displacement per spin and frame, the motion has up to ten components that add up:
 

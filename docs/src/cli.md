@@ -334,8 +334,8 @@ geomphantoms signals <type> --out <path> [options]
 **Respiratory CSV Output:**
 ```csv
 t,signal
-0.0,0.0
-0.041667,0.123
+0.0,2.7
+0.041667,2.724
 ...
 ```
 
@@ -351,7 +351,7 @@ t,lv,rv,la,ra
 ```json
 {
   "t": [0.0, 0.041667, ...],
-  "signal": [0.0, 0.123, ...]
+  "signal": [2.7, 2.724, ...]
 }
 ```
 

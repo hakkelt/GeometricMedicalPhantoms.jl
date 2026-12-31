@@ -53,9 +53,9 @@ respiratory_rate = 12.0  # breaths per minute
 heart_rate = 72.0        # beats per minute
 
 _, resp_liters = generate_respiratory_signal(duration, fs; respiratory_rate)
-_, cardiac_liters = generate_cardiac_signals(duration, fs; heart_rate)
+_, cardiac_volumes = generate_cardiac_signals(duration, fs; heart_rate)
 
-torso_4d = create_torso_phantom(350, 350, :coronal; respiratory_signal=resp_liters, cardiac_volumes=cardiac_liters)
+torso_4d = create_torso_phantom(350, 350, :coronal; respiratory_signal=resp_liters, cardiac_volumes)
 nt = length(resp_liters)
 max_val = maximum(abs.(torso_4d))
 

@@ -23,6 +23,12 @@ The major version was increased because the images of tubes phantoms and of tors
 | Any 1.x version | [`create_torso_phantom`](@ref) needs all sizes. The default was 128 for each of them. |
 | Any 1.x version | Custom shapes: `idx_bounds` is replaced by [`idx_range`](@ref GeometricMedicalPhantoms.idx_range), which returns a range instead of its first and last index. The range is empty if the shape is outside the axis, so `for i in idx_range(ax, c, r)` needs no check for `-1`. |
 | Any 1.x version | `count_voxels` and `calculate_volume` have the keyword `atol` instead of `tolerance`. |
+| Any 1.x version | The volumes in `cardiac_volumes` are absolute. In 1.x the heart was scaled by the volume of a chamber divided by its mean over the signal, so a constant signal always gave the same heart, whatever its value. |
+| Any 1.x version | The torso phantom accepts lung volumes from 1.2 to 6 L, and chamber volumes of 30-250 mL (ventricles) and 10-100 mL (atria). Other values, such as volumes in the wrong unit, are errors. |
+| Any 1.x version | [`generate_respiratory_signal`](@ref) returns the same values for a time point whatever the duration is, and starts at the mid-range volume. In 1.x the signal was stretched to reach the minimum and maximum volume even if it was shorter than a breath. Now only the deepest breaths reach them. |
+| Any 1.x version | The heart rate varies by the fraction `hr_var_amp`, 3 % by default. In 1.x the variation was smaller, 1.9 % with the default values. |
+| Any 1.x version | [`draw!`](@ref) needs evenly spaced, increasing axes. It drew nothing with decreasing axes, and wrong shapes with unevenly spaced ones. Reverse the image after drawing to flip an axis. |
+| Any 1.x version | `calculate_volume` returns a vector with the volume of every frame for a 4D phantom. It returned the sum over the frames. |
 | 1.0.2 or older | `generate_cardiac_signals` varies the heart rate by 3 % by default. For a constant heart rate, pass `physiology = CardiacPhysiology(hr_var_amp = 0.0)`. |
 | 1.0.1 or older | The keyword `fovs` of the `create_*_phantom` functions is now called `fov`. |
 | 1.0.0 | The anatomy of the torso changed, including the position of the liver and the stomach, so all torso images differ. |
@@ -77,6 +83,7 @@ See [MRI Simulation with KomaMRI](komamri.md) for a guide and the limitations.
 
 ### Language bindings
 
+- C and Python: errors have a message. `gmp_last_error` returns it in C, and the exceptions contain it in Python.
 - C, Python and MATLAB: masks of all phantoms. See the [C](bindings/c_cpp.md), [Python](bindings/python.md) and [MATLAB](bindings/matlab.md) pages.
 - C and Python: several threads can render the frames of a torso phantom, see `gmp_set_num_threads` for [C](bindings/c_cpp.md) and `num_threads` for [Python](bindings/python.md). The default is one thread, and the number can change between calls. In Julia, the `max_threads` keyword of [`create_torso_phantom`](@ref) limits the number of threads.
 - C: the parameter structs can be `NULL` to use the defaults, as documented, and passing only some of the four chamber volumes is an error. Both crashed in 1.x. Several frames without a signal, and an invalid duration or sampling frequency in `gmp_signal_length`, are errors too.
@@ -94,6 +101,8 @@ See [MRI Simulation with KomaMRI](komamri.md) for a guide and the limitations.
 - Invalid arguments throw an `ArgumentError` that names the argument: numbers of voxels, field of view, slice position, motion signals, `duration`, `fs`, the respiratory and heart rates, the physiology parameters and the geometry of the tubes. The constructors of [`TubesGeometry`](@ref), [`CardiacPhysiology`](@ref), [`RespiratoryPhysiology`](@ref), [`SpinMotion`](@ref) and [`SpinPhantom`](@ref) check their arguments. Before, some of them gave empty images, `NaN` values or unrelated errors.
 - [`draw!`](@ref) checks that the axes match the array. Axes of the wrong length could write outside the array.
 - `fov` can be a vector as well as a tuple in all phantoms, and the numbers of voxels can be of any integer type.
+- The signal generators return all samples. Because of rounding, the last one was missing for some values, such as 1.2 s at 10 Hz.
+- An unknown part of a mask, such as `TorsoMask(lungs = true)`, and an `eltype` that cannot hold the intensities are errors with a clear message.
 - [`generate_respiratory_signal`](@ref) returns the mid-range lung volume with a `Vector` of time points for a single sample.
 - Empty motion signals, and `supersample > 1` with a stack of masks or an integer element type, are rejected with a clear error.
 - Drawing a cylinder that contains no grid point no longer fails with an assertion error.

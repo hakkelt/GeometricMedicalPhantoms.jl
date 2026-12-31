@@ -158,7 +158,7 @@ The lungs expand and contract during breathing, changing the positions and volum
 
 The respiratory model simulates breathing mechanics based on the following principles:
 
-- **Realistic lung volume range**: Humans typically breathe with tidal volumes of 0.5-1.0 L (quiet breathing) to 2-3 L (deep breathing). The total lung capacity is ~6 L. The phantom uses a nominal range of 1.2-6.0 L, capturing from minimal to maximal inspiration.
+- **Realistic lung volume range**: Humans typically breathe with tidal volumes of 0.5-1.0 L (quiet breathing) to 2-3 L (deep breathing). The total lung capacity is ~6 L. The phantom accepts lung volumes from 1.2 to 6.0 L, capturing from minimal to maximal inspiration. Other values are an error.
 - **Lung volume mechanics**: As the lungs expand, the diaphragm moves downward and the chest expands laterally. In the anterior-posterior view (coronal plane), this expansion is most visible. The phantom modulates both the size and position of lung structures based on the input volume signal.
 - **Signal timing**: Healthy adults breathe at rates of 12-20 breaths per minute at rest. During imaging, subjects are typically coached to breathe regularly, often at slower rates (8-15 breaths/min) to minimize motion artifacts.
 - **Validation**: The phantom's volume-to-geometry mapping is designed to be accurate within physiologically realistic bounds. Validation against the input respiratory signals confirms that measured phantom volumes match the prescribed input, within expected ranges for the numerical simulation.
@@ -179,6 +179,8 @@ Parameters:
 Output:
 - time vector
 - lung volume in liters over time
+
+The signal starts at the middle of the volume range (2.7 L by default). The depth of the breaths varies, so only the deepest ones reach `min_volume` and `max_volume`, and a short signal may not cover the whole range.
 
 !!! note "Variation in respiratory rate"
     The phantom can simulate changes in respiratory rate over time by allowing the input signal to have variable frequency. This small perturbation is enabled by default to create a more realistic breathing pattern, but you can also generate perfectly regular signals if desired by setting the appropriate parameters in the physiology struct. See the documentation for [RespiratoryPhysiology](@ref GeometricMedicalPhantoms.RespiratoryPhysiology) for details on how to control this aspect of the signal generation.
@@ -247,6 +249,7 @@ The cardiac motion model follows the physiological cardiac cycle:
     - **Ventricular ejection (T-wave)**: ~300 ms
     - **Isovolumetric relaxation**: ~80 ms
     - **Ventricular filling**: ~300 ms
+- **Absolute volumes**: The phantom draws each chamber with the volume given in mL, whatever the other time points of the signal are. It accepts between 30 and 250 mL for the ventricles and between 10 and 100 mL for the atria. The static phantom has a heart with the mean volumes of the default signals: 77 mL (LV), 89 mL (RV) and 39 mL (LA and RA).
 - **Atrial kick**: The atria contract near the end of ventricular diastole, adding ~20-30% to ventricular filling. This is critical for cardiac output.
 - **Validation**: The phantom's chamber volumes follow the typical cardiac pressure-volume relationships and timing sequences. Validation confirms that measured phantom volumes match input cardiac signals within physiological ranges, confirming realistic motion patterns.
 
@@ -358,7 +361,7 @@ Discretization errors and interpolation introduce small differences between inpu
 
 - Testing confirms that within the volume range of typical breathing (2.4-3.0 L), the measured lung volumes closely track the input signal (correlation > 0.998, and relative error < 1.5%), also when the heart is beating.
 - Over the full validated range (1.2-6.0 L), the error remains within 5.5% (correlation > 0.998).
-- For cardiac volumes, similar validation shows that the measured chamber volumes closely follow the input signals with relative errors typically below 5% across the cardiac cycle.
+- For the default cardiac signals, similar validation shows that the measured chamber volumes closely follow the input signals with relative errors typically below 5% across the cardiac cycle. The error grows for unusual hearts, because the shapes of the chambers overlap: it is below about 11% for ventricles of 60-200 mL with atria of 25-60 mL, and can reach 35% if all chambers are near the smallest allowed volume.
 
 ### Example validation code for lung volume:
 ```@example imports
@@ -372,13 +375,8 @@ nx, ny, nz = 128, 128, 128
 fov = (30, 30, 30)
 phantom = create_torso_phantom(nx, ny, nz; respiratory_signal=resp)
 
-lung_vol_L = zeros(Float64, length(resp))
-
-# Calculate lung volumes using utility function that counts voxels assigned to lung tissue type and converts to liters based on voxel size
-for m in 1:length(resp)
-    frame = phantom[:, :, :, m]
-    lung_vol_L[m] = calculate_volume(frame, (0.075f0, 0.11f0), fov)
-end
+# Count the voxels with lung intensity in every frame, and convert the number to liters
+lung_vol_L = calculate_volume(phantom, (0.075f0, 0.11f0), fov)
 
 plot(t, resp, label="expected", title="Lung volumes")
 plot!(t,lung_vol_L, label="measured", xlabel="time (s)", ylabel="volume (L)")
