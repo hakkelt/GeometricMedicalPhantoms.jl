@@ -29,6 +29,8 @@ The major version was increased because the images of tubes phantoms and of tors
 | Any 1.x version | The heart rate varies by the fraction `hr_var_amp`, 3 % by default. In 1.x the variation was smaller, 1.9 % with the default values. |
 | Any 1.x version | [`draw!`](@ref) needs evenly spaced, increasing axes. It drew nothing with decreasing axes, and wrong shapes with unevenly spaced ones. Reverse the image after drawing to flip an axis. |
 | Any 1.x version | `calculate_volume` returns a vector with the volume of every frame for a 4D phantom. It returned the sum over the frames. |
+| Any 1.x version | The MATLAB function `signalLength` is gone. Use `numel` on the generated signal. |
+| Any 1.x version | `--slice-position` of the command-line app is an error for volumes, where it had no effect. |
 | 1.0.2 or older | `generate_cardiac_signals` varies the heart rate by 3 % by default. For a constant heart rate, pass `physiology = CardiacPhysiology(hr_var_amp = 0.0)`. |
 | 1.0.1 or older | The keyword `fovs` of the `create_*_phantom` functions is now called `fov`. |
 | 1.0.0 | The anatomy of the torso changed, including the position of the liver and the stomach, so all torso images differ. |
@@ -77,6 +79,9 @@ See [MRI Simulation with KomaMRI](komamri.md) for a guide and the limitations.
 - `geomphantoms signals respiratory` writes `.npy` files, which `--resp-signal` accepts.
 - An invalid command line exits with code 2 instead of 1, the names of options cannot be shortened, and an option cannot be repeated. Errors and help are written to stderr. Without arguments, the app shows the help and exits with code 0.
 - Masks are stored as 8-bit integers in NIfTI files instead of single bits, which few programs can read.
+- NIfTI files contain the voxel size. It was always 1 mm in 1.x.
+- The metadata contain the field of view also if it is the default, the plane of slices, and the values of `--intensity`, `--mask`, `--geometry`, `--stack`, `--resp-signal` and `--cardiac-signal`.
+- No incomplete output file remains after an error.
 - `--mask` works for the tubes phantom too. It was ignored in 1.x.
 - An option that does not apply to the phantom, such as `--stack` for the torso phantom, is an error. It was ignored in 1.x. Only one of `--intensity`, `--mask` and `--stack` can be given.
 - The Linux files need glibc 2.28 instead of 2.38, and the macOS files need macOS 11. This also applies to the shared library and the Python wheels.
@@ -90,7 +95,7 @@ See [MRI Simulation with KomaMRI](komamri.md) for a guide and the limitations.
 - C and Python: the library no longer blocks forever if it is started in one thread and used in another one. C programs have to call `gmp_init` first for this.
 - Python: `SheppLoganIntensities.mri_default()` had wrong values for `extra_1` and `extra_2`. Signals of different lengths are an error instead of an out-of-bounds read. Python is started again with another `libstdc++` only if the library cannot be loaded without it, and not in interactive sessions.
 - Python: the wheels for Linux and macOS find the Julia runtime, and all wheels install on every supported Python version. The wheels of 1.x failed to load on these systems and required Python 3.12.
-- MATLAB: `signalLength` returns the length of the generated signals also if `duration * fs` is not an integer.
+- MATLAB: the structs of intensities, geometry and physiology can contain only the fields to change. An unknown field, a size that is not a whole number, and a wrong path of the command-line app are errors. In 1.x they were ignored, rounded, and replaced by another copy of the app.
 
 ### Fixes
 

@@ -147,17 +147,15 @@ lib = GeometricMedicalPhantoms('/path/to/GeometricMedicalPhantoms');
 
 Returns the Julia package version as a character vector (e.g. `'2.0.0'`).
 
-#### `n = lib.signalLength(duration, fs)`
-
-Returns the integer number of samples for a signal of `duration` seconds
-sampled at `fs` Hz.  Equivalent to `round(duration * fs)`.
-
 ---
 
 ### Default-value factory methods
 
 Each method returns a MATLAB struct populated with library defaults.
 Modify individual fields before passing the struct to a generation function.
+The functions also accept a struct with only some of the fields, for example
+`struct('lung', 0.1)`. The other fields keep their default values, and an unknown
+field is an error.
 
 #### `phys = lib.respiratoryPhysiologyDefault()`
 
