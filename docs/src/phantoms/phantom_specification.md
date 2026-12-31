@@ -178,12 +178,12 @@ R_{z,low} &= 0.480 S_{lower\_rz}
 
 | Component | ``c_x`` | ``c_y`` | ``c_z`` | ``R_x`` | ``R_y`` | ``R_z`` | ``\epsilon`` | Intensity |
 |-----------|-------|-------|-------|-------|-------|-------|------------|-----------|
-| L Upper | ``-(x_{off}-0.1)`` | ``-y_{offset}`` | ``-0.1 - 0.5 \Delta z_{dia}`` | ``R_{top}`` | ``R_{low}`` | 0.70 | (2, 2, 1.2) | Lung |
-| L Lower | ``-x_{off}`` | ``-y_{offset}`` | ``-0.17 + 0.5 \Delta z_{dia}`` | ``R_{low}`` | ``R_{low}`` | ``R_{z,low}`` | (2, 2, 2.5) | Lung |
-| R Upper | ``x_{off} - 0.1`` | ``-y_{offset}`` | ``-0.1 - 0.5 \Delta z_{dia}`` | ``R_{top}`` | ``R_{low}`` | 0.70 | (2, 2, 1.2) | Lung |
-| R Lower | ``x_{off}`` | ``-y_{offset}`` | ``-0.17 + 0.5 \Delta z_{dia}`` | ``R_{low}`` | ``R_{low}`` | ``R_{z,low}`` | (2, 2, 2.5) | Lung |
-| L Diaphragm | ``-x_{off}`` | ``-y_{offset}`` | ``-0.50 + \Delta z_{dia}`` | ``R_{low}`` | ``R_{low}`` | 0.40 | (2.5, 2.5, 1.5) | Body |
-| R Diaphragm | ``x_{off}`` | ``-y_{offset}`` | ``-0.50 + \Delta z_{dia}`` | ``R_{low}`` | ``R_{low}`` | 0.40 | (2.5, 2.5, 1.5) | Body |
+| R Upper | ``-(x_{off}-0.1)`` | ``-y_{offset}`` | ``-0.1 - 0.5 \Delta z_{dia}`` | ``R_{top}`` | ``R_{low}`` | 0.70 | (2, 2, 1.2) | Lung |
+| R Lower | ``-x_{off}`` | ``-y_{offset}`` | ``-0.17 + 0.5 \Delta z_{dia}`` | ``R_{low}`` | ``R_{low}`` | ``R_{z,low}`` | (2, 2, 2.5) | Lung |
+| L Upper | ``x_{off} - 0.1`` | ``-y_{offset}`` | ``-0.1 - 0.5 \Delta z_{dia}`` | ``R_{top}`` | ``R_{low}`` | 0.70 | (2, 2, 1.2) | Lung |
+| L Lower | ``x_{off}`` | ``-y_{offset}`` | ``-0.17 + 0.5 \Delta z_{dia}`` | ``R_{low}`` | ``R_{low}`` | ``R_{z,low}`` | (2, 2, 2.5) | Lung |
+| R Diaphragm | ``-x_{off}`` | ``-y_{offset}`` | ``-0.50 + \Delta z_{dia}`` | ``R_{low}`` | ``R_{low}`` | 0.40 | (2.5, 2.5, 1.5) | Body |
+| L Diaphragm | ``x_{off}`` | ``-y_{offset}`` | ``-0.50 + \Delta z_{dia}`` | ``R_{low}`` | ``R_{low}`` | 0.40 | (2.5, 2.5, 1.5) | Body |
 
 ## 6. Heart
 
