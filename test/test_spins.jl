@@ -4,7 +4,7 @@ using GeometricMedicalPhantoms
 using Statistics: mean
 using Test
 
-const GMP = GeometricMedicalPhantoms
+include("shapes.jl")
 
 voxel_axis(n, fov) = (collect(1:n) .- (n + 1) / 2) .* (fov / n)
 
@@ -36,10 +36,6 @@ function positions(spins, q)
 end
 
 # Analytic tissue at a point in normalized coordinates
-struct ShapeList
-    shapes::Vector{Any}
-end
-GMP.draw_shape!(ctx::ShapeList, shape::GMP.Shape) = (push!(ctx.shapes, shape); nothing)
 exponents(::Ellipsoid) = (2.0, 2.0, 2.0)
 exponents(s::SuperEllipsoid) = s.ex
 function tissue_at(shapes, p)
@@ -48,8 +44,6 @@ function tissue_at(shapes, p)
     end
     return isnothing(k) ? 0 : Int(shapes[k].intensity.value)
 end
-
-const TORSO_IDS = TorsoIntensities((1.0:11.0)...)
 
 @testset "Spin phantoms" begin
     @testset "Tissue properties" begin

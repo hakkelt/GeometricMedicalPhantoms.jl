@@ -6,6 +6,8 @@ using KomaMRIBase
 using OffsetArrays
 using Test
 
+include("shapes.jl")
+
 shifted(x) = OffsetArray(x, ntuple(_ -> -2, ndims(x)))
 viewed(x) = view(x, ntuple(_ -> Colon(), ndims(x))...)
 
@@ -66,14 +68,7 @@ same(a::SpinPhantom, b::SpinPhantom) =
     @testset "Drawing" begin
         axs = (range(-1, 1, 9), range(-0.9, 1, 11), range(-1, 0.8, 10))
         drawn(image, args...) = (draw!(image, args...); image)
-        for shape in (
-                    Ellipsoid(0.1, -0.1, 0.05, 0.4, 0.6, 0.8, 1.0),
-                    SuperEllipsoid(0.1, -0.1, 0.05, 0.4, 0.6, 0.8, (1.2, 2.5, 6.0), 1.0),
-                    RotatedEllipsoid(0.1, -0.1, 0.05, 0.4, 0.6, 0.8, 0.3, 0.5, 0.7, 1.0),
-                    CylinderX(0.1, -0.1, 0.05, 0.4, 1.1, 1.0),
-                    CylinderY(0.1, -0.1, 0.05, 0.4, 1.1, 1.0),
-                    CylinderZ(0.1, -0.1, 0.05, 0.4, 1.1, 1.0),
-                ), convert_axis in (identity, collect)
+        for shape in SHAPES, convert_axis in (identity, collect)
             x, y, z = map(convert_axis, axs)
             volume = drawn(zeros(9, 11, 10), x, y, z, shape)
             @test any(!iszero, volume)

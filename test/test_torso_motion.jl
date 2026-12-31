@@ -3,21 +3,14 @@ module TestTorsoMotion
 using GeometricMedicalPhantoms
 using Test
 
-const GMP = GeometricMedicalPhantoms
-const IDS = TorsoIntensities((1.0:11.0)...)
-
-# Collects the shapes instead of drawing them.
-struct ShapeList
-    shapes::Vector{Any}
-end
-GMP.draw_shape!(list::ShapeList, shape::GMP.Shape) = (push!(list.shapes, shape); nothing)
+include("shapes.jl")
 
 # Shapes of a part of the torso at a lung volume in liters
 function shapes_of(part, lung_volume)
     list = ShapeList([])
     scales = GMP.cardiac_scales((1.0, 1.0, 1.0, 1.0))
-    GMP.draw_torso_shapes!(list, lung_volume, scales, IDS)
-    return filter(s -> s.intensity.value == getfield(IDS, part), list.shapes)
+    GMP.draw_torso_shapes!(list, lung_volume, scales, TORSO_IDS)
+    return filter(s -> s.intensity.value == getfield(TORSO_IDS, part), list.shapes)
 end
 
 # Differences of a coordinate of all shapes of a part between expiration and inspiration
@@ -51,12 +44,11 @@ change(part, coordinate) =
     @testset "Myocardium volume" begin
         # Filling a single chamber does not change the volume of the visible myocardium much.
         fov = (20, 20, 20)
-        reference = (lv = 77.4, rv = 88.5, la = 39.3, ra = 39.4)
+        reference = GMP.constant_cardiac_volumes(2, GMP.DEFAULT_TORSO_MOTION_MODEL)
         mask = TorsoMask(heart = true)
         for (chamber, volumes) in (:lv => (60.0, 130.0), :rv => (65.0, 140.0), :la => (25.0, 70.0), :ra => (25.0, 70.0))
-            signals = map(v -> [v, v], reference)
             phantom = create_torso_phantom(
-                96, 96, 96; fov, intensities = mask, cardiac_volumes = merge(signals, NamedTuple{(chamber,)}((collect(volumes),)))
+                96, 96, 96; fov, intensities = mask, cardiac_volumes = merge(reference, NamedTuple{(chamber,)}((collect(volumes),)))
             )
             empty, full = count(phantom[:, :, :, 1]), count(phantom[:, :, :, 2])
             @test full ≈ empty rtol = 0.03
