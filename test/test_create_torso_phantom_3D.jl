@@ -259,7 +259,7 @@ using Statistics
             volume(phantom, id, m) = count(==(id), @view phantom[:, :, :, m]) * (30 / 96)^3
             still_heart = create_torso_phantom(96, 96, 96; respiratory_signal = lung, intensities = ti)
             expected = [volume(still_heart, 1, m) / 1000 for m in 1:9]
-            for (ventricle, atrium) in (((55, 130), (60, 30)), ((30, 200), (90, 20)))
+            for (ventricle, atrium) in (((55, 130), (60, 30)), ((40, 200), (70, 20)))
                 between((from, to)) = from .+ (to - from) .* fill_level
                 vols = (lv = between(ventricle), rv = between(ventricle), la = between(atrium), ra = between(atrium))
                 phantom = create_torso_phantom(96, 96, 96; respiratory_signal = lung, cardiac_volumes = vols, intensities = ti)
@@ -338,6 +338,35 @@ using Statistics
             @test maximum(rv_err) < 0.02   # Measured: 1.76%
             @test maximum(la_err) < 0.04   # Measured: 3.67%
             @test maximum(ra_err) < 0.03   # Measured: 2.57%
+        end
+
+        @testset "Constant chamber volumes" begin
+            # Volumes are absolute: they do not depend on the other frames of the signal.
+            fov = (20, 20, 20)
+            ids = TorsoIntensities((1.0f0:11.0f0)...)
+            draw(volumes) = create_torso_phantom(96, 96, 96; fov, cardiac_volumes = volumes, intensities = ids)
+            measure(phantom, id) = 1000 .* calculate_volume(phantom, id, fov)
+            for (ventricle, atrium) in ((60.0, 25.0), (80.0, 40.0), (150.0, 60.0), (200.0, 60.0))
+                volumes = (lv = [ventricle], rv = [ventricle], la = [atrium], ra = [atrium])
+                phantom = draw(volumes)
+                for (id, volume) in zip(8:11, (ventricle, ventricle, atrium, atrium))
+                    @test only(measure(phantom, id)) ≈ volume rtol = 0.11
+                end
+                @test phantom == draw(map(v -> [v; 1.2v], volumes))[:, :, :, 1:1]
+            end
+            reference = (lv = [77.4], rv = [88.5], la = [39.3], ra = [39.4])
+            @test draw(reference)[:, :, :, 1] == create_torso_phantom(96, 96, 96; fov, intensities = ids)
+        end
+
+        @testset "Volumes of all frames" begin
+            _, resp = generate_respiratory_signal(2.0, 2.0)
+            frames = create_torso_phantom(32, 32, 32; respiratory_signal = resp)
+            volumes = calculate_volume(frames, 0.08f0, (30, 30, 30))
+            @test volumes == [calculate_volume(frames[:, :, :, m], 0.08f0, [30, 30, 30.0]) for m in 1:4]
+            for fov in ((30, 30), [30], (30, 30, 0))
+                @test_throws "fov must have 3 positive elements" calculate_volume(frames, 0.08f0, fov)
+            end
+            @test_throws "at most 4 dimensions" calculate_volume(zeros(2, 2, 2, 2, 2), 0.0, (30, 30, 30))
         end
 
         @testset "Signal length mismatch handling" begin

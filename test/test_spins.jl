@@ -129,9 +129,9 @@ const TORSO_IDS = TorsoIntensities((1.0:11.0)...)
         spins = torso_spins(n, n, n; fov, center, cardiac_volumes = volumes, time = t, blood_inflow = false)
         # The spins start from the mid-range volume of the lung shapes
         volume = sum(extrema(s -> GMP.lung_shape_volume(2.7, s), GMP.precompute_cardiac_scales(volumes, length(t)))) / 2
-        rest = GMP.cardiac_scales((1.0, 1.0, 1.0, 1.0))
+        rest = GMP.mean_cardiac_scales(GMP.precompute_cardiac_scales(volumes, length(t)))
         owner, _ = GMP.shape_owners(ctx -> GMP.draw_torso_shapes!(ctx, volume, rest, TORSO_IDS), axes_cm, 15)
-        background = findfirst(p -> all(p.radii .≈ GMP.HEART_BACKGROUND_RADII), GMP.torso_poses(volume, rest))
+        background = findfirst(p -> all(p.radii .≈ GMP.HEART_BACKGROUND_RADII .* rest.background), GMP.torso_poses(volume, rest))
         shell = owner[findall(!iszero, owner)] .== background
         @test count(shell) > 1000
         for m in (argmax(volumes.lv), argmin(volumes.lv))
@@ -151,11 +151,12 @@ const TORSO_IDS = TorsoIntensities((1.0:11.0)...)
         @test length(spins.motion) == 10
         @test all(m -> issorted(m.t; lt = <=) && extrema(m.t_unit) == (0, 1), spins.motion)
         scales = GMP.precompute_cardiac_scales(volumes, length(t))
+        rest = GMP.mean_cardiac_scales(scales)
         for m in (argmin(volumes.lv), argmax(volumes.lv), argmin(volumes.la), length(t) ÷ 3)
             p = positions(spins, t[m])
             present = p[:, 1] .< 0.3
             # Spins per volume relative to the reference state
-            for (id, scale) in zip(8:11, scales[m].cavity)
+            for (id, scale) in zip(8:11, scales[m].cavity ./ rest.cavity)
                 @test count(present .& (spins.tissue .== id)) / count(==(id), still.tissue) ≈ scale^3 rtol = 0.08
             end
             @test all(present[spins.tissue .< 8])
@@ -169,6 +170,11 @@ const TORSO_IDS = TorsoIntensities((1.0:11.0)...)
         @test all(m -> issorted(m.t; lt = <=), late.motion)
         constant = map(v -> fill(v[1], 3), volumes)
         @test isempty(torso_spins(16, 16, 16; cardiac_volumes = constant, time = 0:2).motion)
+        # The spins of an enlarged heart
+        large = (lv = [200.0, 150.0], rv = [200.0, 150.0], la = [60.0, 80.0], ra = [60.0, 80.0])
+        spins = torso_spins(n, n, n; cardiac_volumes = large, time = [0, 1], blood_inflow = false)
+        ids = create_torso_phantom(n, n, n; cardiac_volumes = map(v -> [sum(v) / 2], large), intensities = TORSO_IDS)
+        @test count(==(8), spins.tissue) ≈ count(==(8), ids) rtol = 0.02
     end
 
     @testset "Independent motion components" begin
@@ -210,10 +216,10 @@ const TORSO_IDS = TorsoIntensities((1.0:11.0)...)
         @test_throws "is required for signals" torso_spins(8, 8, 8; respiratory_signal = resp)
         @test_throws "as many elements" torso_spins(8, 8, 8; respiratory_signal = resp, time = t[2:end])
         @test_throws "strictly increasing" torso_spins(8, 8, 8; respiratory_signal = [2.0, 3.0], time = [1.0, 1.0])
-        @test_throws "cardiac volumes must be finite and positive" torso_spins(8, 8, 8; cardiac_volumes = map(v -> [1.0, 0.0], volumes), time = [0, 1])
+        @test_throws "cardiac volumes must be between" torso_spins(8, 8, 8; cardiac_volumes = map(v -> [1.0, 0.0], volumes), time = [0, 1])
         @test_throws "respiratory_states" torso_spins(8, 8, 8; respiratory_states = 1)
         @test_throws "are empty" torso_spins(8, 8, 8; respiratory_signal = Float64[], time = Float64[])
-        @test_throws "must be finite" torso_spins(8, 8, 8; respiratory_signal = [2.0, NaN], time = [0, 1])
+        @test_throws "respiratory signal must be" torso_spins(8, 8, 8; respiratory_signal = [2.0, NaN], time = [0, 1])
         @test_throws "positive integers" shepp_logan_spins(0, 8, 8)
         @test_throws "fov" shepp_logan_spins(8, 8, 8; fov = (20, 20))
         @test_throws "center" shepp_logan_spins(8, 8, 8; center = (0, 0))

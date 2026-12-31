@@ -33,9 +33,14 @@ using GeometricMedicalPhantoms
                 incomplete = Base.structdiff(volumes, NamedTuple{(field,)})
                 @test_throws "must have the fields" create_torso_phantom(args...; cardiac_volumes = incomplete)
             end
-            for value in (0.0, -1.0, NaN, Inf)
-                wrong = merge(volumes, (ra = [50.0, value],))
-                @test_throws "finite and positive" create_torso_phantom(args...; cardiac_volumes = wrong)
+            for (field, values) in ((:ra, (0.0, 0.05, 9.0, 101.0, NaN, Inf)), (:lv, (29.0, 251.0)))
+                for value in values
+                    wrong = merge(volumes, NamedTuple{(field,)}(([50.0, value],)))
+                    @test_throws "between 30 and 250 mL" create_torso_phantom(args...; cardiac_volumes = wrong)
+                end
+            end
+            for value in (1.1, 6.1, 2700.0, NaN)
+                @test_throws "between 1.2 and 6 L" create_torso_phantom(args...; respiratory_signal = [2.5, value])
             end
             @test_throws "same length" create_torso_phantom(args...; cardiac_volumes = merge(volumes, (rv = [100.0],)))
             @test_throws "respiratory signal must be finite" create_torso_phantom(args...; respiratory_signal = [2.5, NaN])

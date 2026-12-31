@@ -16,8 +16,8 @@ Generate a 3D torso phantom, or a 2D slice of it, with anatomical structures inc
 # Keywords
 - `fov=(30, 30, 30)`: Field of view in cm along x, y and z, or along the two axes of a slice, as a tuple or a vector
 - `slice_position::Real=0.0`: Position of the slice in cm (in the third dimension) for 2D phantom generation; ignored for 3D phantom
-- `respiratory_signal::Union{Nothing,AbstractVector}=nothing`: Respiratory signal in liters, one value per time frame
-- `cardiac_volumes::Union{Nothing,NamedTuple}=nothing`: Cardiac volumes in mL, one value per time frame; must have fields :lv, :rv, :la, :ra
+- `respiratory_signal::Union{Nothing,AbstractVector}=nothing`: Lung volumes in liters, one value per time frame, between 1.2 and 6 L
+- `cardiac_volumes::Union{Nothing,NamedTuple}=nothing`: Volumes of the heart chambers in mL in the fields :lv, :rv, :la, :ra, one value per time frame, between 30 and 250 mL for the ventricles and between 10 and 100 mL for the atria
 - `intensities::TorsoIntensities=TorsoIntensities()`: Intensities of the tissues, or a selection of tissues created by [`TorsoMask`](@ref)
 - `eltype=Float32`: Element type for the generated phantom array (Float32, Float64, ComplexF32, ComplexF64, etc.). When TorsoMask is passed, returns BitArray regardless of eltype.
 - `supersample=1`: Sample points per voxel along each spatial (3D) or in-plane (2D) dimension. Each voxel holds the mean of `supersample^D` point samples spread evenly over the voxel (area sampling), which reduces the aliasing of the rasterized phantom in k-space. Rendering takes `supersample^D` times as long. Not available with `TorsoMask`.
