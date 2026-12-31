@@ -41,7 +41,8 @@ end
 function check_axes(image::AbstractArray{<:Any, N}, axs::Vararg{AbstractVector, N}) where {N}
     size(image) == map(length, axs) || throw(ArgumentError("the lengths of the axes must match the size of the array"))
     axes(image) == map(eachindex, axs) || throw(ArgumentError("the indices of the axes must match the indices of the array"))
-    all(evenly_increasing, axs) ||
+    # With axes of different types, `all(evenly_increasing, axs)` cannot be compiled with `juliac --trim=safe`.
+    all(map(evenly_increasing, axs)) ||
         throw(ArgumentError("the axes must be evenly spaced and increasing; reverse the image after drawing to flip an axis"))
     return nothing
 end
