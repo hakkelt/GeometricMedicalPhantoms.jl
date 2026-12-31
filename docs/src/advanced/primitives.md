@@ -129,7 +129,7 @@ nothing # hide
 
 ### Rotation Angles
 
-Rotations are specified using Euler angles in Z-Y-X order (phi, theta, psi).
+The angles `phi`, `theta` and `psi` turn the ellipsoid around the z, y and x axis. The rotation around the x axis comes first, and the one around the z axis last.
 
 ```@example primitives_setup
 # Demonstrate rotation angles

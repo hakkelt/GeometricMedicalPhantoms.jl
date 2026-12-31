@@ -26,7 +26,7 @@ savefig("torso_axial.png"); nothing # hide
 ![torso_axial.png](torso_axial.png)
 
 ```@example imports
-# Coronal slice showing front-to-back view
+# Coronal slice, seen from the front
 phantom_coronal = create_torso_phantom(256, 256, :coronal; slice_position=0.0)
 jim(phantom_coronal; title="Coronal Slice (Center)", yflip=false)
 savefig("torso_coronal.png"); nothing # hide
@@ -35,7 +35,7 @@ savefig("torso_coronal.png"); nothing # hide
 ![torso_coronal.png](torso_coronal.png)
 
 ```@example imports
-# Sagittal slice showing left-right view
+# Sagittal slice, seen from the side
 phantom_sagittal = create_torso_phantom(256, 256, :sagittal; slice_position=0.0)
 jim(phantom_sagittal; title="Sagittal Slice (Center)", yflip=false)
 savefig("torso_sagittal.png"); nothing # hide
@@ -99,7 +99,7 @@ nothing # hide
 
 ## Tissue Customization
 
-You can easy overwrite intensities of one or more organs while leaving the rest unchanged. Note that default intensities are chosen for high-contrast visuals and are not meant to represent specific physical parameters (like T1 or T2).
+You can easily overwrite intensities of one or more organs while leaving the rest unchanged. Note that default intensities are chosen for high-contrast visuals and are not meant to represent specific physical parameters (like T1 or T2).
 
 ```@example imports
 # Create custom tissue intensities
@@ -140,9 +140,9 @@ savefig("torso_lung_mask.png"); nothing # hide
 ![torso_lung_mask.png](torso_lung_mask.png)
 
 ```@example imports
-# Create mask for heart chambers
+# Create mask for the heart muscle
 heart_mask = create_torso_phantom(256, 256, :coronal; intensities=TorsoMask(heart=true))
-jim(heart_mask; title="Heart Mask (Coronal)", yflip=false)
+jim(heart_mask; title="Heart Muscle Mask (Coronal)", yflip=false)
 savefig("torso_heart_mask.png"); nothing # hide
 ```
 
@@ -150,7 +150,7 @@ savefig("torso_heart_mask.png"); nothing # hide
 
 ## Physiological Signal Integration
 
-The Torso phantom supports dynamic simulation of respiratory and cardiac motion via input signals specifying lung volumes and heart chamber volumes over time. This allows testing of motion-compensated reconstruction methods and acquisition strategies that are sensitive to physiological motion. This package includes utility functions to generate parametrized realistic respiratory and cardiac signals, which can be directly fed into the phantom generation process, but you can also use custom signals from real measurements or other sources.
+The Torso phantom supports dynamic simulation of respiratory and cardiac motion via input signals specifying lung volumes and heart chamber volumes over time. This allows testing of motion-compensated reconstruction methods and acquisition strategies that are sensitive to physiological motion. This package includes functions that generate simple respiratory and cardiac signals, which can be directly fed into the phantom generation process, but you can also use custom signals from real measurements or other sources.
 
 ### Respiratory Motion
 
@@ -158,25 +158,24 @@ The lungs expand and contract during breathing, changing the positions and volum
 
 #### Respiratory Physiology Model
 
-The respiratory model simulates breathing mechanics based on the following principles:
+- **Lung volume**: Quiet breathing moves about 0.5 L of air, and the total lung capacity is about 6 L. The phantom accepts lung volumes from 1.2 to 6.0 L. Other values are an error.
+- **Motion**: As the lungs expand, the diaphragm moves downward, and the chest gets wider and deeper. The heart, the vessels, the liver and the stomach move along.
+- **Respiratory rate**: Healthy adults take 12-20 breaths per minute at rest.
 
-- **Realistic lung volume range**: Humans typically breathe with tidal volumes of 0.5-1.0 L (quiet breathing) to 2-3 L (deep breathing). The total lung capacity is ~6 L. The phantom accepts lung volumes from 1.2 to 6.0 L, capturing from minimal to maximal inspiration. Other values are an error.
-- **Lung volume mechanics**: As the lungs expand, the diaphragm moves downward and the chest expands laterally. In the anterior-posterior view (coronal plane), this expansion is most visible. The phantom modulates both the size and position of lung structures based on the input volume signal.
-- **Signal timing**: Healthy adults breathe at rates of 12-20 breaths per minute at rest. During imaging, subjects are typically coached to breathe regularly, often at slower rates (8-15 breaths/min) to minimize motion artifacts.
-- **Validation**: The phantom's volume-to-geometry mapping is designed to be accurate within physiologically realistic bounds. Validation against the input respiratory signals confirms that measured phantom volumes match the prescribed input, within expected ranges for the numerical simulation.
+The lung volume measured in the images follows the input signal, see [Expected error bounds](@ref).
 
 #### Using Respiratory Signals
 
-`generate_respiratory_signal` generates a realistic respiratory signal. This creates a physiologically plausible breathing pattern with:
+[`generate_respiratory_signal`](@ref) generates a breathing pattern with:
 - Sinusoidal base waveform
 - Asymmetric inspiration/expiration
-- Amplitude modulation (breathing depth variation)
+- Slow variation of the breathing depth and the respiratory rate
 
 Parameters:
 - length of the signal in seconds
 - frames per second (temporal resolution)
 - `respiratory_rate`: Optional keyword, breaths per minute
-- `physiology`: Optional struct of `RespiratoryPhysiology` type to specify additional physiological parameters like tidal volume range, breath timing variability, and amplitude modulation characteristics.
+- `physiology`: Optional struct of `RespiratoryPhysiology` type with the volume range and the variability of the rate and the depth
 
 Output:
 - time vector
@@ -239,31 +238,22 @@ The heart undergoes complex motion during the cardiac cycle, with the four chamb
 
 #### Cardiac Physiology Model
 
-The cardiac motion model follows the physiological cardiac cycle:
+[`generate_cardiac_signals`](@ref) divides each heartbeat into two phases:
 
-- **Chamber volumes**: The four cardiac chambers (left ventricle, right ventricle, left atrium, right atrium) change volumes throughout the heartbeat. Typical values at rest:
-    - Left ventricle: ~120 mL at end-diastole (maximum filling), ~40-50 mL at end-systole (maximum contraction)
-    - Right ventricle: ~100-130 mL at end-diastole, ~30-40 mL at end-systole
-    - Atria: ~50-70 mL each during diastole, contracts during atrial kick
-- **Cardiac cycle timing**: At a heart rate of 72 bpm (1.2 Hz), each heartbeat lasts approximately 833 ms, divided into:
-    - **Atrial contraction (P-wave)**: ~100 ms
-    - **Isovolumetric contraction**: ~50 ms
-    - **Ventricular ejection (T-wave)**: ~300 ms
-    - **Isovolumetric relaxation**: ~80 ms
-    - **Ventricular filling**: ~300 ms
-- **Absolute volumes**: The phantom draws each chamber with the volume given in mL, whatever the other time points of the signal are. It accepts between 30 and 250 mL for the ventricles and between 10 and 100 mL for the atria. The static phantom has a heart with the mean volumes of the default signals: 77 mL (LV), 89 mL (RV) and 39 mL (LA and RA).
-- **Atrial kick**: The atria contract near the end of ventricular diastole, adding ~20-30% to ventricular filling. This is critical for cardiac output.
-- **Validation**: The phantom's chamber volumes follow the typical cardiac pressure-volume relationships and timing sequences. Validation confirms that measured phantom volumes match input cardiac signals within physiological ranges, confirming realistic motion patterns.
+- **Systole**, about 35 % of the cycle: the ventricles eject blood while the atria fill.
+- **Diastole**, the rest of the cycle: the ventricles fill while the atria empty. Near the end, the atria contract and give the ventricles a small additional filling, the atrial kick.
+
+By default, the left ventricle changes between 130 and 55 mL, the right ventricle between 140 and 65 mL, and the atria between 60 and about 25 mL. Phases with a constant ventricular volume, and the pressure in the chambers, are not part of the model.
+
+The phantom draws each chamber with the volume given in mL, whatever the other time points of the signal are. It accepts between 30 and 250 mL for the ventricles and between 10 and 100 mL for the atria. The static phantom has a heart with the mean volumes of the default signals: 77 mL (LV), 89 mL (RV) and 39 mL (LA and RA).
 
 #### Using Cardiac Signals
-
-`generate_cardiac_signals` creates realistic cardiac volume signals for the four chambers based on specified heart rate and duration.
 
 Arguments:
 - length of the signal in seconds (should allow for multiple heartbeats)
 - frames per second (temporal resolution)
 - `heart_rate`: Optional keyword, beats per minute
-- `physiology`: Optional struct of `CardiacPhysiology` type to specify additional parameters like stroke volume, ejection fraction, atrial contribution, and timing characteristics.
+- `physiology`: Optional struct of `CardiacPhysiology` type with the chamber volumes, the variability, and the shape of the curves
 
 Output:
 - t: time vector
@@ -284,7 +274,7 @@ duration_cardiac = 10.0  # seconds
 fs_cardiac = 24.0  # Hz
 heart_rate = 72.0  # beats per minute
 
-# Generate realistic chamber volumes
+# Generate the chamber volumes
 t_cardiac, cardiac_volumes = generate_cardiac_signals(duration_cardiac, fs_cardiac; heart_rate)
 
 # cardiac_volumes is a NamedTuple with fields: lv, rv, la, ra (volumes in mL)

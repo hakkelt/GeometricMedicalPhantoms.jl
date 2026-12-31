@@ -16,7 +16,7 @@ The phantom involves two primary geometric primitives:
 
 **Superellipsoid** defined by:
 ```math
-\left( \left| \frac{x - c_x}{R_x} \right|^{\epsilon_x} + \left| \frac{y - c_y}{R_y} \right|^{\epsilon_y} \right)^{\frac{\epsilon_z}{\epsilon_x}} + \left| \frac{z - c_z}{R_z} \right|^{\epsilon_z} \le 1
+\left| \frac{x - c_x}{R_x} \right|^{\epsilon_x} + \left| \frac{y - c_y}{R_y} \right|^{\epsilon_y} + \left| \frac{z - c_z}{R_z} \right|^{\epsilon_z} \le 1
 ```
 
 **Ellipsoid** (Special case of Superellipsoid with ``\epsilon = (2, 2, 2)``):
@@ -44,7 +44,7 @@ The default `TorsoIntensities` are:
 
 ## 3. Rendering Order and Overlap Behavior
 
-**CRITICAL:** The phantom is designed in a way that the order in which anatomical structures are drawn onto the phantom is essential. Later structures overwrite earlier ones at overlapping voxels.
+The order in which the structures are drawn matters. Later structures overwrite earlier ones at overlapping voxels.
 
 ### Rendering Algorithm
 
@@ -69,7 +69,7 @@ The phantom generation follows a two-phase rendering process:
 | 2 | Dynamic Torso | `draw_torso_dynamic_parts!(ctx, ...)` | Chest (upper/mid/lower), abdomen (upper/lower) | Respiratory: ``S_{body}``, ``y_{offset}`` |
 | 3 | Lungs | `draw_lungs!(ctx, ...)` | Left/right upper and lower lobes, diaphragm domes | Respiratory: scale, diaphragm displacement, ``R_{z,low}`` |
 | 4 | Heart Background | `draw_heart_background!(ctx, ...)` | Pericardium/outer heart envelope | Cardiac: ``k``; respiratory: ``y_{offset}`` |
-| 5 | Vessels | `draw_vessels!(ctx, ...)` | Aorta, pulmonary trunk + branches, superior vena cava | Static (no motion) |
+| 5 | Vessels | `draw_vessels!(ctx, ...)` | Aorta, pulmonary trunk + branches, superior vena cava | Respiratory: ``y_{offset}`` |
 | 6 | Heart Chambers | `draw_heart_chambers!(ctx, ...)` | LV/RV/LA/RA myocardium and blood cavities (20 components) | Cardiac: chamber scales, dynamic separation |
 | 7 | Ribs | `draw_ribs!(ctx, ...)` | Rib cage with curvature | Respiratory: body scales |
 | 8 | Stomach | `draw_stomach!(ctx, ...)` | Body and pyloric antrum | Respiratory: diaphragm displacement, visceral scaling |
@@ -295,7 +295,7 @@ The stomach is positioned in the left upper abdomen and moves with diaphragm mot
 
 ## 8. Major Vessels
 
-Major blood vessels are modeled as curved tubular structures using superellipsoids positioned along parameterized centerlines. All vessel structures use static positioning (no cardiac or respiratory motion).
+Major blood vessels are modeled as curved tubular structures using superellipsoids positioned along parameterized centerlines. The vessels move forward and back with the chest (``y_{offset}``), and their shapes do not change.
 
 ### Vessel Centerline Functions
 

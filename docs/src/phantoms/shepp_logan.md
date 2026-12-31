@@ -9,7 +9,7 @@ The original 2D phantom (Shepp & Logan, 1974) was designed as a synthetic test i
 - **Simplicity**: Easy to generate and understand
 - **Reproducibility**: Well-defined mathematical structure enables precise comparisons
 
-The MRI variant (Toft, 1996) adapted intensity values for nuclear magnetic resonance instead of X-ray attenuation, scaling to realistic MRI signal ranges [4]. Also in 1996, Caroline Jacobson suggested adding two extra ellipsoids to the 3D version to better match the original 2D design [5].
+Toft (1996) increased the contrast between the ellipses to make them easier to see [4]. This variant is common in MRI. Also in 1996, Caroline Jacobson suggested adding two extra ellipsoids to the 3D version to better match the original 2D design [5].
 
 GeometricMedicalPhantoms.jl implements Jacobson's version, but it differs from it by a **shift in z-axis** by 0.25. This adjustment makes the connection between the original 2D phantom and the 3D volume more intuitive by centering the axial slice that matches the 2D phantom.
 
@@ -26,7 +26,7 @@ GeometricMedicalPhantoms.jl implements Jacobson's version, but it differs from i
 
 ### Comparison with ImagePhantoms.jl
 
-Both the original 2D and Jacobson's version of the 3D Shepp-Logan phantom are available in the ImagePhantoms.jl package. For higher precision, one might prefer ImagePhantoms.jl, which samples the analytical definition in Fourier or Randon space directly. GeometricMedicalPhantoms.jl, however, provides more flexibility over geometry and intensity customization, and have been optimized for fast voxel-based rendering.
+Both the original 2D and Jacobson's version of the 3D Shepp-Logan phantom are available in the ImagePhantoms.jl package. For higher precision, one might prefer ImagePhantoms.jl, which samples the analytical definition in Fourier or Radon space directly. GeometricMedicalPhantoms.jl, however, provides more flexibility over geometry and intensity customization, and is optimized for fast voxel-based rendering.
 
 ## Basic Usage
 
@@ -50,7 +50,7 @@ savefig("shepp_logan_axial.png"); nothing # hide
 ![shepp_logan_axial.png](shepp_logan_axial.png)
 
 ```@example imports
-# Create coronal (front-to-back) slice
+# Create coronal slice, seen from the front
 phantom_coronal = create_shepp_logan_phantom(256, 256, :coronal)
 jim(phantom_coronal; title="Coronal View", clim=(0.95, 1.05), yflip=false)
 savefig("shepp_logan_coronal.png"); nothing # hide
@@ -59,7 +59,7 @@ savefig("shepp_logan_coronal.png"); nothing # hide
 ![shepp_logan_coronal.png](shepp_logan_coronal.png)
 
 ```@example imports
-# Create sagittal (left-right) slice
+# Create sagittal slice, seen from the side
 phantom_sagittal = create_shepp_logan_phantom(256, 256, :sagittal)
 jim(phantom_sagittal; title="Sagittal View", clim=(0.95, 1.05), yflip=false)
 savefig("shepp_logan_sagittal.png"); nothing # hide
@@ -86,10 +86,10 @@ using FileIO, ImageIO, ImageMagick
 
 # Create axial slices GIF (loop through z-axis)
 nx, ny, nz = size(phantom_3d)
-frames_axial = zeros(UInt8, nx, ny, nz)
+frames_axial = zeros(UInt8, ny, nx, nz)
 
 for i in 1:nz
-    slice = abs.(phantom_3d[:, :, i])
+    slice = reverse(phantom_3d[:, :, i]', dims=1) # the first dimension of the slice is horizontal
     frames_axial[:, :, i] = map(x -> UInt8(round((clamp(x, 0.95, 1.05) - 0.95) / 0.1 * 255)), slice)
 end
 
@@ -101,9 +101,9 @@ nothing # hide
 
 ```@example imports
 # Create coronal slices GIF (loop through y-axis)
-frames_coronal = zeros(UInt8, nx, nz, ny)
+frames_coronal = zeros(UInt8, nz, nx, ny)
 for i in 1:ny
-    slice = abs.(phantom_3d[:, i, :])
+    slice = reverse(phantom_3d[:, i, :]', dims=1) # the first dimension of the slice is horizontal
     frames_coronal[:, :, i] = map(x -> UInt8(round((clamp(x, 0.95, 1.05) - 0.95) / 0.1 * 255)), slice)
 end
 
@@ -115,9 +115,9 @@ nothing # hide
 
 ```@example imports
 # Create sagittal slices GIF (loop through x-axis)
-frames_sagittal = zeros(UInt8, ny, nz, nx)
+frames_sagittal = zeros(UInt8, nz, ny, nx)
 for i in 1:nx
-    slice = abs.(phantom_3d[i, :, :])
+    slice = reverse(phantom_3d[i, :, :]', dims=1) # the first dimension of the slice is horizontal
     frames_sagittal[:, :, i] = map(x -> UInt8(round((clamp(x, 0.95, 1.05) - 0.95) / 0.1 * 255)), slice)
 end
 
@@ -153,15 +153,13 @@ savefig("shepp_logan_mri.png"); nothing # hide
 
 ![shepp_logan_mri.png](shepp_logan_mri.png)
 
-The MRI version from Toft's PhD thesis (1996) provides intensity values suited for nuclear magnetic resonance imaging.
+These values from Toft's PhD thesis (1996) have a higher contrast and are common in MRI.
 
 ### Custom Intensities
 
 You can create custom intensity values:
 
 ```@example imports
-using GeometricMedicalPhantoms: SheppLoganIntensities
-
 # Create custom intensities with your own values
 custom_intensities = SheppLoganIntensities(
     skull=1.5,

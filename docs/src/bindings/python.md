@@ -182,11 +182,11 @@ from geometric_medical_phantoms import AXIS_AXIAL, AXIS_CORONAL, AXIS_SAGITTAL
 
 ## Full runnable example
 
-A complete demonstration script is provided at `lib/python/example.py`.  Run it
+A complete demonstration script is provided at `lib/python/examples/example.py`.  Run it
 after building the library:
 
 ```sh
-python lib/python/example.py lib/build/lib/libgeomphantoms.so
+python lib/python/examples/example.py lib/build/lib/libgeomphantoms.so
 ```
 
 It saves several PNG images to the working directory showcasing each phantom type
