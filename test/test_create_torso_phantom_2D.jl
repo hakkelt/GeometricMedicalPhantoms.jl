@@ -120,7 +120,7 @@ using GeometricMedicalPhantoms
             duration = 2.0
             fs = 12.0
             rr = 15.0
-            t, resp = generate_respiratory_signal(duration, fs, rr)
+            t, resp = generate_respiratory_signal(duration, fs; respiratory_rate = rr)
 
             phantom = create_torso_phantom(64, 64, :axial; respiratory_signal = resp)
             @test size(phantom) == (64, 64, length(resp))
@@ -135,7 +135,7 @@ using GeometricMedicalPhantoms
             duration = 2.0
             fs = 12.0
             hr = 70.0
-            t, vols = generate_cardiac_signals(duration, fs, hr)
+            t, vols = generate_cardiac_signals(duration, fs; heart_rate = hr)
 
             phantom = create_torso_phantom(64, 64, :axial; cardiac_volumes = vols)
             @test size(phantom) == (64, 64, length(vols.lv))
@@ -150,8 +150,8 @@ using GeometricMedicalPhantoms
             fs = 12.0
             rr = 15.0
             hr = 70.0
-            t_resp, resp = generate_respiratory_signal(duration, fs, rr)
-            t_card, vols = generate_cardiac_signals(duration, fs, hr)
+            t_resp, resp = generate_respiratory_signal(duration, fs; respiratory_rate = rr)
+            t_card, vols = generate_cardiac_signals(duration, fs; heart_rate = hr)
 
             phantom = create_torso_phantom(
                 64, 64, :axial; respiratory_signal = resp, cardiac_volumes = vols
@@ -204,67 +204,67 @@ using GeometricMedicalPhantoms
                 max(nz_2d_sagittal, nz_3d_sagittal) < 0.1
         end
 
-        @testset "2D phantom - TissueMask" begin
+        @testset "2D phantom - TorsoMask" begin
             # Test with lung mask
-            lung_mask = TissueMask(lung = true)
-            phantom_lung = create_torso_phantom(64, 64, :axial; ti = lung_mask)
+            lung_mask = TorsoMask(lung = true)
+            phantom_lung = create_torso_phantom(64, 64, :axial; intensities = lung_mask)
             @test phantom_lung isa BitArray
             @test size(phantom_lung) == (64, 64)
             @test any(phantom_lung)
 
             # Test with heart mask
-            heart_mask = TissueMask(heart = true)
-            phantom_heart = create_torso_phantom(64, 64, :coronal; ti = heart_mask)
+            heart_mask = TorsoMask(heart = true)
+            phantom_heart = create_torso_phantom(64, 64, :coronal; intensities = heart_mask)
             @test phantom_heart isa BitArray
             @test size(phantom_heart) == (64, 64)
             @test any(phantom_heart)
 
             # Test with body mask
-            body_mask = TissueMask(body = true)
-            phantom_body = create_torso_phantom(64, 64, :sagittal; ti = body_mask)
+            body_mask = TorsoMask(body = true)
+            phantom_body = create_torso_phantom(64, 64, :sagittal; intensities = body_mask)
             @test phantom_body isa BitArray
             @test size(phantom_body) == (64, 64)
             @test any(phantom_body)
 
             # Test with other tissue masks
-            vessels_mask = TissueMask(vessels_blood = true)
-            phantom_vessels = create_torso_phantom(64, 64, :axial; ti = vessels_mask)
+            vessels_mask = TorsoMask(vessels_blood = true)
+            phantom_vessels = create_torso_phantom(64, 64, :axial; intensities = vessels_mask)
             @test phantom_vessels isa BitArray
             @test size(phantom_vessels) == (64, 64)
 
-            bones_mask = TissueMask(bones = true)
-            phantom_bones = create_torso_phantom(64, 64, :axial; ti = bones_mask)
+            bones_mask = TorsoMask(bones = true)
+            phantom_bones = create_torso_phantom(64, 64, :axial; intensities = bones_mask)
             @test phantom_bones isa BitArray
             @test size(phantom_bones) == (64, 64)
 
-            liver_mask = TissueMask(liver = true)
-            phantom_liver = create_torso_phantom(64, 64, :axial; ti = liver_mask)
+            liver_mask = TorsoMask(liver = true)
+            phantom_liver = create_torso_phantom(64, 64, :axial; intensities = liver_mask)
             @test phantom_liver isa BitArray
             @test size(phantom_liver) == (64, 64)
 
-            stomach_mask = TissueMask(stomach = true)
-            phantom_stomach = create_torso_phantom(64, 64, :axial; ti = stomach_mask)
+            stomach_mask = TorsoMask(stomach = true)
+            phantom_stomach = create_torso_phantom(64, 64, :axial; intensities = stomach_mask)
             @test phantom_stomach isa BitArray
             @test size(phantom_stomach) == (64, 64)
 
             # Test cardiac chamber masks
-            lv_mask = TissueMask(lv_blood = true)
-            phantom_lv = create_torso_phantom(64, 64, :axial; ti = lv_mask)
+            lv_mask = TorsoMask(lv_blood = true)
+            phantom_lv = create_torso_phantom(64, 64, :axial; intensities = lv_mask)
             @test phantom_lv isa BitArray
             @test size(phantom_lv) == (64, 64)
 
-            rv_mask = TissueMask(rv_blood = true)
-            phantom_rv = create_torso_phantom(64, 64, :axial; ti = rv_mask)
+            rv_mask = TorsoMask(rv_blood = true)
+            phantom_rv = create_torso_phantom(64, 64, :axial; intensities = rv_mask)
             @test phantom_rv isa BitArray
             @test size(phantom_rv) == (64, 64)
 
-            la_mask = TissueMask(la_blood = true)
-            phantom_la = create_torso_phantom(64, 64, :axial; ti = la_mask)
+            la_mask = TorsoMask(la_blood = true)
+            phantom_la = create_torso_phantom(64, 64, :axial; intensities = la_mask)
             @test phantom_la isa BitArray
             @test size(phantom_la) == (64, 64)
 
-            ra_mask = TissueMask(ra_blood = true)
-            phantom_ra = create_torso_phantom(64, 64, :axial; ti = ra_mask)
+            ra_mask = TorsoMask(ra_blood = true)
+            phantom_ra = create_torso_phantom(64, 64, :axial; intensities = ra_mask)
             @test phantom_ra isa BitArray
             @test size(phantom_ra) == (64, 64)
         end
@@ -291,8 +291,8 @@ using GeometricMedicalPhantoms
         end
 
         @testset "2D phantom - Custom tissue intensities" begin
-            ti_custom = TissueIntensities(lung = 0.1, heart = 0.7, body = 0.3)
-            phantom = create_torso_phantom(64, 64, :axial; ti = ti_custom)
+            ti_custom = TorsoIntensities(lung = 0.1, heart = 0.7, body = 0.3)
+            phantom = create_torso_phantom(64, 64, :axial; intensities = ti_custom)
 
             unique_vals = unique(phantom[:])
             @test any(x -> abs(x - 0.1f0) < 1.0e-5, unique_vals)  # Lung
@@ -331,7 +331,7 @@ using GeometricMedicalPhantoms
 
         @testset "2D phantom - Contains tissue types" begin
             phantom = create_torso_phantom(96, 96, :axial)
-            ti = TissueIntensities()
+            ti = TorsoIntensities()
             unique_vals = Set(real(phantom[:]))
 
             # Check for major tissue types (some may not appear in all slices)
@@ -346,8 +346,8 @@ using GeometricMedicalPhantoms
             fs = 12.0
             rr = 15.0
             hr = 70.0
-            t_resp, resp = generate_respiratory_signal(duration, fs, rr)
-            t_card, vols = generate_cardiac_signals(duration, fs, hr)
+            t_resp, resp = generate_respiratory_signal(duration, fs; respiratory_rate = rr)
+            t_card, vols = generate_cardiac_signals(duration, fs; heart_rate = hr)
 
             # Test all three orientations with both motion types
             for axis in [:axial, :coronal, :sagittal]
@@ -368,7 +368,7 @@ using GeometricMedicalPhantoms
             # Create a 2D phantom
             phantom = create_torso_phantom(96, 96, :axial)
             frame = phantom
-            ti = TissueIntensities()
+            ti = TorsoIntensities()
 
             # Test count_voxels with single intensity
             lung_count = count_voxels(frame, ti.lung)
@@ -395,7 +395,7 @@ using GeometricMedicalPhantoms
             @test lung_vol_range isa Float64
 
             # Test with custom tolerance
-            lung_vol_tol = calculate_volume(frame, ti.lung, fov_2d; tolerance = 1.0e-3)
+            lung_vol_tol = calculate_volume(frame, ti.lung, fov_2d; atol = 1.0e-3)
             @test lung_vol_tol >= 0.0
         end
     end  # Integration Tests

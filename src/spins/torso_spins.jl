@@ -34,8 +34,8 @@ their spin density varies.
 
 # Example
 ```julia
-t, resp = generate_respiratory_signal(5.0, 50.0, 15.0)
-_, volumes = generate_cardiac_signals(5.0, 50.0, 70.0)
+t, resp = generate_respiratory_signal(5.0, 50.0; respiratory_rate = 15.0)
+_, volumes = generate_cardiac_signals(5.0, 50.0; heart_rate = 70.0)
 spins = torso_spins(64, 64, 64; respiratory_signal = resp, cardiac_volumes = volumes, time = t)
 ```
 """
@@ -55,7 +55,7 @@ function torso_spins(
     reference_volume = sum(extrema(lung_volume)) / 2
     unit_scales = cardiac_scales((1.0, 1.0, 1.0, 1.0))
     # The intensity of each tissue is its index.
-    ids = TissueIntensities((1.0:fieldcount(TissueIntensities))...)
+    ids = TorsoIntensities((1.0:fieldcount(TorsoIntensities))...)
     owner, tissue = shape_owners(axes_cm, TORSO_SCALE_CM) do ctx
         draw_torso_shapes!(ctx, reference_volume, unit_scales, ids)
     end
@@ -132,7 +132,7 @@ function store_displacement!(fields::NTuple{3, Matrix{T}}, k::Int, u::Matrix{Flo
 end
 
 # Same drawing order as `create_torso_phantom`: the static bones cover everything else.
-function draw_torso_shapes!(ctx, lung_volume::Float64, scales::CardiacScales, ti::TissueIntensities)
+function draw_torso_shapes!(ctx, lung_volume::Float64, scales::CardiacScales, ti::TorsoIntensities)
     draw_torso_static_shapes!(ctx, ti)
     draw_dynamic_shapes!(ctx, motion_parameters(lung_volume, scales), ti)
     draw_static_bones!(ctx, get_intensity(ti, :bones))
@@ -141,6 +141,6 @@ end
 
 function torso_poses(lung_volume::Float64, scales::CardiacScales)
     ctx = PoseContext(ShapePose[])
-    draw_torso_shapes!(ctx, lung_volume, scales, TissueIntensities())
+    draw_torso_shapes!(ctx, lung_volume, scales, TorsoIntensities())
     return ctx.poses
 end

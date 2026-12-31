@@ -43,40 +43,42 @@ using GeometricMedicalPhantoms
     end
 
     @testset "Signal generators" begin
-        for generate in (generate_respiratory_signal, generate_cardiac_signals)
+        for (generate, rate) in ((generate_respiratory_signal, :respiratory_rate), (generate_cardiac_signals, :heart_rate))
             for value in (0.0, -1.0, NaN, Inf)
-                @test_throws "duration must be positive" generate(value, 10.0, 60.0)
-                @test_throws "fs must be positive" generate(10.0, value, 60.0)
-                @test_throws "rate" generate(10.0, 10.0, value)
+                @test_throws "duration must be positive" generate(value, 10.0)
+                @test_throws "fs must be positive" generate(10.0, value)
+                @test_throws string(rate, " must be") generate(10.0, 10.0; rate => value)
             end
-            @test_throws "at least one sample" generate(0.05, 10.0, 60.0)
-            t, _ = generate(0.1, 10.0, 60.0)
+            @test_throws "at least one sample" generate(0.05, 10.0)
+            t, _ = generate(0.1, 10.0)
             @test t isa Vector{Float64}
             @test t == [0.0]
         end
-        _, single = generate_respiratory_signal(1.0, 1.0, 15.0)
+        _, single = generate_respiratory_signal(1.0, 1.0; respiratory_rate = 15.0)
         @test single ≈ [2.7]
-        @test_throws "minL <= maxL" generate_respiratory_signal(; physiology = RespiratoryPhysiology(minL = 4.0))
-        @test_throws "chamber volumes" generate_cardiac_signals(; physiology = CardiacPhysiology(lv_esv = 200.0))
-        @test_throws "chamber volumes" generate_cardiac_signals(; physiology = CardiacPhysiology(la_min = 0.0))
-        @test_throws "s_frac_base" generate_cardiac_signals(; physiology = CardiacPhysiology(s_frac_base = 1.0))
+        @test_throws "min_volume <= max_volume" RespiratoryPhysiology(min_volume = 4.0)
+        @test_throws "chamber volumes" CardiacPhysiology(lv_esv = 200.0)
+        @test_throws "chamber volumes" CardiacPhysiology(la_min = 0.0)
+        @test_throws "s_frac_base" CardiacPhysiology(s_frac_base = 1.0)
     end
 
     @testset "Tubes" begin
-        for (tg, message) in (
-                (TubesGeometry(outer_radius = 0), "outer_radius and outer_height"),
-                (TubesGeometry(outer_height = Inf), "outer_radius and outer_height"),
-                (TubesGeometry(tubes_height_fraction = 1.1), "tubes_height_fraction"),
-                (TubesGeometry(tube_wall_thickness = -0.01), "must not be negative"),
-                (TubesGeometry(gap_fraction = NaN), "must not be negative"),
-                (TubesGeometry(gap_fraction = 2), "leaves no room"),
+        for (parameters, message) in (
+                ((; outer_radius = 0), "outer_radius and outer_height"),
+                ((; outer_height = Inf), "outer_radius and outer_height"),
+                ((; tubes_height_fraction = 1.1), "tubes_height_fraction"),
+                ((; tube_wall_thickness = -0.01), "must not be negative"),
+                ((; gap_fraction = NaN), "must not be negative"),
             )
-            @test_throws message create_tubes_phantom(8, 8, 8; tg)
-            @test_throws message create_tubes_phantom(8, 8, :axial; tg)
-            @test_throws message tubes_spins(8, 8, 8; tg)
+            @test_throws message TubesGeometry(; parameters...)
         end
-        @test_throws "at least one element" create_tubes_phantom(8, 8, 8; ti = TubesIntensities(tube_fillings = Float64[]))
-        @test_throws "vector of intensities is empty" create_tubes_phantom(8, 8, 8; ti = TubesIntensities{Float64}[])
+        geometry = TubesGeometry(gap_fraction = 2)
+        for create in (create_tubes_phantom, tubes_spins)
+            @test_throws "leaves no room" create(8, 8, 8; geometry)
+        end
+        @test_throws "leaves no room" create_tubes_phantom(8, 8, :axial; geometry)
+        @test_throws "at least one element" create_tubes_phantom(8, 8, 8; intensities = TubesIntensities(tube_fillings = Float64[]))
+        @test_throws "vector of intensities is empty" create_tubes_phantom(8, 8, 8; intensities = TubesIntensities{Float64}[])
     end
 
     @testset "Axes of the drawing functions" begin
@@ -93,6 +95,32 @@ using GeometricMedicalPhantoms
             for image in (zeros(7, 8), zeros(8, 7))
                 @test_throws "lengths of the axes" draw!(image, ax, ax, 0.0, shape)
             end
+        end
+    end
+
+    @testset "Spins" begin
+        dx, t = zeros(2, 3), [0.0, 1.0]
+        motion = SpinMotion(dx, dx, dx, t, t)
+        @test motion isa SpinMotion{Float64}
+        @test_throws "same size" SpinMotion(dx, zeros(2, 2), dx, t, t)
+        @test_throws "same length" SpinMotion(dx, dx, dx, t, [0.0])
+
+        spins = SpinPhantom(t, t, t, [1, 2], [:a, :b], [motion])
+        @test spins isa SpinPhantom{Float64}
+        @test length(spins) == 2
+        @test_throws "every spin" SpinPhantom(t, [0.0], t, [1, 2], [:a, :b], [motion])
+        @test_throws "indices of tissue_names" SpinPhantom(t, t, t, [1, 3], [:a, :b], [motion])
+        @test_throws "one row" SpinPhantom([0.0], [0.0], [0.0], [1], [:a], [motion])
+    end
+
+    @testset "Integer sizes" begin
+        n = Int32(8)
+        for create in creators
+            @test create(n, 8, n) == create(8, 8, 8)
+            @test create(n, n, :coronal) == create(8, 8, :coronal)
+        end
+        for create in (torso_spins, shepp_logan_spins, tubes_spins)
+            @test create(n, n, n).x == create(8, 8, 8).x
         end
     end
 end

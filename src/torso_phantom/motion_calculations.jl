@@ -168,7 +168,7 @@ end
 Type-stable dynamic shape drawing: calls each `draw_*!` function in order.
 No tuple assembly or splatting — each anatomical group is drawn directly.
 """
-function draw_dynamic_shapes!(ctx, motion_params::NamedTuple, ti::TissueIntensities)
+function draw_dynamic_shapes!(ctx, motion_params::NamedTuple, ti::TorsoIntensities)
     draw_torso_dynamic_parts!(ctx, motion_params.body_scale, motion_params.y_offset, ti)
     draw_lungs!(
         ctx, motion_params.scale, motion_params.diaphragm_up,

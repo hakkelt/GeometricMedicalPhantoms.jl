@@ -1,5 +1,5 @@
 """
-    TissueIntensities(; lung=0.08, heart=0.65, ...)
+    TorsoIntensities(; lung=0.08, heart=0.65, ...)
 
 Intensities of the tissues in the torso phantom.
 
@@ -16,7 +16,7 @@ Intensities of the tissues in the torso phantom.
 - `la_blood`: Blood in the left atrium (default: 0.97)
 - `ra_blood`: Blood in the right atrium (default: 0.96)
 """
-Base.@kwdef struct TissueIntensities{T <: Number}
+Base.@kwdef struct TorsoIntensities{T <: Number}
     lung::T = 0.08
     heart::T = 0.65
     vessels_blood::T = 1.0
@@ -30,23 +30,23 @@ Base.@kwdef struct TissueIntensities{T <: Number}
     ra_blood::T = 0.96
 end
 
-TissueIntensities(values::Vararg{Number, 11}) = TissueIntensities{common_type(values...)}(values...)
+TorsoIntensities(values::Vararg{Number, 11}) = TorsoIntensities{common_type(values...)}(values...)
 
-TissueIntensities{Bool}(; kwargs...) = mask_from_keywords(TissueIntensities{Bool}, values(kwargs))
+TorsoIntensities{Bool}(; kwargs...) = mask_from_keywords(TorsoIntensities{Bool}, values(kwargs))
 
 """
-    TissueMask(; kwargs...)
+    TorsoMask(; kwargs...)
 
-Select tissues of the torso phantom, with the names of the fields of [`TissueIntensities`](@ref) as keywords. No
+Select tissues of the torso phantom, with the names of the fields of [`TorsoIntensities`](@ref) as keywords. No
 tissue is selected by default. With the result in place of the intensities, [`create_torso_phantom`](@ref) returns
 a mask that is `true` in the selected tissues.
 
 # Example
 ```julia
-lung_mask = TissueMask(lung=true)
-blood_mask = TissueMask(lv_blood=true, rv_blood=true, la_blood=true, ra_blood=true, vessels_blood=true)
+lung_mask = TorsoMask(lung=true)
+blood_mask = TorsoMask(lv_blood=true, rv_blood=true, la_blood=true, ra_blood=true, vessels_blood=true)
 ```
 """
-TissueMask(; kwargs...) = TissueIntensities{Bool}(; kwargs...)
+TorsoMask(; kwargs...) = TorsoIntensities{Bool}(; kwargs...)
 
-@inline get_intensity(ti::TissueIntensities, field::Symbol) = MaskingIntensityValue(getfield(ti, field))
+@inline get_intensity(ti::TorsoIntensities, field::Symbol) = MaskingIntensityValue(getfield(ti, field))

@@ -49,7 +49,7 @@ function tissue_at(shapes, p)
     return isnothing(k) ? 0 : Int(shapes[k].intensity.value)
 end
 
-const TORSO_IDS = TissueIntensities((1.0:11.0)...)
+const TORSO_IDS = TorsoIntensities((1.0:11.0)...)
 
 @testset "Spin phantoms" begin
     @testset "Tissue properties" begin
@@ -60,7 +60,7 @@ const TORSO_IDS = TissueIntensities((1.0:11.0)...)
         @test_throws "shift_ppm must be finite" TissueProperties(ρ = 1, T1 = 1, T2 = 0.1, shift_ppm = NaN)
         others = (name => p for name in fieldnames(TorsoTissueProperties) if name != :liver)
         @test_throws "liver" TorsoTissueProperties(; others...)
-        @test fieldnames(TorsoTissueProperties) == fieldnames(TissueIntensities)
+        @test fieldnames(TorsoTissueProperties) == fieldnames(TorsoIntensities)
         @test fieldnames(SheppLoganTissueProperties) == fieldnames(SheppLoganIntensities)
     end
 
@@ -70,11 +70,11 @@ const TORSO_IDS = TissueIntensities((1.0:11.0)...)
         @test spins isa SpinPhantom{Float32}
         @test isempty(spins.motion)
         @test occursin("$(length(spins)) spins", repr(spins))
-        @test tissue_map(spins, dims, fov) == create_torso_phantom(dims...; fov, ti = TORSO_IDS)
+        @test tissue_map(spins, dims, fov) == create_torso_phantom(dims...; fov, intensities = TORSO_IDS)
 
         fov = (20.0, 20.0, 20.0)
         powers = SheppLoganIntensities((2.0 .^ (0:11))...)
-        rendered = round.(Int, create_shepp_logan_phantom(dims...; fov, ti = powers, eltype = Float64))
+        rendered = round.(Int, create_shepp_logan_phantom(dims...; fov, intensities = powers, eltype = Float64))
         topmost = map(v -> v == 0 ? 0 : ndigits(v; base = 2), rendered)
         spins = shepp_logan_spins(dims...; fov, eltype = Float64)
         @test spins isa SpinPhantom{Float64}
@@ -82,7 +82,7 @@ const TORSO_IDS = TissueIntensities((1.0:11.0)...)
 
         fov = (10.0, 10.0, 10.0)
         ids = TubesIntensities(outer_cylinder = 1.0, tube_wall = 2.0, tube_fillings = [3.0, 4.0, 5.0])
-        rendered = create_tubes_phantom(dims...; fov, ti = ids)
+        rendered = create_tubes_phantom(dims...; fov, intensities = ids)
         spins = tubes_spins(dims...; fov, n_tubes = 3)
         @test spins.tissue_names == [:outer_cylinder, :tube_wall, :tube_filling_1, :tube_filling_2, :tube_filling_3]
         @test tissue_map(spins, dims, fov) == rendered
@@ -99,8 +99,8 @@ const TORSO_IDS = TissueIntensities((1.0:11.0)...)
         @test length(tubes_spins(16, 16, 2; fov = (10, 10, 1), center = (0, 0, 4.3))) == 0
     end
 
-    t, resp = generate_respiratory_signal(4.0, 25.0, 15.0)
-    _, volumes = generate_cardiac_signals(4.0, 25.0, 70.0)
+    t, resp = generate_respiratory_signal(4.0, 25.0; respiratory_rate = 15.0)
+    _, volumes = generate_cardiac_signals(4.0, 25.0; heart_rate = 70.0)
     n = 64
 
     @testset "Moving spins follow the rendered phantom" begin

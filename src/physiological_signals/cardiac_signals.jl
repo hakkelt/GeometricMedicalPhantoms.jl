@@ -32,7 +32,7 @@ Create with keyword overrides and pass as `physiology` to `generate_cardiac_sign
 # Example
 ```julia
 phys = CardiacPhysiology(lv_edv=130.0, lv_esv=55.0, rv_edv=140.0, rv_esv=65.0)
-t, vols = generate_cardiac_signals(10.0, 500.0, 70.0; physiology=phys)
+t, vols = generate_cardiac_signals(10.0, 500.0; heart_rate = 70.0, physiology=phys)
 ```
 """
 Base.@kwdef struct CardiacPhysiology
@@ -77,26 +77,29 @@ Base.@kwdef struct CardiacPhysiology
     ra_contr_amp_frac::Float64 = 0.12
     ra_contr_center::Float64 = 0.95
     ra_contr_width::Float64 = 0.03
+    CardiacPhysiology(args...) = check_parameters(new(args...))
 end
 
-function check_physiology(p::CardiacPhysiology)
+function check_parameters(p::CardiacPhysiology)
     ranges = ((p.lv_esv, p.lv_edv), (p.rv_esv, p.rv_edv), (p.la_min, p.la_max), (p.ra_min, p.ra_max))
     all(((low, high),) -> 0 < low <= high < Inf, ranges) || throw(
         ArgumentError("the chamber volumes must be positive, and the smallest volume must not exceed the largest")
     )
     0 < p.s_frac_base < 1 || throw(ArgumentError("s_frac_base must be between 0 and 1"))
-    return nothing
+    return p
 end
 
 """
-    generate_cardiac_signals(duration=10.0, fs=500.0, hr=70.0; physiology::CardiacPhysiology=CardiacPhysiology()) -> (Vector{Float64}, NamedTuple)
+    generate_cardiac_signals(duration=10.0, fs=50.0; heart_rate=70.0, physiology::CardiacPhysiology=CardiacPhysiology()) -> (Vector{Float64}, NamedTuple)
 
 Simulate cardiac chamber volumes (mL) for left/right ventricles and atria.
 
 # Arguments
-- `duration::Float64=10.0`: Duration of signal in seconds
-- `fs::Float64=500.0`: Sampling frequency in Hz
-- `hr::Float64=70.0`: Heart rate in beats per minute
+- `duration::Real=10.0`: Duration of signal in seconds
+- `fs::Real=50.0`: Sampling frequency in Hz
+
+# Keywords
+- `heart_rate::Real=70.0`: Beats per minute
 - `physiology::CardiacPhysiology=CardiacPhysiology()`: Optional physiology constants
 
 # Returns
@@ -110,20 +113,19 @@ Simulate cardiac chamber volumes (mL) for left/right ventricles and atria.
 
 # Example
 ```julia
-t, vols = generate_cardiac_signals(10.0, 500.0, 70.0)
+t, vols = generate_cardiac_signals(10.0, 500.0; heart_rate = 70.0)
 # vols.lv, vols.rv, vols.la, vols.ra are in mL
 ```
 """
 function generate_cardiac_signals(
-        duration = 10.0, fs = 500.0, hr::Real = 70.0;
-        physiology::CardiacPhysiology = CardiacPhysiology()
+        duration = 10.0, fs = 50.0;
+        heart_rate::Real = 70.0, physiology::CardiacPhysiology = CardiacPhysiology()
     )
     t = collect(signal_times(duration, fs))
-    isfinite(hr) && hr > 0 || throw(ArgumentError("the heart rate hr must be positive and finite"))
-    check_physiology(physiology)
+    isfinite(heart_rate) && heart_rate > 0 || throw(ArgumentError("heart_rate must be positive and finite"))
 
     # Heart rate in Hz and cycle period
-    hr_hz = hr / 60.0
+    hr_hz = heart_rate / 60.0
     T = 1.0 / hr_hz
     # Slight variation in heart rate over time
     t_var = t .+ physiology.hr_var_amp .* sin.(2π .* physiology.hr_var_freq .* t)

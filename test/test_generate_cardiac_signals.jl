@@ -13,7 +13,7 @@ end
         fs = 500.0
         hr = 70.0
 
-        t, vols = generate_cardiac_signals(duration, fs, hr)
+        t, vols = generate_cardiac_signals(duration, fs; heart_rate = hr)
 
         expected_length = Int(duration * fs)
         @test length(t) == expected_length
@@ -35,7 +35,7 @@ end
         fs = 500.0
         hr = 60.0  # 60 beats per minute
 
-        t, vols = generate_cardiac_signals(duration, fs, hr)
+        t, vols = generate_cardiac_signals(duration, fs; heart_rate = hr)
 
         # Count number of peaks in LV (ventricle should have clear systole/diastole cycles)
         num_peaks = count_peaks(vols.lv)
@@ -54,7 +54,7 @@ end
 
         # Test with default physiology
         phys_default = CardiacPhysiology()
-        t, vols = generate_cardiac_signals(duration, fs, hr; physiology = phys_default)
+        t, vols = generate_cardiac_signals(duration, fs; heart_rate = hr, physiology = phys_default)
 
         # Left ventricle should range between ESV and EDV
         @test minimum(vols.lv) >= phys_default.lv_esv - 10  # tolerance for baseline wander
@@ -79,7 +79,7 @@ end
             la_min = 25.0, la_max = 70.0,
             ra_min = 25.0, ra_max = 70.0
         )
-        t2, vols2 = generate_cardiac_signals(duration, fs, hr; physiology = phys_custom)
+        t2, vols2 = generate_cardiac_signals(duration, fs; heart_rate = hr, physiology = phys_custom)
 
         @test minimum(vols2.lv) >= phys_custom.lv_esv - 10
         @test maximum(vols2.lv) <= phys_custom.lv_edv + 10
@@ -97,11 +97,11 @@ end
 
         # Test slow heart rate
         hr_slow = 50.0
-        t_slow, vols_slow = generate_cardiac_signals(duration, fs, hr_slow)
+        t_slow, vols_slow = generate_cardiac_signals(duration, fs; heart_rate = hr_slow)
 
         # Test fast heart rate
         hr_fast = 100.0
-        t_fast, vols_fast = generate_cardiac_signals(duration, fs, hr_fast)
+        t_fast, vols_fast = generate_cardiac_signals(duration, fs; heart_rate = hr_fast)
 
         # Both should have same length based on duration and fs
         @test length(vols_slow.lv) == length(vols_fast.lv)
@@ -118,7 +118,7 @@ end
         fs = 500.0
         hr = 70.0
 
-        t, vols = generate_cardiac_signals(duration, fs, hr)
+        t, vols = generate_cardiac_signals(duration, fs; heart_rate = hr)
 
         # All signals should be continuous (no NaN or Inf)
         @test all(isfinite.(vols.lv))
@@ -146,7 +146,7 @@ end
         fs = 500.0
         hr = 70.0
 
-        t, vols = generate_cardiac_signals(duration, fs, hr)
+        t, vols = generate_cardiac_signals(duration, fs; heart_rate = hr)
 
         # Ventricles and atria should be roughly in opposite phase
         # When ventricles are filling (diastole, high volume),
@@ -172,7 +172,7 @@ end
     @testset "Default arguments" begin
         # Should work with all defaults
         t, vols = generate_cardiac_signals()
-        @test length(t) == 10.0 * 500.0
+        @test t == generate_respiratory_signal()[1]
         @test all(isfinite.(vols.lv))
         @test all(isfinite.(vols.rv))
         @test all(isfinite.(vols.la))
@@ -184,7 +184,7 @@ end
         fs = 500.0
         hr = 70.0
 
-        t_default, vols_default = generate_cardiac_signals(duration, fs, hr)
+        t_default, vols_default = generate_cardiac_signals(duration, fs; heart_rate = hr)
         phys_shaped = CardiacPhysiology(
             s_frac_mod_amp = 0.0,
             lv_filling_power = 1.4,
@@ -194,7 +194,7 @@ end
             atrial_phase_shift = 0.0,
             atrial_bw_coupling = 0.3,
         )
-        t_shaped, vols_shaped = generate_cardiac_signals(duration, fs, hr; physiology = phys_shaped)
+        t_shaped, vols_shaped = generate_cardiac_signals(duration, fs; heart_rate = hr, physiology = phys_shaped)
 
         @test t_default == t_shaped
         @test !isapprox(std(vols_default.lv), std(vols_shaped.lv), rtol = 1.0e-3)

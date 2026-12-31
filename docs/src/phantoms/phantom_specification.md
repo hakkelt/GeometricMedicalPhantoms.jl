@@ -18,7 +18,7 @@ The phantom involves two primary geometric primitives:
 
 ## 2. Default Tissue Parameters
 
-The default `TissueIntensities` are:
+The default `TorsoIntensities` are:
 
 | Tissue | Intensity Value |
 |--------|----------------|
@@ -416,15 +416,15 @@ W(t) = \sin(\theta(t)) + A_{asym} \sin(2\theta(t))
 ```math
 \begin{aligned}
 S_{norm} &= \frac{S_{raw}(t) - \min(S_{raw})}{\max(S_{raw}) - \min(S_{raw})} \\
-S_{resp}(t) &= physiology.minL .+ (physiology.maxL - physiology.minL) .* S_{norm}
+S_{resp}(t) &= physiology.min_volume .+ (physiology.max_volume - physiology.min_volume) .* S_{norm}
 \end{aligned}
 ```
 
-where `physiology` refers to the respiratory signal generation parameters defined, defaulting to `minL = 1.2` and `maxL = 6.0` Liters. For more details, see [API Reference](../api.md).
+where `physiology` refers to the respiratory signal generation parameters defined, defaulting to `min_volume = 2.4` and `max_volume = 3.0` Liters. For more details, see [API Reference](../api.md).
 
 ### Cardiac Signals
 
-The function `generate_cardiac_signals(duration, fs, HR; physiology=CardiacPhysiology())` generates chamber-volume time series for LV, RV, LA, and RA (mL).
+The function `generate_cardiac_signals(duration, fs; heart_rate = HR, physiology=CardiacPhysiology())` generates chamber-volume time series for LV, RV, LA, and RA (mL).
 
 Given sampling frequency ``f_s`` and duration ``D``, the time axis is:
 ```math

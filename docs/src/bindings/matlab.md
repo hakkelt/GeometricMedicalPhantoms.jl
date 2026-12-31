@@ -165,8 +165,8 @@ Returns a struct with the following fields (all `double`):
 
 | Field | Default | Description |
 |---|---|---|
-| `minL` | 2.4 | Minimum lung volume (L) |
-| `maxL` | 3.0 | Maximum lung volume (L) |
+| `min_volume` | 2.4 | Minimum lung volume (L) |
+| `max_volume` | 3.0 | Maximum lung volume (L) |
 | `asym_amp` | 0.2 | Asymmetry harmonic amplitude (fraction) |
 | `amp_mod_amp` | 0.15 | Amplitude modulation amplitude (fraction) |
 | `amp_mod_freq` | 0.05 | Amplitude modulation frequency (Hz) |
@@ -218,7 +218,7 @@ Returns a struct with the following fields (all `double`):
 | `ra_contr_center` | 0.95 | RA contraction centre |
 | `ra_contr_width` | 0.03 | RA contraction width |
 
-#### `ti = lib.tissueIntensitiesDefault()`
+#### `ti = lib.torsoIntensitiesDefault()`
 
 Returns a struct for the torso phantom with the following fields:
 
@@ -357,7 +357,7 @@ Creates a 3-D (static) or 4-D (dynamic) torso phantom.
 
 | Name–value pair | Default | Description |
 |---|---|---|
-| `'tissue'` | `tissueIntensitiesDefault()` | Tissue intensities struct |
+| `'intensities'` | `torsoIntensitiesDefault()` | Tissue intensities struct |
 | `'mask'` | `[]` | See [Masks](#Masks) |
 | `'resp_signal'` | `[]` | Respiratory signal vector (L); sets number of frames |
 | `'cardiac_lv'` | `[]` | LV volume signal (mL) |

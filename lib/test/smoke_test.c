@@ -184,8 +184,8 @@ int main(void)
         float *buf = (float *)malloc((size_t)nx * ny * nz * sizeof(float));
         if (!buf) { fputs("malloc failed\n", stderr); return 1; }
 
-        GmpTissueIntensities ti;
-        gmp_tissue_intensities_default(&ti);
+        GmpTorsoIntensities ti;
+        gmp_torso_intensities_default(&ti);
 
         ret = gmp_create_torso_phantom_3d(nx, ny, nz, 0,
                                           NULL, NULL, NULL, NULL, NULL,
@@ -237,9 +237,9 @@ int main(void)
         const double resp[FRAMES] = {2.4, 3.0};
 
         /* A mask selects the voxels that have the intensity of the part. */
-        GmpTissueIntensities tissue;
-        gmp_tissue_intensities_default(&tissue);
-        GmpTissueMask lung = {0};
+        GmpTorsoIntensities tissue;
+        gmp_torso_intensities_default(&tissue);
+        GmpTorsoMask lung = {0};
         lung.lung = true;
         CHECK(gmp_create_torso_phantom_3d(NX, NY, NZ, FRAMES, resp, NULL, NULL, NULL, NULL, &tissue, image),
               "create_torso_phantom_3d");

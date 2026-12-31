@@ -1,7 +1,7 @@
 module GeometricMedicalPhantomsLib
 
 using GeometricMedicalPhantoms
-using GeometricMedicalPhantoms: DEFAULT_TORSO_FOV_CM, draw_3D_torso_phantom!, precompute_cardiac_scales,
+using GeometricMedicalPhantoms: DEFAULT_TORSO_FOV_CM, check_parameters, draw_3D_torso_phantom!, precompute_cardiac_scales,
     setup_and_validate_motion_signals, signal_times
 using ThreadingUtilities: ThreadTask
 
@@ -16,16 +16,16 @@ using ThreadingUtilities: ThreadTask
 
 const GmpRespiratoryPhysiology = RespiratoryPhysiology
 const GmpCardiacPhysiology = CardiacPhysiology
-const GmpTissueIntensities = TissueIntensities{Float64}
+const GmpTorsoIntensities = TorsoIntensities{Float64}
 const GmpTubesGeometry = TubesGeometry
 const GmpSheppLoganIntensities = SheppLoganIntensities{Float64}
-const GmpTissueMask = TissueIntensities{Bool}
+const GmpTorsoMask = TorsoIntensities{Bool}
 const GmpSheppLoganMask = SheppLoganIntensities{Bool}
 
-for S in (GmpRespiratoryPhysiology, GmpCardiacPhysiology, GmpTissueIntensities, GmpTubesGeometry, GmpSheppLoganIntensities)
+for S in (GmpRespiratoryPhysiology, GmpCardiacPhysiology, GmpTorsoIntensities, GmpTubesGeometry, GmpSheppLoganIntensities)
     all(==(Cdouble), fieldtypes(S)) || error("$S has fields that are not Float64")
 end
-for S in (GmpTissueMask, GmpSheppLoganMask)
+for S in (GmpTorsoMask, GmpSheppLoganMask)
     all(==(Bool), fieldtypes(S)) || error("$S has fields that are not Bool")
 end
 
@@ -57,11 +57,14 @@ end
 
 load_or(ptr::Ptr, default) = ptr == C_NULL ? default : load_struct(ptr)
 
+# Loading a struct does not call its constructor, so the values need an extra check.
+load_checked(ptr::Ptr, default) = check_parameters(load_or(ptr, default))
+
 # Intensities have defaults, and masks are required.
 load_parts(ptr::Ptr{GmpSheppLoganIntensities}) = load_or(ptr, CTSheppLoganIntensities())
 load_parts(ptr::Ptr{GmpTubesIntensities}) = load_or(ptr, TubesIntensities())
-load_parts(ptr::Ptr{GmpTissueIntensities}) = load_or(ptr, TissueIntensities())
-function load_parts(ptr::Ptr{<:Union{GmpSheppLoganMask, GmpTubesMask, GmpTissueMask}})
+load_parts(ptr::Ptr{GmpTorsoIntensities}) = load_or(ptr, TorsoIntensities())
+function load_parts(ptr::Ptr{<:Union{GmpSheppLoganMask, GmpTubesMask, GmpTorsoMask}})
     ptr == C_NULL && throw(ArgumentError("the mask is required"))
     return load_struct(ptr)
 end
@@ -151,8 +154,8 @@ Base.@ccallable function gmp_cardiac_physiology_default(out::Ptr{GmpCardiacPhysi
     return nothing
 end
 
-Base.@ccallable function gmp_tissue_intensities_default(out::Ptr{GmpTissueIntensities})::Cvoid
-    unsafe_store!(out, TissueIntensities())
+Base.@ccallable function gmp_torso_intensities_default(out::Ptr{GmpTorsoIntensities})::Cvoid
+    unsafe_store!(out, TorsoIntensities())
     return nothing
 end
 
@@ -219,8 +222,8 @@ Base.@ccallable function gmp_generate_respiratory_signal(
         n::Cint,
     )::Cint
     return guard() do
-        phys = load_or(phys_ptr, RespiratoryPhysiology())
-        t, sig = generate_respiratory_signal(Float64(duration), Float64(fs), Float64(rr); physiology = phys)
+        phys = load_checked(phys_ptr, RespiratoryPhysiology())
+        t, sig = generate_respiratory_signal(Float64(duration), Float64(fs); respiratory_rate = Float64(rr), physiology = phys)
         len = min(length(t), Int(n))
         for i in 1:len
             unsafe_store!(t_out, t[i], i)
@@ -242,8 +245,8 @@ Base.@ccallable function gmp_generate_cardiac_signals(
         n::Cint,
     )::Cint
     return guard() do
-        phys = load_or(phys_ptr, CardiacPhysiology())
-        t, vols = generate_cardiac_signals(Float64(duration), Float64(fs), Float64(hr); physiology = phys)
+        phys = load_checked(phys_ptr, CardiacPhysiology())
+        t, vols = generate_cardiac_signals(Float64(duration), Float64(fs); heart_rate = Float64(hr), physiology = phys)
         len = min(length(t), Int(n))
         for i in 1:len
             unsafe_store!(t_out, t[i], i)
@@ -281,7 +284,7 @@ end
 # ---------------------------------------------------------------------------
 
 shepp_logan_3d(nx, ny, nz, ti_ptr, out) = guard() do
-    store(out, create_shepp_logan_phantom(Int(nx), Int(ny), Int(nz); ti = load_parts(ti_ptr)))
+    store(out, create_shepp_logan_phantom(Int(nx), Int(ny), Int(nz); intensities = load_parts(ti_ptr)))
 end
 
 # axis: 0=axial, 1=coronal, 2=sagittal
@@ -289,7 +292,7 @@ function shepp_logan_2d(nx, ny, axis, slice_pos, ti_ptr, out)
     ax = axis_from_cint(axis)
     ax === nothing && return Cint(-2)
     return guard() do
-        store(out, create_shepp_logan_phantom(Int(nx), Int(ny), ax; slice_position = slice_pos, ti = load_parts(ti_ptr)))
+        store(out, create_shepp_logan_phantom(Int(nx), Int(ny), ax; slice_position = slice_pos, intensities = load_parts(ti_ptr)))
     end
 end
 
@@ -340,16 +343,16 @@ end
 # ---------------------------------------------------------------------------
 
 tubes_3d(nx, ny, nz, tg_ptr, ti_ptr, out) = guard() do
-    tg = load_or(tg_ptr, TubesGeometry())
-    store(out, create_tubes_phantom(Int(nx), Int(ny), Int(nz); tg, ti = load_parts(ti_ptr)))
+    tg = load_checked(tg_ptr, TubesGeometry())
+    store(out, create_tubes_phantom(Int(nx), Int(ny), Int(nz); geometry = tg, intensities = load_parts(ti_ptr)))
 end
 
 function tubes_2d(nx, ny, axis, slice_pos, tg_ptr, ti_ptr, out)
     ax = axis_from_cint(axis)
     ax === nothing && return Cint(-2)
     return guard() do
-        tg = load_or(tg_ptr, TubesGeometry())
-        store(out, create_tubes_phantom(Int(nx), Int(ny), ax; slice_position = slice_pos, tg, ti = load_parts(ti_ptr)))
+        tg = load_checked(tg_ptr, TubesGeometry())
+        store(out, create_tubes_phantom(Int(nx), Int(ny), ax; slice_position = slice_pos, geometry = tg, intensities = load_parts(ti_ptr)))
     end
 end
 
@@ -445,7 +448,7 @@ function torso_2d(nx, ny, axis, slice_pos, n_frames, resp, chambers, ti_ptr, out
         with_signals(n_frames, resp, chambers) do nf, r, c
             phantom = create_torso_phantom(
                 Int(nx), Int(ny), ax;
-                slice_position = slice_pos, respiratory_signal = r, cardiac_volumes = c, ti, max_threads = MAX_THREADS[],
+                slice_position = slice_pos, respiratory_signal = r, cardiac_volumes = c, intensities = ti, max_threads = MAX_THREADS[],
             )
             store(out, phantom)
         end
@@ -462,7 +465,7 @@ Base.@ccallable function gmp_create_torso_phantom_3d(
         cardiac_rv::Ptr{Cdouble},
         cardiac_la::Ptr{Cdouble},
         cardiac_ra::Ptr{Cdouble},
-        ti_ptr::Ptr{GmpTissueIntensities},
+        ti_ptr::Ptr{GmpTorsoIntensities},
         out::Ptr{Cfloat},
     )::Cint
     return torso_3d(nx, ny, nz, n_frames, resp, (cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra), ti_ptr, out)
@@ -478,7 +481,7 @@ Base.@ccallable function gmp_create_torso_mask_3d(
         cardiac_rv::Ptr{Cdouble},
         cardiac_la::Ptr{Cdouble},
         cardiac_ra::Ptr{Cdouble},
-        mask_ptr::Ptr{GmpTissueMask},
+        mask_ptr::Ptr{GmpTorsoMask},
         out::Ptr{Bool},
     )::Cint
     return torso_3d(nx, ny, nz, n_frames, resp, (cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra), mask_ptr, out)
@@ -495,7 +498,7 @@ Base.@ccallable function gmp_create_torso_phantom_2d(
         cardiac_rv::Ptr{Cdouble},
         cardiac_la::Ptr{Cdouble},
         cardiac_ra::Ptr{Cdouble},
-        ti_ptr::Ptr{GmpTissueIntensities},
+        ti_ptr::Ptr{GmpTorsoIntensities},
         out::Ptr{Cfloat},
     )::Cint
     return torso_2d(nx, ny, axis, slice_pos, n_frames, resp, (cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra), ti_ptr, out)
@@ -512,7 +515,7 @@ Base.@ccallable function gmp_create_torso_mask_2d(
         cardiac_rv::Ptr{Cdouble},
         cardiac_la::Ptr{Cdouble},
         cardiac_ra::Ptr{Cdouble},
-        mask_ptr::Ptr{GmpTissueMask},
+        mask_ptr::Ptr{GmpTorsoMask},
         out::Ptr{Bool},
     )::Cint
     return torso_2d(nx, ny, axis, slice_pos, n_frames, resp, (cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra), mask_ptr, out)

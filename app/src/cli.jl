@@ -113,12 +113,12 @@ function run_command(options::SignalOptions)
     if options.type == "respiratory"
         physiology = parse_physiology(RespiratoryPhysiology(), options.physiology)
         rate = something(options.rate, 15.0)
-        t, signal = generate_respiratory_signal(options.duration, options.fs, rate; physiology)
+        t, signal = generate_respiratory_signal(options.duration, options.fs; respiratory_rate = rate, physiology)
         save_signal(out_path, format, (; t = collect(t), signal))
     else
         physiology = parse_physiology(CardiacPhysiology(), options.physiology)
         rate = something(options.rate, 70.0)
-        t, volumes = generate_cardiac_signals(options.duration, options.fs, rate; physiology)
+        t, volumes = generate_cardiac_signals(options.duration, options.fs; heart_rate = rate, physiology)
         save_signal(out_path, format, (; t, volumes.lv, volumes.rv, volumes.la, volumes.ra))
     end
     say("Saved signal to $out_path")

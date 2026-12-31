@@ -92,7 +92,7 @@ function test_outputs(run_cli)
         @testset "formats" begin
             slice = create_torso_phantom(12, 10, :coronal)
             volume = create_torso_phantom(12, 10, 8)
-            mask = create_torso_phantom(12, 10, 8; ti = TissueMask(heart = true))
+            mask = create_torso_phantom(12, 10, 8; intensities = TorsoMask(heart = true))
             mask_args = ["--mask", """{"heart": true}"""]
             for (name, size, data, extra) in (
                     ("slice", "12,10", slice, ["--plane", "coronal"]),
@@ -122,7 +122,7 @@ function test_outputs(run_cli)
                 @test same_image(reshape(gray_levels(TiffImages.load(path(name * ".tif"))), Base.size(frames)), frames)
             end
             @test phantom("shepp-logan", "--size", "12,10", "--intensity", "mri", "--out", path("slice.png")) == 0
-            expected = create_shepp_logan_phantom(12, 10, :axial; ti = MRISheppLoganIntensities())
+            expected = create_shepp_logan_phantom(12, 10, :axial; intensities = MRISheppLoganIntensities())
             @test same_image(gray_levels(PNGFiles.load(path("slice.png"))), expected)
             # Static slices of the torso have no time dimension.
             torso = create_torso_phantom(12, 10, :axial)
@@ -150,8 +150,8 @@ function test_outputs(run_cli)
             for out in ("cardiac.csv", "cardiac.json")
                 @test signal("cardiac", out) == 0
             end
-            t, respiratory = generate_respiratory_signal(1.0, 12.0, 15.0)
-            _, volumes = generate_cardiac_signals(1.0, 12.0, 70.0)
+            t, respiratory = generate_respiratory_signal(1.0, 12.0; respiratory_rate = 15.0)
+            _, volumes = generate_cardiac_signals(1.0, 12.0; heart_rate = 70.0)
             @test NPZ.npzread(path("resp.npy")) == Dict("t" => collect(t), "signal" => respiratory)
             @test JSON3.read(read(path("cardiac.json"), String)).lv == volumes.lv
 
@@ -202,15 +202,15 @@ function test_outputs(run_cli)
             json(ti) = JSON3.write((; ti.outer_cylinder, ti.tube_fillings))
             out = path("tubes.npy")
             @test phantom("tubes", "--size", "24,20", "--intensity", json(intensities[1]), "--out", out) == 0
-            @test read_phantom(out) == create_tubes_phantom(24, 20, :axial; ti = intensities[1])
+            @test read_phantom(out) == create_tubes_phantom(24, 20, :axial; intensities = intensities[1])
 
             write(path("stack.json"), string("[", join(json.(intensities), ","), "]"))
             @test phantom("tubes", "--size", "24,20,6", "--stack", path("stack.json"), "--out", out) == 0
-            @test read_phantom(out) == create_tubes_phantom(24, 20, 6; ti = intensities)
+            @test read_phantom(out) == create_tubes_phantom(24, 20, 6; intensities)
 
             # MATLAB writes vectors with one element as numbers.
             @test phantom("tubes", "--size", "24,20", "--intensity", """{"tube_fillings": 0.7}""", "--out", out) == 0
-            @test read_phantom(out) == create_tubes_phantom(24, 20, :axial; ti = TubesIntensities(tube_fillings = [0.7]))
+            @test read_phantom(out) == create_tubes_phantom(24, 20, :axial; intensities = TubesIntensities(tube_fillings = [0.7]))
             write(path("one_resp.json"), "2.5")
             write(path("one_cardiac.json"), """{"lv": 130, "rv": 140, "la": 40, "ra": 41}""")
             args = ["--resp-signal", path("one_resp.json"), "--cardiac-signal", path("one_cardiac.json")]
@@ -220,7 +220,7 @@ function test_outputs(run_cli)
                 create_torso_phantom(24, 20, :axial; respiratory_signal = [2.5], cardiac_volumes = volumes)
 
             @test phantom("torso", "--size", "24,20", "--mask", """{"heart": 1, "lung": 0}""", "--out", out) == 0
-            @test read_phantom(out) == create_torso_phantom(24, 20, :axial; ti = TissueMask(heart = true))
+            @test read_phantom(out) == create_torso_phantom(24, 20, :axial; intensities = TorsoMask(heart = true))
 
             # The mask selects only the given parts.
             for (mask, ti) in (
@@ -230,24 +230,24 @@ function test_outputs(run_cli)
                     ("{}", TubesMask()),
                 )
                 @test phantom("tubes", "--size", "24,20,6", "--mask", mask, "--out", out) == 0
-                @test read_phantom(out) == create_tubes_phantom(24, 20, 6; ti)
+                @test read_phantom(out) == create_tubes_phantom(24, 20, 6; intensities = ti)
                 @test eltype(read_phantom(out)) == Bool
             end
             @test phantom("tubes", "--size", "24,20", "--mask", """{"outer_cylinder": true}""", "--out", path("m.mat")) == 0
             @test MAT.matread(path("m.mat"))["phantom"] ==
-                create_tubes_phantom(24, 20, :axial; ti = TubesMask(outer_cylinder = true))
+                create_tubes_phantom(24, 20, :axial; intensities = TubesMask(outer_cylinder = true))
             @test phantom("shepp-logan", "--size", "24,20", "--mask", """{"skull": true}""", "--out", out) == 0
-            @test read_phantom(out) == create_shepp_logan_phantom(24, 20, :axial; ti = SheppLoganMask(skull = true))
+            @test read_phantom(out) == create_shepp_logan_phantom(24, 20, :axial; intensities = SheppLoganMask(skull = true))
 
             @test phantom("tubes", "--size", "24,20", "--geometry", """{"outer_radius": 0.3}""", "--out", out) == 0
-            @test read_phantom(out) == create_tubes_phantom(24, 20, :axial; tg = TubesGeometry(outer_radius = 0.3))
+            @test read_phantom(out) == create_tubes_phantom(24, 20, :axial; geometry = TubesGeometry(outer_radius = 0.3))
         end
 
         @testset "options" begin
             out = path("options.npy")
             @test run_cli(["phantom", "shepp-logan", "--size=12,10", "--slice-position", "-2.5", "--out", out]) == 0
             @test read_phantom(out) ==
-                create_shepp_logan_phantom(12, 10, :axial; slice_position = -2.5, ti = CTSheppLoganIntensities())
+                create_shepp_logan_phantom(12, 10, :axial; slice_position = -2.5, intensities = CTSheppLoganIntensities())
             meta = JSON3.read(read(out * ".json", String))
             @test meta.type == "shepp-logan"
             @test meta.size == [12, 10]

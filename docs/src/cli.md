@@ -372,7 +372,7 @@ The `--physiology` option customizes physiological parameters:
 
 1. **JSON string**:
    ```bash
-   --physiology '{"minL":1.5,"maxL":4.0}'
+   --physiology '{"min_volume":1.5,"max_volume":4.0}'
    ```
 
 2. **JSON file path**:
@@ -380,7 +380,7 @@ The `--physiology` option customizes physiological parameters:
    --physiology /path/to/physiology.json
    ```
 
-The keys are the field names of [`RespiratoryPhysiology`](@ref) and [`CardiacPhysiology`](@ref), for example `minL` and `maxL` for the lung volumes, or `lv_edv` and `lv_esv` for the volumes of the left ventricle. An unknown key is an error, and the message lists all keys.
+The keys are the field names of [`RespiratoryPhysiology`](@ref) and [`CardiacPhysiology`](@ref), for example `min_volume` and `max_volume` for the lung volumes, or `lv_edv` and `lv_esv` for the volumes of the left ventricle. An unknown key is an error, and the message lists all keys.
 
 ---
 
@@ -503,7 +503,7 @@ geomphantoms signals cardiac --duration 10 --fs 100 --rate 75 --out cardiac.json
 
 # Respiratory signal with custom physiology
 geomphantoms signals respiratory --duration 10 --fs 24 \
-  --physiology '{"minL":1.5,"maxL":4.0}' --out resp.csv
+  --physiology '{"min_volume":1.5,"max_volume":4.0}' --out resp.csv
 ```
 
 #### Metadata Control

@@ -87,8 +87,8 @@ tubes = lib.create_tubes_phantom_3d(256, 256, 128, geometry=tg, intensities=ti)
 ## Torso phantom (static)
 
 ```python
-ti = lib.tissue_intensities_default()
-torso = lib.create_torso_phantom_3d(128, 128, 128, tissue=ti)
+ti = lib.torso_intensities_default()
+torso = lib.create_torso_phantom_3d(128, 128, 128, intensities=ti)
 # torso.shape == (128, 128, 128)
 ```
 
@@ -125,7 +125,7 @@ torso = lib.create_torso_phantom_3d(
     resp_signal=resp_signal,
     cardiac_lv=lv, cardiac_rv=rv,
     cardiac_la=la, cardiac_ra=ra,
-    tissue=lib.tissue_intensities_default(),
+    intensities=lib.torso_intensities_default(),
 )
 # torso.shape == (64, 64, 64, 100)
 ```
@@ -205,8 +205,8 @@ written as regular Python attributes.
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `minL` | `float` | 2.4 | Minimum lung volume (L) |
-| `maxL` | `float` | 3.0 | Maximum lung volume (L) |
+| `min_volume` | `float` | 2.4 | Minimum lung volume (L) |
+| `max_volume` | `float` | 3.0 | Maximum lung volume (L) |
 | `asym_amp` | `float` | 0.2 | Asymmetry harmonic amplitude |
 | `amp_mod_amp` | `float` | 0.15 | Amplitude modulation amplitude |
 | `amp_mod_freq` | `float` | 0.05 | Amplitude modulation frequency (Hz) |
@@ -260,7 +260,7 @@ written as regular Python attributes.
 
 ---
 
-#### `TissueIntensities`
+#### `TorsoIntensities`
 
 | Field | Type | Default | Tissue |
 |---|---|---|---|
@@ -387,7 +387,7 @@ Returns the number of samples for a signal of `duration` seconds at `fs` Hz.
 ```python
 lib.respiratory_physiology_default() -> RespiratoryPhysiology
 lib.cardiac_physiology_default()     -> CardiacPhysiology
-lib.tissue_intensities_default()     -> TissueIntensities
+lib.torso_intensities_default()     -> TorsoIntensities
 lib.tubes_geometry_default()         -> TubesGeometry
 lib.tubes_intensities_default(n_tubes: int = 6) -> TubesIntensities
 lib.shepp_logan_ct_default()         -> SheppLoganIntensities
@@ -402,7 +402,7 @@ lib.shepp_logan_mri_default()        -> SheppLoganIntensities
 lib.generate_respiratory_signal(
     duration: float,
     fs: float,
-    rr: float,
+    respiratory_rate: float,
     physiology: RespiratoryPhysiology | None = None,
 ) -> tuple[np.ndarray, np.ndarray]
 ```
@@ -412,7 +412,7 @@ Returns `(t, signal)` — both `float64` arrays of length `signal_length(duratio
 lib.generate_cardiac_signals(
     duration: float,
     fs: float,
-    hr: float,
+    heart_rate: float,
     physiology: CardiacPhysiology | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]
 ```
@@ -473,7 +473,7 @@ lib.create_torso_phantom_3d(
     cardiac_rv: np.ndarray | None = None,
     cardiac_la: np.ndarray | None = None,
     cardiac_ra: np.ndarray | None = None,
-    tissue: TissueIntensities | TissueMask | None = None,
+    intensities: TorsoIntensities | TorsoMask | None = None,
 ) -> np.ndarray   # float32, shape (nx, ny, nz) or (nx, ny, nz, n_frames)
 ```
 
@@ -487,7 +487,7 @@ lib.create_torso_phantom_2d(
     cardiac_rv: np.ndarray | None = None,
     cardiac_la: np.ndarray | None = None,
     cardiac_ra: np.ndarray | None = None,
-    tissue: TissueIntensities | TissueMask | None = None,
+    intensities: TorsoIntensities | TorsoMask | None = None,
 ) -> np.ndarray   # float32, shape (nx, ny) or (nx, ny, n_frames)
 ```
 
@@ -499,15 +499,15 @@ have the same length.
 
 #### Masks
 
-With a `SheppLoganMask`, `TubesMask` or `TissueMask` in place of the intensities, the methods return an array with the dtype
+With a `SheppLoganMask`, `TubesMask` or `TorsoMask` in place of the intensities, the methods return an array with the dtype
 `bool`, which is `True` for the voxels of the selected parts. The masks have the fields of the intensities. All fields are
 `False` by default:
 
 ```python
-from geometric_medical_phantoms import GMPLib, TissueMask, TubesMask
+from geometric_medical_phantoms import GMPLib, TorsoMask, TubesMask
 
 lib = GMPLib()
-lungs = lib.create_torso_phantom_3d(64, 64, 64, tissue=TissueMask(lung=True))
+lungs = lib.create_torso_phantom_3d(64, 64, 64, intensities=TorsoMask(lung=True))
 second_tube = lib.create_tubes_phantom_2d(
     128, 128, intensities=TubesMask(tube_fillings=[False, True, False, False, False, False])
 )

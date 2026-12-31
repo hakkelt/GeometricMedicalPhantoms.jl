@@ -60,11 +60,11 @@ using FileIO
 
 duration = 2.0           # seconds
 fs = 12.0                # frames per second
-respiration_rate = 12.0  # breaths per minute
+respiratory_rate = 12.0  # breaths per minute
 heart_rate = 72.0        # beats per minute
 
-_, resp_liters = generate_respiratory_signal(duration, fs, respiration_rate)
-_, cardiac_liters = generate_cardiac_signals(duration, fs, heart_rate)
+_, resp_liters = generate_respiratory_signal(duration, fs; respiratory_rate)
+_, cardiac_liters = generate_cardiac_signals(duration, fs; heart_rate)
 
 torso_4d = create_torso_phantom(350, 350, :coronal; # Shape: (350, 350, 24) - spatial + temporal
     respiratory_signal=resp_liters,
@@ -100,8 +100,8 @@ jim(tubes[:, :, div(end, 2)]; title="Tubes Phantom (Middle Slice)")
 ```julia
 using KomaMRI
 
-t, resp = generate_respiratory_signal(5.0, 50.0, 15.0)
-_, volumes = generate_cardiac_signals(5.0, 50.0, 70.0)
+t, resp = generate_respiratory_signal(5.0, 50.0; respiratory_rate = 15.0)
+_, volumes = generate_cardiac_signals(5.0, 50.0; heart_rate = 70.0)
 spins = torso_spins(64, 64, 64; respiratory_signal=resp, cardiac_volumes=volumes, time=t)
 obj = koma_phantom(spins, props) # props: TorsoTissueProperties with ρ, T1, T2 of every tissue
 ```

@@ -113,8 +113,8 @@ function smoke_test_matlab(cli_location)
     % ----------------------------------------------------------------
     % Static torso 3-D
     % ----------------------------------------------------------------
-    tissue = lib.tissueIntensitiesDefault();
-    torso  = lib.createTorsoPhantom3D(16, 16, 16, 'tissue', tissue);
+    tissue = lib.torsoIntensitiesDefault();
+    torso  = lib.createTorsoPhantom3D(16, 16, 16, 'intensities', tissue);
     nonzero_tor = nnz(torso);
     fprintf('[torso_3d] %d / %d non-zero voxels (1 frame)\n', nonzero_tor, 16*16*16);
     chk(size(torso, 1) == 16 && size(torso, 2) == 16 && size(torso, 3) == 16, ...
@@ -151,7 +151,7 @@ function smoke_test_matlab(cli_location)
     chk(islogical(skull) && any(skull(:)) && isequal(skull, image == 2), 'shepp_logan_2d mask');
 
     try
-        lib.createTorsoPhantom2D(16, 16, [], [], 'tissue', tissue, 'mask', struct('lung', true));
+        lib.createTorsoPhantom2D(16, 16, [], [], 'intensities', tissue, 'mask', struct('lung', true));
         chk(false, 'a mask together with intensities is rejected');
     catch
         chk(true, 'a mask together with intensities is rejected');

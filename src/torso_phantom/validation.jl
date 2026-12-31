@@ -1,12 +1,12 @@
 """
-    count_voxels(frame::AbstractArray, intensity::Real; tolerance=1f-6) -> Int
+    count_voxels(frame::AbstractArray, intensity::Real; atol=1f-6) -> Int
 
 Count the number of voxels in a frame with a specific intensity value.
 
 # Arguments
 - `frame::AbstractArray`: The phantom frame to analyze
 - `intensity::Real`: The target intensity value to count
-- `tolerance::Real=1f-6`: Tolerance for intensity matching
+- `atol::Real=1f-6`: Tolerance for intensity matching
 
 # Returns
 - `Int`: Number of voxels matching the intensity
@@ -17,8 +17,8 @@ frame = phantom[:, :, :, 1]
 lung_count = count_voxels(frame, 0.08f0)
 ```
 """
-function count_voxels(frame::AbstractArray, intensity::Real; tolerance = 1.0f-6)
-    return count(x -> abs(real(x) - intensity) < tolerance, frame)
+function count_voxels(frame::AbstractArray, intensity::Real; atol = 1.0f-6)
+    return count(x -> abs(real(x) - intensity) < atol, frame)
 end
 
 """
@@ -55,7 +55,7 @@ Calculate the volume in liters of voxels with a specific intensity or intensity 
 - `fov::Tuple`: Field of view in cm for (x, y, z) dimensions; for a 2D slice, the third element is the slice thickness
 
 # Keywords
-- `tolerance::Real=1f-6`: Tolerance for intensity matching (only for single intensity)
+- `atol::Real=1f-6`: Tolerance for intensity matching (only for single intensity)
 
 # Returns
 - `Float64`: Volume in liters
@@ -66,7 +66,7 @@ frame = create_torso_phantom(128, 128, 128)
 lung_vol = calculate_volume(frame, (0.075f0, 0.11f0), (30, 30, 30))
 ```
 """
-function calculate_volume(frame::AbstractArray, intensity, fov::Tuple; tolerance = 1.0f-6)
+function calculate_volume(frame::AbstractArray, intensity, fov::Tuple; atol = 1.0f-6)
     nx, ny, nz = size(frame, 1), size(frame, 2), size(frame, 3)
     voxel_vol_cm3 = (fov[1] / nx) * (fov[2] / ny) * (fov[3] / nz)
     voxel_vol_L = voxel_vol_cm3 / 1000.0
@@ -74,7 +74,7 @@ function calculate_volume(frame::AbstractArray, intensity, fov::Tuple; tolerance
     voxel_count = if intensity isa Tuple
         count_voxels(frame, intensity)
     else
-        count_voxels(frame, intensity; tolerance = tolerance)
+        count_voxels(frame, intensity; atol)
     end
 
     return voxel_count * voxel_vol_L

@@ -22,14 +22,14 @@ using ImagePhantoms
         @test eltype(phantom_f64) == Float64
 
         # MRI Intensities
-        phantom_mri = create_shepp_logan_phantom(nx, ny, :axial; ti = MRISheppLoganIntensities())
+        phantom_mri = create_shepp_logan_phantom(nx, ny, :axial; intensities = MRISheppLoganIntensities())
         @test sum(phantom_mri) ≈ 307.49997f0 # Regression test: verify sum is consistent
     end
 
     @testset "Masking" begin
         nx, ny = 64, 64
         mask = SheppLoganMask(skull = true)
-        phantom_mask = create_shepp_logan_phantom(nx, ny, :axial; ti = mask)
+        phantom_mask = create_shepp_logan_phantom(nx, ny, :axial; intensities = mask)
         phantom_only_skull = create_shepp_logan_phantom(nx, ny, :axial)
         @test all(phantom_mask .== (phantom_only_skull .> 1.5))
     end
@@ -142,33 +142,33 @@ using ImagePhantoms
         )
 
         # Render with MRI intensities
-        phantom_mri = create_shepp_logan_phantom(nx, ny, nz; fov = fov, ti = mri_intensities)
+        phantom_mri = create_shepp_logan_phantom(nx, ny, nz; fov = fov, intensities = mri_intensities)
 
         # Render with custom intensities
-        phantom_custom = create_shepp_logan_phantom(nx, ny, nz; fov = fov, ti = custom_intensities)
+        phantom_custom = create_shepp_logan_phantom(nx, ny, nz; fov = fov, intensities = custom_intensities)
 
         # Render mask that selects only the "top" ellipsoid
-        mask = create_shepp_logan_phantom(nx, ny, nz; fov = fov, ti = SheppLoganMask(top = true))
+        mask = create_shepp_logan_phantom(nx, ny, nz; fov = fov, intensities = SheppLoganMask(top = true))
 
         # They should be different
         expected_intensity_diff = 0.5 - mri_intensities.top
         @test all(phantom_custom[mask] .- phantom_mri[mask] .≈ expected_intensity_diff)
 
         # Test 2D axial as well
-        phantom_mri_2d = create_shepp_logan_phantom(nx, ny, :axial; fov = (fov[1], fov[2]), ti = mri_intensities)
-        phantom_custom_2d = create_shepp_logan_phantom(nx, ny, :axial; fov = (fov[1], fov[2]), ti = custom_intensities)
+        phantom_mri_2d = create_shepp_logan_phantom(nx, ny, :axial; fov = (fov[1], fov[2]), intensities = mri_intensities)
+        phantom_custom_2d = create_shepp_logan_phantom(nx, ny, :axial; fov = (fov[1], fov[2]), intensities = custom_intensities)
 
         @test all(phantom_custom_2d[mask[:, :, div(nz, 2)]] .- phantom_mri_2d[mask[:, :, div(nz, 2)]] .≈ expected_intensity_diff)
 
         # Test 2D coronal as well
-        phantom_mri_2d = create_shepp_logan_phantom(nx, ny, :coronal; fov = (fov[1], fov[3]), ti = mri_intensities)
-        phantom_custom_2d = create_shepp_logan_phantom(nx, ny, :coronal; fov = (fov[1], fov[3]), ti = custom_intensities)
+        phantom_mri_2d = create_shepp_logan_phantom(nx, ny, :coronal; fov = (fov[1], fov[3]), intensities = mri_intensities)
+        phantom_custom_2d = create_shepp_logan_phantom(nx, ny, :coronal; fov = (fov[1], fov[3]), intensities = custom_intensities)
 
         @test all(phantom_custom_2d[mask[:, div(ny, 2), :]] .- phantom_mri_2d[mask[:, div(ny, 2), :]] .≈ expected_intensity_diff)
 
         # Test 2D sagittal as well
-        phantom_mri_2d = create_shepp_logan_phantom(nx, ny, :sagittal; fov = (fov[2], fov[3]), ti = mri_intensities)
-        phantom_custom_2d = create_shepp_logan_phantom(nx, ny, :sagittal; fov = (fov[2], fov[3]), ti = custom_intensities)
+        phantom_mri_2d = create_shepp_logan_phantom(nx, ny, :sagittal; fov = (fov[2], fov[3]), intensities = mri_intensities)
+        phantom_custom_2d = create_shepp_logan_phantom(nx, ny, :sagittal; fov = (fov[2], fov[3]), intensities = custom_intensities)
 
         @test all(phantom_custom_2d[mask[div(nx, 2), :, :]] .- phantom_mri_2d[mask[div(nx, 2), :, :]] .≈ expected_intensity_diff)
     end

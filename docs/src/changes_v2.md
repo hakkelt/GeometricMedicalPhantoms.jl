@@ -15,7 +15,13 @@ The major version was increased because the images of tubes phantoms and of tors
 | Any 1.x version | `tube_wall_thickness` is the thickness of the entire tube wall. In 1.x it applied only to the ends of the tubes, and `gap_fraction` determined the wall on the side. The new default of 0.02 (2 mm) keeps the side walls of the default phantom. A wall that leaves no room for the filling is an error. |
 | Any 1.x version | A vector of intensities with one element adds a frame dimension to tubes phantoms, and tubes masks are of type `BitArray`. |
 | Any 1.x version | `SheppLoganIntensities()` has the CT values as defaults instead of zeros. Pass zeros explicitly for the ellipsoids to leave out. The same applies to the Python class and to the JSON value of `--intensity` in the command-line app. |
-| Any 1.x version | `TissueMask` is a function that returns `TissueIntensities{Bool}`, like the masks of the other phantoms, and the abstract type `AbstractTissueParameters` is gone. Calls of `TissueMask` do not change; use `TissueIntensities{Bool}` for dispatch. |
+| Any 1.x version | `TissueIntensities` and `TissueMask` are called [`TorsoIntensities`](@ref) and [`TorsoMask`](@ref), like the types of the other phantoms. The masks of all phantoms are functions that return the intensity type with `Bool` fields; use `TorsoIntensities{Bool}` for dispatch. The abstract type `AbstractTissueParameters` is gone. In Python, the classes have the new names too, the torso functions take `intensities` instead of `tissue`, and `tissue_intensities_default` is called `torso_intensities_default`. The same applies to MATLAB (`'intensities'`, `torsoIntensitiesDefault`) and C (`GmpTorsoIntensities`, `GmpTorsoMask`, `gmp_torso_intensities_default`). |
+| Any 1.x version | The keywords `ti` and `tg` are called `intensities` and `geometry`: `create_tubes_phantom(nx, ny, nz; geometry = TubesGeometry(), intensities = TubesIntensities())`. |
+| Any 1.x version | The rates of the signal generators are keywords: `generate_respiratory_signal(duration, fs; respiratory_rate = 15)` and `generate_cardiac_signals(duration, fs; heart_rate = 70)`. The Python functions have the same parameter names and still accept them by position. |
+| Any 1.x version | Both signal generators cover 10 s at 50 Hz by default, so their signals can be combined. The defaults were 60 s at 50 Hz for the respiratory signal and 10 s at 500 Hz for the cardiac signals. |
+| Any 1.x version | The fields `minL` and `maxL` of [`RespiratoryPhysiology`](@ref) are called `min_volume` and `max_volume`, also in C, Python, MATLAB and the JSON value of `--physiology`. |
+| Any 1.x version | [`create_torso_phantom`](@ref) needs all sizes. The default was 128 for each of them. |
+| Any 1.x version | `count_voxels` and `calculate_volume` have the keyword `atol` instead of `tolerance`. |
 | 1.0.2 or older | `generate_cardiac_signals` varies the heart rate by 3 % by default. For a constant heart rate, pass `physiology = CardiacPhysiology(hr_var_amp = 0.0)`. |
 | 1.0.1 or older | The keyword `fovs` of the `create_*_phantom` functions is now called `fov`. |
 | 1.0.0 | The anatomy of the torso changed, including the position of the liver and the stomach, so all torso images differ. |
@@ -51,6 +57,7 @@ See [MRI Simulation with KomaMRI](komamri.md) for a guide and the limitations.
 - The intensity types accept values of any number type, also mixed, such as `SheppLoganIntensities(skull = 1.0f0)`.
 - [`draw!`](@ref) accepts a plain number as the intensity of every shape. Ellipsoids required an undocumented wrapper in 1.x, and cylinders could only replace voxels, not add to them.
 - The constructors of the shapes accept coordinates of different types, such as `Ellipsoid(0, 0, 0, 0.5, 0.5, 0.5, 1.0)`.
+- Rotating a `RotatedEllipsoid` repeatedly with `rotate_coronal` and `rotate_sagittal` gives the right orientation.
 - The functions and types for [custom shapes and phantoms](@ref "Extending the Package") and for validation are public API.
 
 ### Command-line app and shared library
@@ -83,9 +90,9 @@ See [MRI Simulation with KomaMRI](komamri.md) for a guide and the limitations.
 - Torso phantoms with a respiratory or cardiac signal no longer fail on ARM processors, such as Apple Silicon, when Julia runs with several threads.
 - A tubes phantom with a single tube contains the tube, in the center of the outer cylinder. The tube had no volume in 1.x, so it was missing.
 - [`create_tubes_phantom`](@ref) returns `Bool` values for a vector of masks, as for a single mask, instead of numbers.
-- Invalid arguments throw an `ArgumentError` that names the argument: numbers of voxels, field of view, slice position, motion signals, `duration`, `fs`, the respiratory and heart rates, the physiology parameters and the geometry of the tubes. Before, some of them gave empty images, `NaN` values or unrelated errors.
+- Invalid arguments throw an `ArgumentError` that names the argument: numbers of voxels, field of view, slice position, motion signals, `duration`, `fs`, the respiratory and heart rates, the physiology parameters and the geometry of the tubes. The constructors of [`TubesGeometry`](@ref), [`CardiacPhysiology`](@ref), [`RespiratoryPhysiology`](@ref), [`SpinMotion`](@ref) and [`SpinPhantom`](@ref) check their arguments. Before, some of them gave empty images, `NaN` values or unrelated errors.
 - [`draw!`](@ref) checks that the axes match the array. Axes of the wrong length could write outside the array.
-- `fov` can be a vector as well as a tuple in all phantoms.
+- `fov` can be a vector as well as a tuple in all phantoms, and the numbers of voxels can be of any integer type.
 - [`generate_respiratory_signal`](@ref) returns the mid-range lung volume with a `Vector` of time points for a single sample.
 - Empty motion signals, and `supersample > 1` with a stack of masks or an integer element type, are rejected with a clear error.
 - Drawing a cylinder that contains no grid point no longer fails with an assertion error.

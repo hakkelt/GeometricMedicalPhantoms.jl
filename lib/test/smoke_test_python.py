@@ -18,7 +18,7 @@ import numpy as np
 
 from geometric_medical_phantoms import (
     GMPLib, AXIS_AXIAL, CardiacPhysiology, RespiratoryPhysiology, SheppLoganIntensities, SheppLoganMask,
-    TissueIntensities, TissueMask, TubesGeometry, TubesIntensities, TubesMask,
+    TorsoIntensities, TorsoMask, TubesGeometry, TubesIntensities, TubesMask,
     _find_lib,
 )
 
@@ -85,8 +85,8 @@ print(f"[cardiac] lv[0]={lv[0]:.1f} mL, rv[0]={rv[0]:.1f} mL, "
 check(10.0 <= lv[0] <= 300.0, "cardiac LV volume in range", f"lv[0]={lv[0]:.1f}")
 
 # --- Static torso 3-D ---
-tissue = lib.tissue_intensities_default()
-torso = lib.create_torso_phantom_3d(16, 16, 16, tissue=tissue)
+tissue = lib.torso_intensities_default()
+torso = lib.create_torso_phantom_3d(16, 16, 16, intensities=tissue)
 nonzero_tor = int((torso != 0).sum())
 print(f"[torso_3d] {nonzero_tor} / {torso.size} non-zero voxels")
 check(torso.shape == (16, 16, 16), "torso_3d shape", f"got {torso.shape}")
@@ -98,7 +98,7 @@ check(nonzero_tor > 0, "torso_3d has non-zero voxels")
 for name, python_default, library_default in (
     ("RespiratoryPhysiology", RespiratoryPhysiology(), lib.respiratory_physiology_default()),
     ("CardiacPhysiology", CardiacPhysiology(), lib.cardiac_physiology_default()),
-    ("TissueIntensities", TissueIntensities(), lib.tissue_intensities_default()),
+    ("TorsoIntensities", TorsoIntensities(), lib.torso_intensities_default()),
     ("TubesGeometry", TubesGeometry(), lib.tubes_geometry_default()),
     ("TubesIntensities", TubesIntensities(), lib.tubes_intensities_default()),
     ("CT Shepp-Logan", SheppLoganIntensities.ct_default(), lib.shepp_logan_ct_default()),
@@ -133,7 +133,7 @@ size = {"3d": (24, 20, 16), "2d": (24, 20)}
 fillings = [0.5, 0.75, 1.0]
 for dims, n in size.items():
     for phantom, parameters, mask, intensity in (
-        ("torso", dict(tissue=TissueIntensities()), dict(tissue=TissueMask(lung=True)), 0.08),
+        ("torso", dict(intensities=TorsoIntensities()), dict(intensities=TorsoMask(lung=True)), 0.08),
         ("tubes", dict(intensities=TubesIntensities(tube_fillings=fillings)),
          dict(intensities=TubesMask(tube_fillings=[False, True, False])), 0.75),
         ("shepp_logan", dict(intensities=SheppLoganIntensities.ct_default()),
@@ -143,7 +143,7 @@ for dims, n in size.items():
         image, selected = create(*n, **parameters), create(*n, **mask)
         check(selected.dtype == bool and selected.any() and np.array_equal(selected, image == np.float32(intensity)),
               f"{phantom}_{dims} mask")
-heart = lib.create_torso_phantom_3d(16, 16, 16, resp_signal=sig[:200:50], tissue=TissueMask(heart=True), **volumes)
+heart = lib.create_torso_phantom_3d(16, 16, 16, resp_signal=sig[:200:50], intensities=TorsoMask(heart=True), **volumes)
 check(heart.shape == (16, 16, 16, 4) and bool((heart[..., 0] != heart[..., 1]).any()), "dynamic torso_3d mask")
 
 # --- Result ---

@@ -2,7 +2,7 @@ using Test
 using GeometricMedicalPhantoms
 
 @testset "Intensities and masks" begin
-    for (I, mask, n) in ((TissueIntensities, TissueMask, 11), (SheppLoganIntensities, SheppLoganMask, 12))
+    for (I, mask, n) in ((TorsoIntensities, TorsoMask, 11), (SheppLoganIntensities, SheppLoganMask, 12))
         first_name, second_name = fieldnames(I)
         @test fieldcount(I) == n
         @test I() isa I{Float64}
@@ -21,7 +21,7 @@ using GeometricMedicalPhantoms
     end
 
     @test SheppLoganIntensities() == CTSheppLoganIntensities()
-    @test create_shepp_logan_phantom(16, 16, 16; ti = SheppLoganIntensities()) == create_shepp_logan_phantom(16, 16, 16)
+    @test create_shepp_logan_phantom(16, 16, 16; intensities = SheppLoganIntensities()) == create_shepp_logan_phantom(16, 16, 16)
 
     @test TubesIntensities(outer_cylinder = 1.0f0) isa TubesIntensities{Float64}
     @test TubesIntensities(1.0f0, 0, [1, 2]) isa TubesIntensities{Float32}

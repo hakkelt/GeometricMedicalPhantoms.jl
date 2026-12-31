@@ -173,8 +173,8 @@ int main(void)
     free(full_sig); free(full_t);
 
     float *torso = malloc((size_t)nx2 * ny2 * nz2 * nframes * sizeof(float));
-    GmpTissueIntensities tti;
-    gmp_tissue_intensities_default(&tti);
+    GmpTorsoIntensities tti;
+    gmp_torso_intensities_default(&tti);
 
     ret = gmp_create_torso_phantom_3d(
         nx2, ny2, nz2, nframes,
@@ -241,8 +241,8 @@ GmpRespiratoryPhysiology phys;
 gmp_respiratory_physiology_default(&phys);
 
 /* Override: wider breathing range, faster modulation */
-phys.minL         = 2.0;
-phys.maxL         = 3.5;
+phys.min_volume   = 2.0;
+phys.max_volume   = 3.5;
 phys.amp_mod_freq = 0.1;
 
 double *t = ..., *sig = ...;
@@ -263,8 +263,8 @@ test (`lib/test/smoke_test.c`) as a reference.
 
 ```c
 typedef struct {
-    double minL;         // Minimum lung volume (L)          default: 2.4
-    double maxL;         // Maximum lung volume (L)          default: 3.0
+    double min_volume;   // Minimum lung volume (L)          default: 2.4
+    double max_volume;   // Maximum lung volume (L)          default: 3.0
     double asym_amp;     // Asymmetry harmonic amplitude     default: 0.2
     double amp_mod_amp;  // Amplitude modulation amplitude   default: 0.15
     double amp_mod_freq; // Amplitude modulation freq (Hz)   default: 0.05
@@ -322,7 +322,7 @@ typedef struct {
 
 ---
 
-#### `GmpTissueIntensities`
+#### `GmpTorsoIntensities`
 
 ```c
 typedef struct {
@@ -337,7 +337,7 @@ typedef struct {
     double rv_blood;      // RV blood pool       default: 0.99
     double la_blood;      // LA blood pool       default: 0.97
     double ra_blood;      // RA blood pool       default: 0.96
-} GmpTissueIntensities;
+} GmpTorsoIntensities;
 ```
 
 ---
@@ -453,7 +453,7 @@ Each function fills a caller-provided struct with default values.
 ```c
 void gmp_respiratory_physiology_default(GmpRespiratoryPhysiology *out);
 void gmp_cardiac_physiology_default    (GmpCardiacPhysiology     *out);
-void gmp_tissue_intensities_default    (GmpTissueIntensities     *out);
+void gmp_torso_intensities_default    (GmpTorsoIntensities     *out);
 void gmp_tubes_geometry_default        (GmpTubesGeometry         *out);
 void gmp_tubes_intensities_default     (GmpTubesIntensities      *out,
                                         double                   *fillings_out,
@@ -582,7 +582,7 @@ int gmp_create_torso_phantom_3d(
     const double             *cardiac_rv,    // length n_frames; NULL to omit
     const double             *cardiac_la,    // length n_frames; NULL to omit
     const double             *cardiac_ra,    // length n_frames; NULL to omit
-    const GmpTissueIntensities *tissue,      // NULL to use defaults
+    const GmpTorsoIntensities *ti,      // NULL to use defaults
     float                    *out);          // nx × ny × nz × n_frames floats
 
 int gmp_create_torso_phantom_2d(
@@ -595,7 +595,7 @@ int gmp_create_torso_phantom_2d(
     const double             *cardiac_rv,
     const double             *cardiac_la,
     const double             *cardiac_ra,
-    const GmpTissueIntensities *tissue,
+    const GmpTorsoIntensities *ti,
     float                    *out);          // nx × ny × n_frames floats
 ```
 
@@ -614,13 +614,13 @@ same parameters as the phantom functions, but take a mask instead of the intensi
 |---|---|---|
 | Shepp-Logan | `gmp_create_shepp_logan_mask_3d`, `gmp_create_shepp_logan_mask_2d` | `GmpSheppLoganMask` |
 | Tubes | `gmp_create_tubes_mask_3d`, `gmp_create_tubes_mask_2d` | `GmpTubesMask` |
-| Torso | `gmp_create_torso_mask_3d`, `gmp_create_torso_mask_2d` | `GmpTissueMask` |
+| Torso | `gmp_create_torso_mask_3d`, `gmp_create_torso_mask_2d` | `GmpTorsoMask` |
 
 The masks have the fields of the intensities with the type `bool`. Initialize them with `{0}` to select nothing.
 `GmpTubesMask` also needs `tube_fillings` and `n_tubes` of at least 1, even if no filling is selected:
 
 ```c
-GmpTissueMask lung = {0};
+GmpTorsoMask lung = {0};
 lung.lung = true;
 bool *lung_mask = malloc(nx * ny * nz * sizeof(bool));
 int ret = gmp_create_torso_mask_3d(nx, ny, nz, 1, NULL, NULL, NULL, NULL, NULL, &lung, lung_mask);

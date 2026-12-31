@@ -102,10 +102,10 @@ You can easy overwrite intensities of one or more organs while leaving the rest 
 ```@example imports
 # Create custom tissue intensities
 # Override some tissues, and keep the defaults of the others
-custom_tissues = TissueIntensities(lung=0.10, body=0.30)
+custom_tissues = TorsoIntensities(lung=0.10, body=0.30)
 
 # Set all tissues
-custom_tissues_2 = TissueIntensities(
+custom_tissues_2 = TorsoIntensities(
     lung=0.3, 
     heart=0.8, 
     vessels_blood=1.0, 
@@ -117,7 +117,7 @@ custom_tissues_2 = TissueIntensities(
 )
 
 
-phantom_custom = create_torso_phantom(256, 256, :coronal; ti=custom_tissues_2)
+phantom_custom = create_torso_phantom(256, 256, :coronal; intensities=custom_tissues_2)
 jim(phantom_custom; title="Custom Tissue Intensities (Coronal)", yflip=false)
 savefig("torso_custom_intensities.png"); nothing # hide
 ```
@@ -130,7 +130,7 @@ Extract individual organs or tissue types:
 
 ```@example imports
 # Create mask for lungs only
-lung_mask = create_torso_phantom(256, 256, :coronal; ti=TissueMask(lung=true))
+lung_mask = create_torso_phantom(256, 256, :coronal; intensities=TorsoMask(lung=true))
 jim(lung_mask; title="Lung Mask (Coronal)", yflip=false)
 savefig("torso_lung_mask.png"); nothing # hide
 ```
@@ -139,7 +139,7 @@ savefig("torso_lung_mask.png"); nothing # hide
 
 ```@example imports
 # Create mask for heart chambers
-heart_mask = create_torso_phantom(256, 256, :coronal; ti=TissueMask(heart=true))
+heart_mask = create_torso_phantom(256, 256, :coronal; intensities=TorsoMask(heart=true))
 jim(heart_mask; title="Heart Mask (Coronal)", yflip=false)
 savefig("torso_heart_mask.png"); nothing # hide
 ```
@@ -173,7 +173,7 @@ The respiratory model simulates breathing mechanics based on the following princ
 Parameters:
 - length of the signal in seconds
 - frames per second (temporal resolution)
-- respiratory rate in breaths per minute
+- `respiratory_rate`: Optional keyword, breaths per minute
 - `physiology`: Optional struct of `RespiratoryPhysiology` type to specify additional physiological parameters like tidal volume range, breath timing variability, and amplitude modulation characteristics.
 
 Output:
@@ -188,7 +188,7 @@ duration = 10.0  # seconds
 fs = 24.0  # frames per second
 rr = 15.0  # respiratory rate in breaths per minute
 
-t, resp_liters = generate_respiratory_signal(duration, fs, rr)
+t, resp_liters = generate_respiratory_signal(duration, fs; respiratory_rate = rr)
 
 # Create 4D phantom with respiratory motion
 phantom_4d_resp = create_torso_phantom(128, 128, 128; 
@@ -257,7 +257,7 @@ The cardiac motion model follows the physiological cardiac cycle:
 Arguments:
 - length of the signal in seconds (should allow for multiple heartbeats)
 - frames per second (temporal resolution)
-- beats per minute
+- `heart_rate`: Optional keyword, beats per minute
 - `physiology`: Optional struct of `CardiacPhysiology` type to specify additional parameters like stroke volume, ejection fraction, atrial contribution, and timing characteristics.
 
 Output:
@@ -280,7 +280,7 @@ fs_cardiac = 24.0  # Hz
 heart_rate = 72.0  # beats per minute
 
 # Generate realistic chamber volumes
-t_cardiac, cardiac_volumes = generate_cardiac_signals(duration_cardiac, fs_cardiac, heart_rate)
+t_cardiac, cardiac_volumes = generate_cardiac_signals(duration_cardiac, fs_cardiac; heart_rate)
 
 # cardiac_volumes is a NamedTuple with fields: lv, rv, la, ra (volumes in mL)
 println("Cardiac signal shape: $(size(t_cardiac))")
@@ -365,7 +365,7 @@ Discretization errors and interpolation introduce small differences between inpu
 using GeometricMedicalPhantoms: calculate_volume
 
 duration, fs, rr = 4.0, 24.0, 15.0
-t, resp = generate_respiratory_signal(duration, fs, rr)
+t, resp = generate_respiratory_signal(duration, fs; respiratory_rate = rr)
 
 # Create phantom with moderate resolution for faster computation
 nx, ny, nz = 128, 128, 128

@@ -111,7 +111,7 @@ custom_geometry = TubesGeometry(
     gap_fraction=0.1            # Gap between tubes as fraction of their largest possible radius (default: 0.3)
 )
 
-phantom_custom_geom = create_tubes_phantom(256, 256, 256; tg=custom_geometry)
+phantom_custom_geom = create_tubes_phantom(256, 256, 256; geometry=custom_geometry)
 jim(phantom_custom_geom[:, :, div(end, 2)]; title="Custom Geometry")
 savefig("tubes_custom_geometry.png"); nothing # hide
 ```
@@ -130,7 +130,7 @@ custom_intensities = TubesIntensities(
     tube_fillings=[0.2, 0.4, 0.6, 0.8, 1.0]  # Different intensity for each tube
 )
 
-phantom_custom_intensity = create_tubes_phantom(256, 256, 256; ti=custom_intensities)
+phantom_custom_intensity = create_tubes_phantom(256, 256, 256; intensities=custom_intensities)
 jim(phantom_custom_intensity[:, :, div(end, 2)]; title="Custom Intensities")
 savefig("tubes_custom_intensity.png"); nothing # hide
 ```
@@ -144,7 +144,7 @@ Extract the outer cylinder, the tube walls or the fillings of individual tubes:
 ```@example imports
 # Create mask of the second tube
 tube_mask = create_tubes_phantom(256, 256, :axial;
-    ti=TubesMask(tube_fillings=[false, true, false, false, false, false]))
+    intensities=TubesMask(tube_fillings=[false, true, false, false, false, false]))
 jim(tube_mask; title="Mask of the Second Tube", yflip=false)
 savefig("tubes_mask.png"); nothing # hide
 ```
@@ -166,7 +166,7 @@ intensity_stack = [
     TubesIntensities(outer_cylinder=0.75, tube_fillings=[0.3, 0.6, 0.9, 1.2, 1.5])
 ]
 
-phantom_stack = create_tubes_phantom(256, 256, 256; ti=intensity_stack)
+phantom_stack = create_tubes_phantom(256, 256, 256; intensities=intensity_stack)
 
 # Stack has shape (256, 256, 256, 4) - 4 different intensity configurations
 println("Stack shape: $(size(phantom_stack))")
@@ -196,7 +196,7 @@ intensities_linear = [
     for i in 1:10
 ]
 
-phantom_linearity = create_tubes_phantom(256, 256, 256; ti=intensities_linear)
+phantom_linearity = create_tubes_phantom(256, 256, 256; intensities=intensities_linear)
 
 # Measure mean signal in each frame
 mean_signals = [mean(phantom_linearity[:, :, div(end, 2), i]) for i in 1:10]

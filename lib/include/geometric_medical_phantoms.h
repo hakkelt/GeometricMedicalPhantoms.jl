@@ -83,8 +83,8 @@ extern "C" {
  * modify any field before passing to gmp_generate_respiratory_signal().
  */
 typedef struct {
-    double minL;          /**< Minimum lung volume (liters, default 2.4)   */
-    double maxL;          /**< Maximum lung volume (liters, default 3.0)   */
+    double min_volume;    /**< Minimum lung volume (liters, default 2.4)   */
+    double max_volume;    /**< Maximum lung volume (liters, default 3.0)   */
     double asym_amp;      /**< Asymmetry harmonic amplitude (frac, def 0.2)*/
     double amp_mod_amp;   /**< Amplitude modulation amplitude (frac, 0.15) */
     double amp_mod_freq;  /**< Amplitude modulation frequency (Hz, 0.05)   */
@@ -138,7 +138,7 @@ typedef struct {
 } GmpCardiacPhysiology;
 
 /**
- * TissueIntensities — MR/CT intensity values for each tissue class in the
+ * TorsoIntensities — MR/CT intensity values for each tissue class in the
  * torso phantom.  Values are normalised floats (0..1 is typical).
  */
 typedef struct {
@@ -153,7 +153,7 @@ typedef struct {
     double rv_blood;      /**< RV blood pool (0.99)          */
     double la_blood;      /**< LA blood pool (0.97)          */
     double ra_blood;      /**< RA blood pool (0.96)          */
-} GmpTissueIntensities;
+} GmpTorsoIntensities;
 
 /**
  * TubesGeometry — geometric parameters for the tubes phantom.
@@ -207,7 +207,7 @@ typedef struct {
  * mask functions return -1.
  */
 
-/** TissueMask — selects tissues of the torso phantom. */
+/** TorsoMask — selects tissues of the torso phantom. */
 typedef struct {
     bool lung;
     bool heart;
@@ -220,7 +220,7 @@ typedef struct {
     bool rv_blood;
     bool la_blood;
     bool ra_blood;
-} GmpTissueMask;
+} GmpTorsoMask;
 
 /**
  * TubesMask — selects parts of the tubes phantom.
@@ -317,7 +317,7 @@ const char *gmp_version(void);
 
 void gmp_respiratory_physiology_default(GmpRespiratoryPhysiology *out);
 void gmp_cardiac_physiology_default(GmpCardiacPhysiology *out);
-void gmp_tissue_intensities_default(GmpTissueIntensities *out);
+void gmp_torso_intensities_default(GmpTorsoIntensities *out);
 void gmp_tubes_geometry_default(GmpTubesGeometry *out);
 
 /**
@@ -510,7 +510,7 @@ int gmp_create_torso_phantom_3d(
     const double             *cardiac_rv,
     const double             *cardiac_la,
     const double             *cardiac_ra,
-    const GmpTissueIntensities *ti,
+    const GmpTorsoIntensities *ti,
     float                    *out);
 
 /**
@@ -538,7 +538,7 @@ int gmp_create_torso_phantom_2d(
     const double             *cardiac_rv,
     const double             *cardiac_la,
     const double             *cardiac_ra,
-    const GmpTissueIntensities *ti,
+    const GmpTorsoIntensities *ti,
     float                    *out);
 
 /* -------------------------------------------------------------------------
@@ -599,7 +599,7 @@ int gmp_create_torso_mask_3d(
     const double        *cardiac_rv,
     const double        *cardiac_la,
     const double        *cardiac_ra,
-    const GmpTissueMask *mask,
+    const GmpTorsoMask *mask,
     bool                *out);
 
 int gmp_create_torso_mask_2d(
@@ -613,7 +613,7 @@ int gmp_create_torso_mask_2d(
     const double        *cardiac_rv,
     const double        *cardiac_la,
     const double        *cardiac_ra,
-    const GmpTissueMask *mask,
+    const GmpTorsoMask *mask,
     bool                *out);
 
 #ifdef __cplusplus

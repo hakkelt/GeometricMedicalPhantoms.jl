@@ -7,7 +7,7 @@ using Statistics
     @testset "Static Generation" begin
         @testset "Basic 3D phantom generation" begin
             # Test default parameters (static 3D phantom)
-            phantom = create_torso_phantom()
+            phantom = create_torso_phantom(128, 128, 128)
             @test size(phantom) == (128, 128, 128)
             @test eltype(phantom) == Float32
 
@@ -46,14 +46,14 @@ using Statistics
             @test phantom_small ≈ phantom_large_center
         end
 
-        @testset "TissueMask" begin
-            # Test that TissueMask can be created
-            lung_mask = TissueMask(lung = true)
+        @testset "TorsoMask" begin
+            # Test that TorsoMask can be created
+            lung_mask = TorsoMask(lung = true)
             @test lung_mask.lung == true
             @test lung_mask.heart == false
 
-            # Test that phantoms created with TissueMask are BitArrays
-            phantom_mask = create_torso_phantom(64, 64, 64; ti = lung_mask)
+            # Test that phantoms created with TorsoMask are BitArrays
+            phantom_mask = create_torso_phantom(64, 64, 64; intensities = lung_mask)
             @test phantom_mask isa BitArray
             @test size(phantom_mask) == (64, 64, 64)
 
@@ -64,23 +64,23 @@ using Statistics
 
         @testset "3D phantom with custom tissue intensities" begin
             # Test custom intensities with masking
-            ti_custom = TissueIntensities(
+            ti_custom = TorsoIntensities(
                 lung = 0.1, heart = 0.7, body = 0.3, lv_blood = 0.95
             )
-            phantom_custom = create_torso_phantom(64, 64, 64; ti = ti_custom)
+            phantom_custom = create_torso_phantom(64, 64, 64; intensities = ti_custom)
             @test size(phantom_custom) == (64, 64, 64)
 
             # Test each tissue type with binary mask
             tissue_types = [:lung, :heart, :body, :lv_blood]
 
             for tissue in tissue_types
-                # Create binary mask for this tissue type using TissueMask
+                # Create binary mask for this tissue type using TorsoMask
                 mask_kwargs = Dict{Symbol, Bool}()
-                for f in fieldnames(TissueIntensities)
+                for f in fieldnames(TorsoIntensities)
                     mask_kwargs[f] = (f == tissue)
                 end
-                ti_mask = TissueMask(; mask_kwargs...)
-                phantom_mask = create_torso_phantom(64, 64, 64; ti = ti_mask)
+                ti_mask = TorsoMask(; mask_kwargs...)
+                phantom_mask = create_torso_phantom(64, 64, 64; intensities = ti_mask)
 
                 # Get the mask (where this tissue exists) - phantom_mask is now BitArray
                 mask = phantom_mask
@@ -111,7 +111,7 @@ using Statistics
             duration = 2.0
             fs = 12.0
             rr = 15.0
-            t, resp = generate_respiratory_signal(duration, fs, rr)
+            t, resp = generate_respiratory_signal(duration, fs; respiratory_rate = rr)
 
             phantom = create_torso_phantom(64, 64, 64; respiratory_signal = resp)
             @test size(phantom, 4) == length(resp)
@@ -128,7 +128,7 @@ using Statistics
             duration = 2.0
             fs = 12.0
             hr = 70.0
-            t, vols = generate_cardiac_signals(duration, fs, hr)
+            t, vols = generate_cardiac_signals(duration, fs; heart_rate = hr)
 
             phantom = create_torso_phantom(64, 64, 64; cardiac_volumes = vols)
             @test size(phantom, 4) == length(vols.lv)
@@ -146,8 +146,8 @@ using Statistics
             fs = 12.0
             rr = 15.0
             hr = 70.0
-            t_resp, resp = generate_respiratory_signal(duration, fs, rr)
-            t_card, vols = generate_cardiac_signals(duration, fs, hr)
+            t_resp, resp = generate_respiratory_signal(duration, fs; respiratory_rate = rr)
+            t_card, vols = generate_cardiac_signals(duration, fs; heart_rate = hr)
 
             @test length(resp) == length(vols.lv)
 
@@ -166,7 +166,7 @@ using Statistics
             duration = 4.0
             fs = 24.0
             rr = 15.0
-            t, resp = generate_respiratory_signal(duration, fs, rr)
+            t, resp = generate_respiratory_signal(duration, fs; respiratory_rate = rr)
 
             # Create phantom with moderate resolution for faster computation
             nx, ny, nz = 128, 128, 128
@@ -255,14 +255,14 @@ using Statistics
             # Every combination of three lung volumes with an empty, a mean, and a full heart
             lung = repeat([1.5, 3.0, 5.0]; inner = 3)
             fill_level = repeat([0.0, 0.5, 1.0]; outer = 3)
-            ti = TissueIntensities((1.0f0:11.0f0)...)
+            ti = TorsoIntensities((1.0f0:11.0f0)...)
             volume(phantom, id, m) = count(==(id), @view phantom[:, :, :, m]) * (30 / 96)^3
-            still_heart = create_torso_phantom(96, 96, 96; respiratory_signal = lung, ti)
+            still_heart = create_torso_phantom(96, 96, 96; respiratory_signal = lung, intensities = ti)
             expected = [volume(still_heart, 1, m) / 1000 for m in 1:9]
             for (ventricle, atrium) in (((55, 130), (60, 30)), ((30, 200), (90, 20)))
                 between((from, to)) = from .+ (to - from) .* fill_level
                 vols = (lv = between(ventricle), rv = between(ventricle), la = between(atrium), ra = between(atrium))
-                phantom = create_torso_phantom(96, 96, 96; respiratory_signal = lung, cardiac_volumes = vols, ti)
+                phantom = create_torso_phantom(96, 96, 96; respiratory_signal = lung, cardiac_volumes = vols, intensities = ti)
                 lungs = [volume(phantom, 1, m) / 1000 for m in 1:9]
                 myocardium = [volume(phantom, 2, m) for m in 1:9]
                 lv = [volume(phantom, 8, m) for m in 1:9]
@@ -280,13 +280,13 @@ using Statistics
             duration = 3.0
             fs = 24.0
             hr = 70.0
-            t, vols = generate_cardiac_signals(duration, fs, hr)
+            t, vols = generate_cardiac_signals(duration, fs; heart_rate = hr)
 
             # Create phantom
             nx, ny, nz = 96, 96, 96
             phantom = create_torso_phantom(nx, ny, nz; cardiac_volumes = vols)
 
-            ti = TissueIntensities()
+            ti = TorsoIntensities()
             nt = length(vols.lv)
 
             # Helper to count voxels with specific intensity
@@ -343,8 +343,8 @@ using Statistics
         @testset "Signal length mismatch handling" begin
             duration = 2.0
             fs = 12.0
-            t_resp, resp = generate_respiratory_signal(duration, fs, 15.0)
-            t_card, vols = generate_cardiac_signals(duration, fs, 70.0)
+            t_resp, resp = generate_respiratory_signal(duration, fs; respiratory_rate = 15.0)
+            t_card, vols = generate_cardiac_signals(duration, fs; heart_rate = 70.0)
 
             # Modify cardiac volumes to have different length
             vols_short = (
@@ -362,7 +362,7 @@ using Statistics
         @testset "Missing cardiac volume fields" begin
             duration = 2.0
             fs = 12.0
-            t, resp = generate_respiratory_signal(duration, fs, 15.0)
+            t, resp = generate_respiratory_signal(duration, fs; respiratory_rate = 15.0)
 
             # Create invalid cardiac volumes (missing fields)
             vols_invalid = (lv = fill(140.0, length(resp)), rv = fill(140.0, length(resp)))
@@ -376,7 +376,7 @@ using Statistics
     @testset "Parameter Tests" begin
         @testset "Phantom contains all tissue types" begin
             phantom = create_torso_phantom(96, 96, 96)
-            ti = TissueIntensities()
+            ti = TorsoIntensities()
             frame = phantom
             unique_vals = Set(real(frame[:]))
 
@@ -455,7 +455,7 @@ using Statistics
             duration = 2.0
             fs = 12.0
             rr = 15.0
-            t, resp = generate_respiratory_signal(duration, fs, rr)
+            t, resp = generate_respiratory_signal(duration, fs; respiratory_rate = rr)
 
             phantom_f64 = create_torso_phantom(
                 64, 64, 64; respiratory_signal = resp, eltype = Float64
@@ -472,23 +472,23 @@ using Statistics
 
         @testset "eltype parameter - custom tissue intensities with Float64" begin
             # Test that Float64 custom intensities work with Float64 eltype
-            ti_custom = TissueIntensities(
+            ti_custom = TorsoIntensities(
                 lung = 0.1, heart = 0.7, body = 0.3, lv_blood = 0.95
             )
-            phantom_f64 = create_torso_phantom(64, 64, 64; ti = ti_custom, eltype = Float64)
+            phantom_f64 = create_torso_phantom(64, 64, 64; intensities = ti_custom, eltype = Float64)
             @test eltype(phantom_f64) == Float64
 
             # Test each tissue type with binary mask
             tissue_types = [:lung, :heart, :body, :lv_blood]
 
             for tissue in tissue_types
-                # Create binary mask for this tissue type using TissueMask
+                # Create binary mask for this tissue type using TorsoMask
                 mask_kwargs = Dict{Symbol, Bool}()
-                for f in fieldnames(TissueIntensities)
+                for f in fieldnames(TorsoIntensities)
                     mask_kwargs[f] = (f == tissue)
                 end
-                ti_mask = TissueMask(; mask_kwargs...)
-                phantom_mask = create_torso_phantom(64, 64, 64; ti = ti_mask)
+                ti_mask = TorsoMask(; mask_kwargs...)
+                phantom_mask = create_torso_phantom(64, 64, 64; intensities = ti_mask)
 
                 # Get the mask (where this tissue exists) - phantom_mask is now BitArray
                 mask = phantom_mask

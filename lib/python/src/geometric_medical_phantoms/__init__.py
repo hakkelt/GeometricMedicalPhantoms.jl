@@ -5,7 +5,7 @@ Pure-ctypes Python bindings for the GeometricMedicalPhantoms shared library.
 
 Usage example::
 
-    from geometric_medical_phantoms import GMPLib, TissueMask
+    from geometric_medical_phantoms import GMPLib, TorsoMask
     import numpy as np
 
     lib = GMPLib("path/to/build/lib/libgeomphantoms.so")  # .dylib / .dll on other platforms
@@ -19,11 +19,11 @@ Usage example::
     t, sig = lib.generate_respiratory_signal(60.0, 50.0, 15.0, phys)
 
     # Dynamic torso phantom
-    ti = lib.tissue_intensities_default()
-    torso = lib.create_torso_phantom_3d(64, 64, 64, resp_signal=sig, tissue=ti)
+    ti = lib.torso_intensities_default()
+    torso = lib.create_torso_phantom_3d(64, 64, 64, resp_signal=sig, intensities=ti)
 
     # Mask of the lungs (dtype bool)
-    lungs = lib.create_torso_phantom_3d(64, 64, 64, tissue=TissueMask(lung=True))
+    lungs = lib.create_torso_phantom_3d(64, 64, 64, intensities=TorsoMask(lung=True))
 
 The library data layout uses column-major (Fortran/Julia) order in memory.
 numpy arrays returned by this module follow that convention: the first index
@@ -144,8 +144,8 @@ def _forward_console_events() -> None:
 
 class _RespiratoryPhysiology(ctypes.Structure):
     _fields_ = [
-        ("minL",         c_double),
-        ("maxL",         c_double),
+        ("min_volume",   c_double),
+        ("max_volume",   c_double),
         ("asym_amp",     c_double),
         ("amp_mod_amp",  c_double),
         ("amp_mod_freq", c_double),
@@ -197,7 +197,7 @@ class _CardiacPhysiology(ctypes.Structure):
     ]
 
 
-class _TissueIntensities(ctypes.Structure):
+class _TorsoIntensities(ctypes.Structure):
     _fields_ = [
         ("lung",          c_double),
         ("heart",         c_double),
@@ -249,8 +249,8 @@ class _SheppLoganIntensities(ctypes.Structure):
     ]
 
 
-class _TissueMask(ctypes.Structure):
-    _fields_ = [(name, c_bool) for name, _ in _TissueIntensities._fields_]
+class _TorsoMask(ctypes.Structure):
+    _fields_ = [(name, c_bool) for name, _ in _TorsoIntensities._fields_]
 
 
 class _TubesMask(ctypes.Structure):
@@ -275,8 +275,8 @@ class _SheppLoganMask(ctypes.Structure):
 
 @dataclass
 class RespiratoryPhysiology:
-    minL: float = 2.4
-    maxL: float = 3.0
+    min_volume: float = 2.4
+    max_volume: float = 3.0
     asym_amp: float = 0.2
     amp_mod_amp: float = 0.15
     amp_mod_freq: float = 0.05
@@ -333,7 +333,7 @@ class CardiacPhysiology:
 
 
 @dataclass
-class TissueIntensities:
+class TorsoIntensities:
     lung: float = 0.08
     heart: float = 0.65
     vessels_blood: float = 1.0
@@ -346,8 +346,8 @@ class TissueIntensities:
     la_blood: float = 0.97
     ra_blood: float = 0.96
 
-    def _to_c(self) -> _TissueIntensities:
-        return _TissueIntensities(*astuple(self))
+    def _to_c(self) -> _TorsoIntensities:
+        return _TorsoIntensities(*astuple(self))
 
 
 @dataclass
@@ -421,7 +421,7 @@ AXIS_SAGITTAL = 2
 
 
 @dataclass
-class TissueMask:
+class TorsoMask:
     """Selects tissues of the torso phantom."""
 
     lung: bool = False
@@ -436,8 +436,8 @@ class TissueMask:
     la_blood: bool = False
     ra_blood: bool = False
 
-    def _to_c(self) -> _TissueMask:
-        return _TissueMask(*astuple(self))
+    def _to_c(self) -> _TorsoMask:
+        return _TorsoMask(*astuple(self))
 
 
 @dataclass
@@ -583,8 +583,8 @@ class GMPLib:
         lib.gmp_cardiac_physiology_default.restype  = None
         lib.gmp_cardiac_physiology_default.argtypes = [POINTER(_CardiacPhysiology)]
 
-        lib.gmp_tissue_intensities_default.restype  = None
-        lib.gmp_tissue_intensities_default.argtypes = [POINTER(_TissueIntensities)]
+        lib.gmp_torso_intensities_default.restype  = None
+        lib.gmp_torso_intensities_default.argtypes = [POINTER(_TorsoIntensities)]
 
         lib.gmp_tubes_geometry_default.restype  = None
         lib.gmp_tubes_geometry_default.argtypes = [POINTER(_TubesGeometry)]
@@ -619,8 +619,8 @@ class GMPLib:
         sizes = {"3d": [c_int, c_int, c_int], "2d": [c_int, c_int, c_int, c_double]}
         signals = [c_int] + [POINTER(c_double)] * 5
         for kind, value, shepp_logan, tubes, torso in (
-            ("phantom", c_float, _SheppLoganIntensities, _TubesIntensities, _TissueIntensities),
-            ("mask", c_bool, _SheppLoganMask, _TubesMask, _TissueMask),
+            ("phantom", c_float, _SheppLoganIntensities, _TubesIntensities, _TorsoIntensities),
+            ("mask", c_bool, _SheppLoganMask, _TubesMask, _TorsoMask),
         ):
             for dims, size in sizes.items():
                 for phantom, arguments in (
@@ -639,7 +639,7 @@ class GMPLib:
 
     def _create(self, phantom: str, dims: str, shape: tuple, parts: ctypes.Structure, *args) -> np.ndarray:
         """Call gmp_create_<phantom>_<phantom or mask>_<dims> with the intensities or the mask and a new array."""
-        is_mask = isinstance(parts, (_SheppLoganMask, _TubesMask, _TissueMask))
+        is_mask = isinstance(parts, (_SheppLoganMask, _TubesMask, _TorsoMask))
         kind, dtype = ("mask", np.bool_) if is_mask else ("phantom", np.float32)
         name = f"gmp_create_{phantom}_{kind}_{dims}"
         array = np.empty(shape, dtype=dtype, order="F")
@@ -694,8 +694,8 @@ class GMPLib:
     def cardiac_physiology_default(self) -> CardiacPhysiology:
         return self._read_default(self._lib.gmp_cardiac_physiology_default, _CardiacPhysiology, CardiacPhysiology)
 
-    def tissue_intensities_default(self) -> TissueIntensities:
-        return self._read_default(self._lib.gmp_tissue_intensities_default, _TissueIntensities, TissueIntensities)
+    def torso_intensities_default(self) -> TorsoIntensities:
+        return self._read_default(self._lib.gmp_torso_intensities_default, _TorsoIntensities, TorsoIntensities)
 
     def tubes_geometry_default(self) -> TubesGeometry:
         return self._read_default(self._lib.gmp_tubes_geometry_default, _TubesGeometry, TubesGeometry)
@@ -722,7 +722,7 @@ class GMPLib:
         self,
         duration: float,
         fs: float,
-        rr: float,
+        respiratory_rate: float,
         physiology: Optional[RespiratoryPhysiology] = None,
     ) -> Tuple[np.ndarray, np.ndarray]:
         """
@@ -740,7 +740,7 @@ class GMPLib:
         t_buf   = np.empty(n, dtype=np.float64)
         sig_buf = np.empty(n, dtype=np.float64)
         ret = self._lib.gmp_generate_respiratory_signal(
-            c_double(duration), c_double(fs), c_double(rr),
+            c_double(duration), c_double(fs), c_double(respiratory_rate),
             ctypes.byref(phys),
             t_buf.ctypes.data_as(POINTER(c_double)),
             sig_buf.ctypes.data_as(POINTER(c_double)),
@@ -753,7 +753,7 @@ class GMPLib:
         self,
         duration: float,
         fs: float,
-        hr: float,
+        heart_rate: float,
         physiology: Optional[CardiacPhysiology] = None,
     ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
         """
@@ -769,7 +769,7 @@ class GMPLib:
         bufs = [np.empty(n, dtype=np.float64) for _ in range(5)]
         ptrs = [b.ctypes.data_as(POINTER(c_double)) for b in bufs]
         ret = self._lib.gmp_generate_cardiac_signals(
-            c_double(duration), c_double(fs), c_double(hr),
+            c_double(duration), c_double(fs), c_double(heart_rate),
             ctypes.byref(phys),
             *ptrs, c_int(n),
         )
@@ -854,7 +854,7 @@ class GMPLib:
         cardiac_rv: Optional[np.ndarray] = None,
         cardiac_la: Optional[np.ndarray] = None,
         cardiac_ra: Optional[np.ndarray] = None,
-        tissue: Union[TissueIntensities, TissueMask, None] = None,
+        intensities: Union[TorsoIntensities, TorsoMask, None] = None,
     ) -> np.ndarray:
         """
         Create a 3-D (or 4-D) torso phantom or mask.
@@ -862,7 +862,7 @@ class GMPLib:
         If resp_signal / cardiac_* are provided, the output has shape
         (nx, ny, nz, n_frames), also for a single frame; otherwise (nx, ny, nz).
         """
-        ti = (tissue or TissueIntensities())._to_c()
+        ti = (intensities or TorsoIntensities())._to_c()
         nf, frames, signal_ptrs = self._signal_args(resp_signal, cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra)
         return self._create(
             "torso", "3d", (nx, ny, nz) + frames, ti,
@@ -880,7 +880,7 @@ class GMPLib:
         cardiac_rv: Optional[np.ndarray] = None,
         cardiac_la: Optional[np.ndarray] = None,
         cardiac_ra: Optional[np.ndarray] = None,
-        tissue: Union[TissueIntensities, TissueMask, None] = None,
+        intensities: Union[TorsoIntensities, TorsoMask, None] = None,
     ) -> np.ndarray:
         """
         Create a 2-D torso phantom slice (or 3-D with time), or its mask.
@@ -888,7 +888,7 @@ class GMPLib:
         If resp_signal / cardiac_* are provided, the output has shape
         (nx, ny, n_frames), also for a single frame; otherwise (nx, ny).
         """
-        ti = (tissue or TissueIntensities())._to_c()
+        ti = (intensities or TorsoIntensities())._to_c()
         nf, frames, signal_ptrs = self._signal_args(resp_signal, cardiac_lv, cardiac_rv, cardiac_la, cardiac_ra)
         return self._create(
             "torso", "2d", (nx, ny) + frames, ti,

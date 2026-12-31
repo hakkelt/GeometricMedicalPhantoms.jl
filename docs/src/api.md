@@ -20,8 +20,8 @@ Everything related to the Torso phantom, including physiological motion.
 
 ```@docs
 create_torso_phantom
-TissueIntensities
-TissueMask
+TorsoIntensities
+TorsoMask
 RespiratoryPhysiology
 generate_respiratory_signal
 CardiacPhysiology
@@ -72,6 +72,7 @@ RotatedEllipsoid
 CylinderX
 CylinderY
 CylinderZ
+Cylinder
 ```
 
 ### Drawing

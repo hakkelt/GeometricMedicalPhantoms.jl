@@ -134,7 +134,7 @@ The package provides different intensity scaling options:
 ### CT Intensities (Original Shepp-Logan)
 
 ```@example imports
-phantom_ct = create_shepp_logan_phantom(256, 256, :axial; ti=CTSheppLoganIntensities())
+phantom_ct = create_shepp_logan_phantom(256, 256, :axial; intensities=CTSheppLoganIntensities())
 jim(phantom_ct; title="CT Shepp-Logan", clim=(0.95, 1.05), yflip=false)
 savefig("shepp_logan_ct.png"); nothing # hide
 ```
@@ -146,7 +146,7 @@ This uses the original Shepp & Logan (1974) attenuation coefficients adapted for
 ### MRI Intensities (Toft 1996)
 
 ```@example imports
-phantom_mri = create_shepp_logan_phantom(256, 256, :axial; ti=MRISheppLoganIntensities())
+phantom_mri = create_shepp_logan_phantom(256, 256, :axial; intensities=MRISheppLoganIntensities())
 jim(phantom_mri; title="MRI Shepp-Logan", yflip=false)
 savefig("shepp_logan_mri.png"); nothing # hide
 ```
@@ -178,7 +178,7 @@ custom_intensities = SheppLoganIntensities(
     extra_2=-0.1
 )
 
-phantom_custom = create_shepp_logan_phantom(256, 256, :axial; ti=custom_intensities)
+phantom_custom = create_shepp_logan_phantom(256, 256, :axial; intensities=custom_intensities)
 jim(phantom_custom; title="Custom Intensities", yflip=false)
 savefig("shepp_logan_custom.png"); nothing # hide
 ```
@@ -191,7 +191,7 @@ Extract masks for specific anatomical regions:
 
 ```@example imports
 # Create mask of the skull
-skull_mask = create_shepp_logan_phantom(256, 256, :axial; ti=SheppLoganMask(skull=true))
+skull_mask = create_shepp_logan_phantom(256, 256, :axial; intensities=SheppLoganMask(skull=true))
 jim(skull_mask; title="Skull Mask", yflip=false)
 savefig("shepp_logan_skull_mask.png"); nothing # hide
 ```
@@ -200,7 +200,7 @@ savefig("shepp_logan_skull_mask.png"); nothing # hide
 
 ```@example imports
 # Create mask of the brain
-brain_mask = create_shepp_logan_phantom(256, 256, :axial; ti=SheppLoganMask(brain=true))
+brain_mask = create_shepp_logan_phantom(256, 256, :axial; intensities=SheppLoganMask(brain=true))
 jim(brain_mask; title="Brain Mask", yflip=false)
 savefig("shepp_logan_brain_mask.png"); nothing # hide
 ```
@@ -210,7 +210,7 @@ savefig("shepp_logan_brain_mask.png"); nothing # hide
 ```@example imports
 # Create combined mask of brain structures
 structures_mask = create_shepp_logan_phantom(256, 256, :axial; 
-    ti=SheppLoganMask(brain=true, right_big=true, left_big=true))
+    intensities=SheppLoganMask(brain=true, right_big=true, left_big=true))
 jim(structures_mask; title="Brain Structures", yflip=false)
 savefig("shepp_logan_structures_mask.png"); nothing # hide
 ```

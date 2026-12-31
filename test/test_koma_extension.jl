@@ -41,8 +41,8 @@ torso_props(; kwargs...) =
     end
 
     @testset "Moving torso" begin
-        t, resp = generate_respiratory_signal(4.0, 25.0, 15.0)
-        _, volumes = generate_cardiac_signals(4.0, 25.0, 70.0)
+        t, resp = generate_respiratory_signal(4.0, 25.0; respiratory_rate = 15.0)
+        _, volumes = generate_cardiac_signals(4.0, 25.0; heart_rate = 70.0)
         spins = torso_spins(24, 24, 24; respiratory_signal = resp, cardiac_volumes = volumes, time = t, eltype = Float64)
         obj = koma_phantom(spins, torso_props(lung = EMPTY))
         @test obj.motion isa MotionList

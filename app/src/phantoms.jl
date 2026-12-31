@@ -56,10 +56,10 @@ function render_shepp_logan(save::F, request::PhantomRequest, ti::SheppLoganInte
     n = request.size
     if length(n) == 2
         fov = fov_tuple(request, SHEPP_LOGAN_FOV, Val(2))
-        save(create_shepp_logan_phantom(n[1], n[2], slice_plane(request); fov, request.slice_position, ti))
+        save(create_shepp_logan_phantom(n[1], n[2], slice_plane(request); fov, request.slice_position, intensities = ti))
     else
         fov = fov_tuple(request, SHEPP_LOGAN_FOV, Val(3))
-        save(create_shepp_logan_phantom(n[1], n[2], n[3]; fov, ti))
+        save(create_shepp_logan_phantom(n[1], n[2], n[3]; fov, intensities = ti))
     end
     return nothing
 end
@@ -68,11 +68,11 @@ function render_torso(save::F, request::PhantomRequest) where {F}
     intensity = request.intensity
     mask = request.mask
     if mask !== nothing
-        split_signals(save, request, replace_fields(TissueMask(), read_json_option(mask)))
+        split_signals(save, request, replace_fields(TorsoMask(), read_json_option(mask)))
     elseif intensity !== nothing
-        split_signals(save, request, replace_fields(TissueIntensities(), read_json_option(intensity)))
+        split_signals(save, request, replace_fields(TorsoIntensities(), read_json_option(intensity)))
     else
-        split_signals(save, request, TissueIntensities())
+        split_signals(save, request, TorsoIntensities())
     end
     return nothing
 end
@@ -90,16 +90,16 @@ function split_signals(save::F, request::PhantomRequest, ti::T) where {F, T}
 end
 
 function render_torso(
-        save::F, request::PhantomRequest, ti::TissueIntensities,
+        save::F, request::PhantomRequest, ti::TorsoIntensities,
         respiratory_signal::R, cardiac_volumes::C
     ) where {F, R <: Union{Nothing, Vector{Float64}}, C <: Union{Nothing, CardiacVolumes}}
     n = request.size
     if length(n) == 2
         fov = fov_tuple(request, TORSO_FOV, Val(2))
-        save(create_torso_phantom(n[1], n[2], slice_plane(request); fov, request.slice_position, respiratory_signal, cardiac_volumes, ti))
+        save(create_torso_phantom(n[1], n[2], slice_plane(request); fov, request.slice_position, respiratory_signal, cardiac_volumes, intensities = ti))
     else
         fov = fov_tuple(request, TORSO_FOV, Val(3))
-        save(create_torso_phantom(n[1], n[2], n[3]; fov, respiratory_signal, cardiac_volumes, ti))
+        save(create_torso_phantom(n[1], n[2], n[3]; fov, respiratory_signal, cardiac_volumes, intensities = ti))
     end
     return nothing
 end
@@ -132,10 +132,10 @@ function render_tubes(
     n = request.size
     if length(n) == 2
         fov = fov_tuple(request, TUBES_FOV, Val(2))
-        save(create_tubes_phantom(n[1], n[2], slice_plane(request); fov, request.slice_position, tg, ti))
+        save(create_tubes_phantom(n[1], n[2], slice_plane(request); fov, request.slice_position, geometry = tg, intensities = ti))
     else
         fov = fov_tuple(request, TUBES_FOV, Val(3))
-        save(create_tubes_phantom(n[1], n[2], n[3]; fov, tg, ti))
+        save(create_tubes_phantom(n[1], n[2], n[3]; fov, geometry = tg, intensities = ti))
     end
     return nothing
 end
