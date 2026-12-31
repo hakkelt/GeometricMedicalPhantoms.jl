@@ -129,8 +129,8 @@ function draw!(
     intensity = cylinder.intensity
 
     # Compute bounding box for the cylinder
-    is = idx_bounds(ax_x, cx, r)
-    js = idx_bounds(ax_y, cy, r)
+    is = idx_range(ax_x, cx, r)
+    js = idx_range(ax_y, cy, r)
     ks = idx_inside(ax_z, cz, height / 2)
 
     # Check if cylinder is fully outside the canvas
@@ -173,9 +173,9 @@ function draw!(
     intensity = cylinder.intensity
 
     # Compute bounding box for the cylinder
-    is = idx_bounds(ax_x, cx, r)
+    is = idx_range(ax_x, cx, r)
     js = idx_inside(ax_y, cy, height / 2)
-    ks = idx_bounds(ax_z, cz, r)
+    ks = idx_range(ax_z, cz, r)
 
     # Check if cylinder is fully outside the canvas
     if isempty(is) || isempty(js) || isempty(ks)
@@ -218,8 +218,8 @@ function draw!(
 
     # Compute bounding box for the cylinder
     is = idx_inside(ax_x, cx, height / 2)
-    js = idx_bounds(ax_y, cy, r)
-    ks = idx_bounds(ax_z, cz, r)
+    js = idx_range(ax_y, cy, r)
+    ks = idx_range(ax_z, cz, r)
 
     # Check if cylinder is fully outside the canvas
     if isempty(is) || isempty(js) || isempty(ks)
@@ -265,8 +265,8 @@ function draw!(
         return
     end
 
-    is = idx_bounds(ax_x, cx, r)
-    js = idx_bounds(ax_y, cy, r)
+    is = idx_range(ax_x, cx, r)
+    js = idx_range(ax_y, cy, r)
 
     # Check if cylinder is fully outside the canvas
     if isempty(is) || isempty(js)
@@ -312,7 +312,7 @@ function draw!(
         return
     end
 
-    is = idx_bounds(ax_x, cx, r)
+    is = idx_range(ax_x, cx, r)
     js = idx_inside(ax_y, cy, height / 2)
 
     # Check if cylinder is fully outside the canvas
@@ -360,7 +360,7 @@ function draw!(
     end
 
     is = idx_inside(ax_x, cx, height / 2)
-    js = idx_bounds(ax_y, cy, r)
+    js = idx_range(ax_y, cy, r)
 
     # Check if cylinder is fully outside the canvas
     if isempty(is) || isempty(js)

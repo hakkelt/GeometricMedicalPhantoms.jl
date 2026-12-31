@@ -90,9 +90,9 @@ function draw!(
     bry = sqrt(r21^2 * rx2 + r22^2 * ry2 + r23^2 * rz2)
     brz = sqrt(r31^2 * rx2 + r32^2 * ry2 + r33^2 * rz2)
 
-    is = idx_bounds(ax_x, cx, brx)
-    js = idx_bounds(ax_y, cy, bry)
-    ks = idx_bounds(ax_z, cz, brz)
+    is = idx_range(ax_x, cx, brx)
+    js = idx_range(ax_y, cy, bry)
+    ks = idx_range(ax_z, cz, brz)
 
     if isempty(is) || isempty(js) || isempty(ks)
         return
@@ -158,8 +158,8 @@ function draw!(
         return
     end
 
-    is = idx_bounds(ax_x, cx, brx)
-    js = idx_bounds(ax_y, cy, bry)
+    is = idx_range(ax_x, cx, brx)
+    js = idx_range(ax_y, cy, bry)
 
     if isempty(is) || isempty(js)
         return

@@ -93,7 +93,7 @@ GeometricMedicalPhantoms.DrawContext3D
 GeometricMedicalPhantoms.DrawContext2D
 GeometricMedicalPhantoms.rotate_coronal
 GeometricMedicalPhantoms.rotate_sagittal
-GeometricMedicalPhantoms.idx_bounds
+GeometricMedicalPhantoms.idx_range
 GeometricMedicalPhantoms.draw_pixel!
 GeometricMedicalPhantoms.AbstractTissueProperties
 ```

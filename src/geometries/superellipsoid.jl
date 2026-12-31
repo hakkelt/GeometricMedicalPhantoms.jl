@@ -48,9 +48,9 @@ function draw!(
     ex = se.ex
     intensity = se.intensity
 
-    is = idx_bounds(ax_x, cx, rx)
-    js = idx_bounds(ax_y, cy, ry)
-    ks = idx_bounds(ax_z, cz, rz)
+    is = idx_range(ax_x, cx, rx)
+    js = idx_range(ax_y, cy, ry)
+    ks = idx_range(ax_z, cz, rz)
 
     # Check if superellipsoid is fully outside the canvas
     if isempty(is) || isempty(js) || isempty(ks)
@@ -95,8 +95,8 @@ function draw!(
         return
     end
 
-    is = idx_bounds(ax_x, cx, rx)
-    js = idx_bounds(ax_y, cy, ry)
+    is = idx_range(ax_x, cx, rx)
+    js = idx_range(ax_y, cy, ry)
 
     # Check if superellipsoid is fully outside the canvas
     if isempty(is) || isempty(js)

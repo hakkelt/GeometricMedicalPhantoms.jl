@@ -41,14 +41,14 @@ const MaskingIntensityValue = GeometricMedicalPhantoms.MaskingIntensityValue
         @test Ellipsoid{Float32, Float64}(0, 0, 0, 1, 1, 1, 1) isa Ellipsoid{Float32, Float64}
     end
 
-    @testset "idx_bounds" begin
+    @testset "idx_range" begin
         ax = range(-1, 1, length = 5)
-        idx_bounds = GeometricMedicalPhantoms.idx_bounds
-        @test idx_bounds(ax, 0.0, 0.5) == 2:4
-        @test idx_bounds(ax, 0.0, 0.6) == 1:5
-        @test idx_bounds(ax, 1.0, 5.0) == 1:5
-        @test isempty(idx_bounds(ax, 3.0, 0.5))
-        @test isempty(idx_bounds(ax, -3.0, 0.5))
+        idx_range = GeometricMedicalPhantoms.idx_range
+        @test idx_range(ax, 0.0, 0.5) == 2:4
+        @test idx_range(ax, 0.0, 0.6) == 1:5
+        @test idx_range(ax, 1.0, 5.0) == 1:5
+        @test isempty(idx_range(ax, 3.0, 0.5))
+        @test isempty(idx_range(ax, -3.0, 0.5))
     end
 
     @testset "Axes of different types" begin

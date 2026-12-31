@@ -284,7 +284,7 @@ A new shape is a subtype of [`GeometricMedicalPhantoms.Shape`](@ref) with method
 The example below adds a box. First, define the shape:
 
 ```@example primitives_setup
-using GeometricMedicalPhantoms: Shape, idx_bounds, draw_pixel!
+using GeometricMedicalPhantoms: Shape, idx_range, draw_pixel!
 
 # Center, half of the edge lengths, and intensity
 struct Box{T, T2} <: Shape
@@ -299,16 +299,16 @@ end
 nothing # hide
 ```
 
-The `draw!` methods test the voxels near the shape. [`idx_bounds`](@ref GeometricMedicalPhantoms.idx_bounds) finds them, and
+The `draw!` methods test the voxels near the shape. [`idx_range`](@ref GeometricMedicalPhantoms.idx_range) finds them, and
 [`draw_pixel!`](@ref GeometricMedicalPhantoms.draw_pixel!) sets or adds the intensity, depending on its type:
 
 ```@example primitives_setup
 function GeometricMedicalPhantoms.draw!(
         phantom::AbstractArray{T, 3}, ax_x::AbstractVector, ax_y::AbstractVector, ax_z::AbstractVector, box::Box
     ) where {T}
-    is = idx_bounds(ax_x, box.cx, box.hx)
-    js = idx_bounds(ax_y, box.cy, box.hy)
-    ks = idx_bounds(ax_z, box.cz, box.hz)
+    is = idx_range(ax_x, box.cx, box.hx)
+    js = idx_range(ax_y, box.cy, box.hy)
+    ks = idx_range(ax_z, box.cz, box.hz)
     for k in ks, j in js, i in is
         if abs(ax_x[i] - box.cx) <= box.hx && abs(ax_y[j] - box.cy) <= box.hy && abs(ax_z[k] - box.cz) <= box.hz
             draw_pixel!(phantom, box.intensity, i, j, k)
@@ -321,8 +321,8 @@ function GeometricMedicalPhantoms.draw!(
         phantom::AbstractArray{T, 2}, ax_x::AbstractVector, ax_y::AbstractVector, z::Real, box::Box
     ) where {T}
     abs(z - box.cz) <= box.hz || return
-    is = idx_bounds(ax_x, box.cx, box.hx)
-    js = idx_bounds(ax_y, box.cy, box.hy)
+    is = idx_range(ax_x, box.cx, box.hx)
+    js = idx_range(ax_y, box.cy, box.hy)
     for j in js, i in is
         if abs(ax_x[i] - box.cx) <= box.hx && abs(ax_y[j] - box.cy) <= box.hy
             draw_pixel!(phantom, box.intensity, i, j)

@@ -44,9 +44,9 @@ function draw!(
     rx, ry, rz = se.rx, se.ry, se.rz
     intensity = se.intensity
 
-    is = idx_bounds(ax_x, cx, rx)
-    js = idx_bounds(ax_y, cy, ry)
-    ks = idx_bounds(ax_z, cz, rz)
+    is = idx_range(ax_x, cx, rx)
+    js = idx_range(ax_y, cy, ry)
+    ks = idx_range(ax_z, cz, rz)
 
     # Check if ellipsoid is fully outside the canvas
     if isempty(is) || isempty(js) || isempty(ks)
@@ -92,8 +92,8 @@ function draw!(
         return
     end
 
-    is = idx_bounds(ax_x, cx, rx)
-    js = idx_bounds(ax_y, cy, ry)
+    is = idx_range(ax_x, cx, rx)
+    js = idx_range(ax_y, cy, ry)
 
     # Check if ellipsoid is fully outside the canvas
     if isempty(is) || isempty(js)

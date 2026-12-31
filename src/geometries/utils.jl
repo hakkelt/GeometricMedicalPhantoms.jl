@@ -86,13 +86,13 @@ end
 common_type(args...) = promote_type(map(typeof, args)...)
 
 """
-    idx_bounds(ax::AbstractVector, c::Real, r::Real) -> UnitRange{Int}
+    idx_range(ax::AbstractVector, c::Real, r::Real) -> UnitRange{Int}
 
 Range of the indices of the axis `ax` that covers the interval from `c - r` to `c + r`. It is empty if the
 interval is outside the axis. The range is rounded outwards, so it can include points just outside the
 interval. A [`draw!`](@ref) method uses it to visit only the voxels near the shape.
 """
-@inline function idx_bounds(ax::AbstractVector, c::Real, r::Real)
+@inline function idx_range(ax::AbstractVector, c::Real, r::Real)
     n = length(ax)
     step = n > 1 ? (ax[2] - ax[1]) : 1.0
     i_min = floor(Int, 1 + ((c - r) - ax[1]) / step)
@@ -100,9 +100,9 @@ interval. A [`draw!`](@ref) method uses it to visit only the voxels near the sha
     return max(i_min, 1):min(i_max, n)
 end
 
-# Indices of the points of the axis from `c - r` to `c + r`. `idx_bounds` can include points just outside.
+# Indices of the points of the axis from `c - r` to `c + r`. `idx_range` can include points just outside.
 @inline function idx_inside(ax::AbstractVector, c::Real, r::Real)
-    is = idx_bounds(ax, c, r)
+    is = idx_range(ax, c, r)
     inside(i) = abs(ax[i] - c) <= r
     first_inside, last_inside = findfirst(inside, is), findlast(inside, is)
     return isnothing(first_inside) || isnothing(last_inside) ? (1:0) : is[first_inside]:is[last_inside]

@@ -31,7 +31,7 @@ export TissueProperties, TorsoTissueProperties, SheppLoganTissueProperties, Tube
 @static if VERSION >= v"1.11"
     eval(
         Expr(
-            :public, :Shape, :AdditiveIntensityValue, :MaskingIntensityValue, :draw_pixel!, :idx_bounds, :draw_shape!,
+            :public, :Shape, :AdditiveIntensityValue, :MaskingIntensityValue, :draw_pixel!, :idx_range, :draw_shape!,
             :DrawContext2D, :DrawContext3D, :rotate_coronal, :rotate_sagittal, :AbstractTissueProperties,
             :count_voxels, :calculate_volume
         )

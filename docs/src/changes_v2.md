@@ -21,6 +21,7 @@ The major version was increased because the images of tubes phantoms and of tors
 | Any 1.x version | Both signal generators cover 10 s at 50 Hz by default, so their signals can be combined. The defaults were 60 s at 50 Hz for the respiratory signal and 10 s at 500 Hz for the cardiac signals. |
 | Any 1.x version | The fields `minL` and `maxL` of [`RespiratoryPhysiology`](@ref) are called `min_volume` and `max_volume`, also in C, Python, MATLAB and the JSON value of `--physiology`. |
 | Any 1.x version | [`create_torso_phantom`](@ref) needs all sizes. The default was 128 for each of them. |
+| Any 1.x version | Custom shapes: `idx_bounds` is replaced by [`idx_range`](@ref GeometricMedicalPhantoms.idx_range), which returns a range instead of its first and last index. The range is empty if the shape is outside the axis, so `for i in idx_range(ax, c, r)` needs no check for `-1`. |
 | Any 1.x version | `count_voxels` and `calculate_volume` have the keyword `atol` instead of `tolerance`. |
 | 1.0.2 or older | `generate_cardiac_signals` varies the heart rate by 3 % by default. For a constant heart rate, pass `physiology = CardiacPhysiology(hr_var_amp = 0.0)`. |
 | 1.0.1 or older | The keyword `fovs` of the `create_*_phantom` functions is now called `fov`. |
