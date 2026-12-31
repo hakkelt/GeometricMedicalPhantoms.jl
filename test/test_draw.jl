@@ -39,6 +39,24 @@ const MaskingIntensityValue = GeometricMedicalPhantoms.MaskingIntensityValue
         @test Ellipsoid(0, 0, 0, 1, 1, 1, 1.0f0) isa Ellipsoid{Int, Float32}
         @test CylinderZ(0.0f0, 0, 0, 1, 1, true) isa CylinderZ{Float32, Bool}
         @test Ellipsoid{Float32, Float64}(0, 0, 0, 1, 1, 1, 1) isa Ellipsoid{Float32, Float64}
-        @test_throws "plane must be" RotatedEllipsoid(0, 0, 0, 1, 1, 1, 0, 0, 0, 1.0, :oblique)
+    end
+
+    @testset "idx_bounds" begin
+        ax = range(-1, 1, length = 5)
+        idx_bounds = GeometricMedicalPhantoms.idx_bounds
+        @test idx_bounds(ax, 0.0, 0.5) == 2:4
+        @test idx_bounds(ax, 0.0, 0.6) == 1:5
+        @test idx_bounds(ax, 1.0, 5.0) == 1:5
+        @test isempty(idx_bounds(ax, 3.0, 0.5))
+        @test isempty(idx_bounds(ax, -3.0, 0.5))
+    end
+
+    @testset "Axes of different types" begin
+        ax = range(-1, 1, length = 8)
+        shape = Ellipsoid(0, 0, 0, 0.5, 0.7, 0.9, 1.0)
+        render(axes...) = (image = zeros(8, 8, 8); GeometricMedicalPhantoms.draw_shape!(GeometricMedicalPhantoms.DrawContext3D(image, axes...), shape); image)
+        @test render(ax, collect(ax), ax) == render(ax, ax, ax)
+        slice(axes...) = (image = zeros(8, 8); GeometricMedicalPhantoms.draw_shape!(GeometricMedicalPhantoms.DrawContext2D{:coronal}(image, axes..., 0.0), shape); image)
+        @test slice(ax, collect(ax)) == slice(ax, ax)
     end
 end

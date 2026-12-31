@@ -86,9 +86,9 @@ end
 common_type(args...) = promote_type(map(typeof, args)...)
 
 """
-    idx_bounds(ax::AbstractVector, c::Real, r::Real) -> (i_min, i_max)
+    idx_bounds(ax::AbstractVector, c::Real, r::Real) -> UnitRange{Int}
 
-Range of the indices of the axis `ax` that covers the interval from `c - r` to `c + r`, or `(-1, -1)` if the
+Range of the indices of the axis `ax` that covers the interval from `c - r` to `c + r`. It is empty if the
 interval is outside the axis. The range is rounded outwards, so it can include points just outside the
 interval. A [`draw!`](@ref) method uses it to visit only the voxels near the shape.
 """
@@ -97,29 +97,20 @@ interval. A [`draw!`](@ref) method uses it to visit only the voxels near the sha
     step = n > 1 ? (ax[2] - ax[1]) : 1.0
     i_min = floor(Int, 1 + ((c - r) - ax[1]) / step)
     i_max = ceil(Int, 1 + ((c + r) - ax[1]) / step)
-    if n < i_min || i_max < 1
-        return -1, -1
-    end
-    if i_min < 1
-        i_min = 1
-    end
-    if n < i_max
-        i_max = n
-    end
-    return i_min, i_max
+    return max(i_min, 1):min(i_max, n)
 end
 
 """
     DrawContext3D(image, ax_x, ax_y, ax_z)
 
 Volume to draw into with [`draw_shape!`](@ref GeometricMedicalPhantoms.draw_shape!), and the coordinates of its
-voxels. The three axes must have the same type.
+voxels.
 """
-struct DrawContext3D{I <: AbstractArray, AX <: AbstractVector}
+struct DrawContext3D{I <: AbstractArray, AX <: AbstractVector, AY <: AbstractVector, AZ <: AbstractVector}
     image::I
     ax_x::AX
-    ax_y::AX
-    ax_z::AX
+    ax_y::AY
+    ax_z::AZ
 end
 
 """
@@ -129,14 +120,13 @@ Slice to draw into with [`draw_shape!`](@ref GeometricMedicalPhantoms.draw_shape
 `:axial`, `:coronal` or `:sagittal`, for a slice at the given position on the z, y or x axis. The vectors `ax_1`
 and `ax_2` hold the coordinates along the remaining axes, in the order x, y, z.
 """
-struct DrawContext2D{A, I <: AbstractArray, AX <: AbstractVector, T <: Real}
+struct DrawContext2D{A, I <: AbstractArray, A1 <: AbstractVector, A2 <: AbstractVector, T <: Real}
     image::I
-    ax_1::AX
-    ax_2::AX
+    ax_1::A1
+    ax_2::A2
     ax_3_val::T
-    function DrawContext2D{A}(image::I, ax_1::AX, ax_2::AX, ax_3_val::T) where {A, I <: AbstractArray, AX <: AbstractVector, T <: Real}
-        return new{A, I, AX, T}(image, ax_1, ax_2, ax_3_val)
-    end
+    DrawContext2D{A}(image::I, ax_1::A1, ax_2::A2, ax_3_val::T) where {A, I, A1, A2, T} =
+        new{A, I, A1, A2, T}(image, ax_1, ax_2, ax_3_val)
 end
 
 """

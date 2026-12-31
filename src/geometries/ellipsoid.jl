@@ -44,12 +44,12 @@ function draw!(
     rx, ry, rz = se.rx, se.ry, se.rz
     intensity = se.intensity
 
-    ix_min, ix_max = idx_bounds(ax_x, cx, rx)
-    iy_min, iy_max = idx_bounds(ax_y, cy, ry)
-    iz_min, iz_max = idx_bounds(ax_z, cz, rz)
+    is = idx_bounds(ax_x, cx, rx)
+    js = idx_bounds(ax_y, cy, ry)
+    ks = idx_bounds(ax_z, cz, rz)
 
     # Check if ellipsoid is fully outside the canvas
-    if ix_min == -1 || iy_min == -1 || iz_min == -1
+    if isempty(is) || isempty(js) || isempty(ks)
         return
     end
 
@@ -57,16 +57,16 @@ function draw!(
     inv_ry = 1.0 / ry
     inv_rz = 1.0 / rz
 
-    _dx = @. (ax_x[ix_min:ix_max] - cx) * inv_rx
+    _dx = @. (ax_x[is] - cx) * inv_rx
     dx = _dx .* _dx
-    _dy = @. (ax_y[iy_min:iy_max] - cy) * inv_ry
+    _dy = @. (ax_y[js] - cy) * inv_ry
     dy = _dy .* _dy
-    _dz = @. (ax_z[iz_min:iz_max] - cz) * inv_rz
+    _dz = @. (ax_z[ks] - cz) * inv_rz
     dz = _dz .* _dz
-    @inbounds for k in iz_min:iz_max
-        for j in iy_min:iy_max
-            for i in ix_min:ix_max
-                if dx[i - ix_min + 1] + dy[j - iy_min + 1] + dz[k - iz_min + 1] <= 1.0
+    @inbounds for k in ks
+        for j in js
+            for i in is
+                if dx[i - first(is) + 1] + dy[j - first(js) + 1] + dz[k - first(ks) + 1] <= 1.0
                     draw_pixel!(phantom, intensity, i, j, k)
                 end
             end
@@ -92,11 +92,11 @@ function draw!(
         return
     end
 
-    ix_min, ix_max = idx_bounds(ax_x, cx, rx)
-    iy_min, iy_max = idx_bounds(ax_y, cy, ry)
+    is = idx_bounds(ax_x, cx, rx)
+    js = idx_bounds(ax_y, cy, ry)
 
     # Check if ellipsoid is fully outside the canvas
-    if ix_min == -1 || iy_min == -1
+    if isempty(is) || isempty(js)
         return
     end
 
@@ -105,15 +105,15 @@ function draw!(
     inv_rz = 1.0 / rz
 
     # Precompute directions
-    _dx = @. (ax_x[ix_min:ix_max] - cx) * inv_rx
+    _dx = @. (ax_x[is] - cx) * inv_rx
     dx = _dx .* _dx
-    _dy = @. (ax_y[iy_min:iy_max] - cy) * inv_ry
+    _dy = @. (ax_y[js] - cy) * inv_ry
     dy = _dy .* _dy
     _dz = (ax_z - cz) * inv_rz
     dz = _dz * _dz
-    @inbounds for j in iy_min:iy_max
-        for i in ix_min:ix_max
-            if dx[i - ix_min + 1] + dy[j - iy_min + 1] + dz <= 1.0
+    @inbounds for j in js
+        for i in is
+            if dx[i - first(is) + 1] + dy[j - first(js) + 1] + dz <= 1.0
                 draw_pixel!(phantom, intensity, i, j)
             end
         end

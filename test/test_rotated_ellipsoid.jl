@@ -57,10 +57,6 @@ end
 
 @testset "RotatedEllipsoid Tests" begin
 
-    @testset "get_rotation_matrix - invalid plane (line 76)" begin
-        @test_throws "plane must be" GeometricMedicalPhantoms.get_rotation_matrix(0.0, 0.0, 0.0, :invalid_plane)
-    end
-
     @testset "get_rotation_matrix - Z-Y-X Euler angles" begin
         # Test rotation matrices against analytical formulas
         # Z-Y-X Euler convention: R = Rz(phi) * Ry(theta) * Rx(psi)
@@ -81,18 +77,18 @@ end
         R_expected = Rz * Ry * Rx
 
         # Test axial plane (standard orientation)
-        R_axial = GeometricMedicalPhantoms.get_rotation_matrix(phi, theta, psi, :axial)
+        R_axial = GeometricMedicalPhantoms.get_rotation_matrix(phi, theta, psi, (1, 2, 3))
         R_axial_matrix = reshape(collect(R_axial), 3, 3)'
         @test R_axial_matrix ≈ R_expected atol = 1.0e-10
 
         # Test coronal plane (permutation: [1, 3, 2] → swap y and z)
-        R_coronal = GeometricMedicalPhantoms.get_rotation_matrix(phi, theta, psi, :coronal)
+        R_coronal = GeometricMedicalPhantoms.get_rotation_matrix(phi, theta, psi, (1, 3, 2))
         R_coronal_matrix = reshape(collect(R_coronal), 3, 3)'
         R_expected_coronal = R_expected[[1, 3, 2], :]
         @test R_coronal_matrix ≈ R_expected_coronal atol = 1.0e-10
 
         # Test sagittal plane (permutation: [2, 3, 1] → x→z, y→x, z→y)
-        R_sagittal = GeometricMedicalPhantoms.get_rotation_matrix(phi, theta, psi, :sagittal)
+        R_sagittal = GeometricMedicalPhantoms.get_rotation_matrix(phi, theta, psi, (2, 3, 1))
         R_sagittal_matrix = reshape(collect(R_sagittal), 3, 3)'
         R_expected_sagittal = R_expected[[2, 3, 1], :]
         @test R_sagittal_matrix ≈ R_expected_sagittal atol = 1.0e-10
@@ -100,7 +96,7 @@ end
 
     @testset "get_rotation_matrix - identity rotation" begin
         # Zero angles should give identity matrix
-        R_identity = GeometricMedicalPhantoms.get_rotation_matrix(0.0, 0.0, 0.0, :axial)
+        R_identity = GeometricMedicalPhantoms.get_rotation_matrix(0.0, 0.0, 0.0, (1, 2, 3))
         R_identity_matrix = reshape(collect(R_identity), 3, 3)'
         @test R_identity_matrix ≈ I(3) atol = 1.0e-10
     end
@@ -162,21 +158,27 @@ end
 
         # Axial: z-axis is "up", ellipsoid unrotated
         phantom_axial = zeros(Float32, nx, ny, nz)
-        ellipsoid_axial = RotatedEllipsoid(0.0, 0.0, 0.0, rx, ry, rz, 0.0, 0.0, 0.0, MaskingIntensityValue(1.0), :axial)
+        ellipsoid_axial = RotatedEllipsoid(0.0, 0.0, 0.0, rx, ry, rz, 0.0, 0.0, 0.0, MaskingIntensityValue(1.0))
         GeometricMedicalPhantoms.draw!(phantom_axial, ax, ax, ax, ellipsoid_axial)
         mid = div(nz, 2) + 1
         @test test_slice_for_ellipse(phantom_axial[:, :, mid], ax, ax, 0.0, 0.0, rx, ry, I(2), 1.0) == "ok"
 
-        # Coronal and sagittal just verify non-zero volume
-        phantom_coronal = zeros(Float32, nx, ny, nz)
-        ellipsoid_coronal = RotatedEllipsoid(0.0, 0.0, 0.0, rx, ry, rz, 0.0, 0.0, 0.0, MaskingIntensityValue(1.0), :coronal)
-        GeometricMedicalPhantoms.draw!(phantom_coronal, ax, ax, ax, ellipsoid_coronal)
-        @test sum(phantom_coronal .> 0) > 0
-
-        phantom_sagittal = zeros(Float32, nx, ny, nz)
-        ellipsoid_sagittal = RotatedEllipsoid(0.0, 0.0, 0.0, rx, ry, rz, 0.0, 0.0, 0.0, MaskingIntensityValue(1.0), :sagittal)
-        GeometricMedicalPhantoms.draw!(phantom_sagittal, ax, ax, ax, ellipsoid_sagittal)
-        @test sum(phantom_sagittal .> 0) > 0
+        # Rotations reorder the dimensions of the volume, also when applied repeatedly
+        ax_x, ax_y, ax_z = range(-1, 1, length = 30), range(-1, 1, length = 32), range(-1, 1, length = 34)
+        ellipsoid = RotatedEllipsoid(0.1, -0.2, 0.15, rx, ry, rz, 0.3, 0.5, 0.7, 1.0)
+        function render(axes, shape)
+            phantom = zeros(map(length, axes))
+            draw!(phantom, axes..., shape)
+            return phantom
+        end
+        volume = render((ax_x, ax_y, ax_z), ellipsoid)
+        @test any(!iszero, volume)
+        coronal, sagittal = GeometricMedicalPhantoms.rotate_coronal, GeometricMedicalPhantoms.rotate_sagittal
+        @test render((ax_x, ax_z, ax_y), coronal(ellipsoid)) == permutedims(volume, (1, 3, 2))
+        @test render((ax_y, ax_z, ax_x), sagittal(ellipsoid)) == permutedims(volume, (2, 3, 1))
+        @test coronal(coronal(ellipsoid)) === ellipsoid
+        @test sagittal(sagittal(sagittal(ellipsoid))) === ellipsoid
+        @test render((ax_y, ax_x, ax_z), coronal(sagittal(ellipsoid))) == permutedims(volume, (2, 1, 3))
     end
 
     @testset "2D draw - unrotated ellipse" begin

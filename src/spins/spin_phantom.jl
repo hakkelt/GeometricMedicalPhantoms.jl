@@ -15,7 +15,14 @@ struct SpinMotion{T <: AbstractFloat}
     dz::Matrix{T}
     t::Vector{T}
     t_unit::Vector{T}
+    function SpinMotion{T}(dx, dy, dz, t, t_unit) where {T <: AbstractFloat}
+        size(dx) == size(dy) == size(dz) || throw(ArgumentError("dx, dy and dz must have the same size"))
+        length(t) == length(t_unit) || throw(ArgumentError("t and t_unit must have the same length"))
+        return new{T}(dx, dy, dz, t, t_unit)
+    end
 end
+
+SpinMotion(dx::AbstractMatrix{T}, dy, dz, t, t_unit) where {T <: AbstractFloat} = SpinMotion{T}(dx, dy, dz, t, t_unit)
 
 """
     SpinPhantom{T}
@@ -38,7 +45,18 @@ struct SpinPhantom{T <: AbstractFloat}
     tissue::Vector{Int32}
     tissue_names::Vector{Symbol}
     motion::Vector{SpinMotion{T}}
+    function SpinPhantom{T}(x, y, z, tissue, tissue_names, motion) where {T <: AbstractFloat}
+        length(x) == length(y) == length(z) == length(tissue) ||
+            throw(ArgumentError("x, y, z and tissue must have one element for every spin"))
+        all(in(eachindex(tissue_names)), tissue) || throw(ArgumentError("tissue must hold indices of tissue_names"))
+        all(m -> size(m.dx, 1) == length(x), motion) ||
+            throw(ArgumentError("the displacements of the motion must have one row for every spin"))
+        return new{T}(x, y, z, tissue, tissue_names, motion)
+    end
 end
+
+SpinPhantom(x::AbstractVector{T}, y, z, tissue, tissue_names, motion) where {T <: AbstractFloat} =
+    SpinPhantom{T}(x, y, z, tissue, tissue_names, motion)
 
 Base.length(spins::SpinPhantom) = length(spins.x)
 
@@ -125,7 +143,7 @@ Drawing context that writes the drawing index of the topmost shape into `owner` 
 shape) and records the tissue of every shape, which the shapes carry as their intensity.
 """
 struct OwnerContext
-    canvas::DrawContext3D{Array{Int32, 3}, Vector{Float64}}
+    canvas::DrawContext3D{Array{Int32, 3}, Vector{Float64}, Vector{Float64}, Vector{Float64}}
     tissue::Vector{Int32}
 end
 
@@ -135,7 +153,7 @@ tissue_index(intensity::Union{AdditiveIntensityValue, MaskingIntensityValue}) = 
 with_intensity(s::Ellipsoid, v) = Ellipsoid(s.cx, s.cy, s.cz, s.rx, s.ry, s.rz, v)
 with_intensity(s::SuperEllipsoid, v) = SuperEllipsoid(s.cx, s.cy, s.cz, s.rx, s.ry, s.rz, s.ex, v)
 with_intensity(s::RotatedEllipsoid, v) =
-    RotatedEllipsoid(s.cx, s.cy, s.cz, s.rx, s.ry, s.rz, s.phi, s.theta, s.psi, v, s.plane)
+    rotated_ellipsoid((s.cx, s.cy, s.cz), s, v, s.axis_order)
 with_intensity(s::CylinderZ, v) = CylinderZ(s.cx, s.cy, s.cz, s.r, s.height, v)
 
 function draw_shape!(ctx::OwnerContext, shape::Shape)

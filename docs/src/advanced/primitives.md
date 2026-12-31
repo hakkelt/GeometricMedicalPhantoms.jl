@@ -306,12 +306,10 @@ The `draw!` methods test the voxels near the shape. [`idx_bounds`](@ref Geometri
 function GeometricMedicalPhantoms.draw!(
         phantom::AbstractArray{T, 3}, ax_x::AbstractVector, ax_y::AbstractVector, ax_z::AbstractVector, box::Box
     ) where {T}
-    ix_min, ix_max = idx_bounds(ax_x, box.cx, box.hx)
-    iy_min, iy_max = idx_bounds(ax_y, box.cy, box.hy)
-    iz_min, iz_max = idx_bounds(ax_z, box.cz, box.hz)
-    # The box is outside the volume
-    (ix_min == -1 || iy_min == -1 || iz_min == -1) && return
-    for k in iz_min:iz_max, j in iy_min:iy_max, i in ix_min:ix_max
+    is = idx_bounds(ax_x, box.cx, box.hx)
+    js = idx_bounds(ax_y, box.cy, box.hy)
+    ks = idx_bounds(ax_z, box.cz, box.hz)
+    for k in ks, j in js, i in is
         if abs(ax_x[i] - box.cx) <= box.hx && abs(ax_y[j] - box.cy) <= box.hy && abs(ax_z[k] - box.cz) <= box.hz
             draw_pixel!(phantom, box.intensity, i, j, k)
         end
@@ -323,10 +321,9 @@ function GeometricMedicalPhantoms.draw!(
         phantom::AbstractArray{T, 2}, ax_x::AbstractVector, ax_y::AbstractVector, z::Real, box::Box
     ) where {T}
     abs(z - box.cz) <= box.hz || return
-    ix_min, ix_max = idx_bounds(ax_x, box.cx, box.hx)
-    iy_min, iy_max = idx_bounds(ax_y, box.cy, box.hy)
-    (ix_min == -1 || iy_min == -1) && return
-    for j in iy_min:iy_max, i in ix_min:ix_max
+    is = idx_bounds(ax_x, box.cx, box.hx)
+    js = idx_bounds(ax_y, box.cy, box.hy)
+    for j in js, i in is
         if abs(ax_x[i] - box.cx) <= box.hx && abs(ax_y[j] - box.cy) <= box.hy
             draw_pixel!(phantom, box.intensity, i, j)
         end
