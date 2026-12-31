@@ -3,28 +3,10 @@
 # Ellipsoid(cx, cy, cz, rx, ry, rz, intensity)
 ell = Ellipsoid(0.0, 0.0, 0.0, 1.0, 0.5, 0.8, 1.0)
 
-println(&quot;Ellipsoid: $ell&quot;)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Ellipsoid: Ellipsoid{Float64, Float64}(0.0, 0.0, 0.0, 1.0, 0.5, 0.8, 1.0)</code></pre><h3 id="Visual-Example"><a class="docs-heading-anchor" href="#Visual-Example">Visual Example</a><a id="Visual-Example-1"></a><a class="docs-heading-anchor-permalink" href="#Visual-Example" title="Permalink"></a></h3><pre><code class="language-julia hljs"># Draw a phantom containing a single ellipsoid
-primitives = [
-    Ellipsoid(0.0, 0.0, 0.0, 0.8, 0.6, 0.5, 1.0)
-]
-
-# Create simple 2D drawing function for visualization
+println(&quot;Ellipsoid: $ell&quot;)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Ellipsoid: Ellipsoid{Float64, Float64}(0.0, 0.0, 0.0, 1.0, 0.5, 0.8, 1.0)</code></pre><h3 id="Visual-Example"><a class="docs-heading-anchor" href="#Visual-Example">Visual Example</a><a id="Visual-Example-1"></a><a class="docs-heading-anchor-permalink" href="#Visual-Example" title="Permalink"></a></h3><pre><code class="language-julia hljs"># Draw the slice of an ellipsoid at z = 0
+ax = range(-1, 1, length=128)
 phantom_2d = zeros(Float32, 128, 128)
-for i in 1:128
-    for j in 1:128
-        x = (i - 64) / 64  # Map to [-1, 1]
-        y = (j - 64) / 64
-        z = 0.0  # Center z-slice
-
-        for prim in primitives
-            # Simple point-in-ellipsoid test
-            dx, dy, dz = x - prim.cx, y - prim.cy, z - prim.cz
-            if (dx/prim.rx)^2 + (dy/prim.ry)^2 + (dz/prim.rz)^2 &lt;= 1.0
-                phantom_2d[i, j] = prim.intensity
-            end
-        end
-    end
-end
+draw!(phantom_2d, ax, ax, 0.0, Ellipsoid(0.0, 0.0, 0.0, 0.8, 0.6, 0.5, 1.0))
 
 jim(phantom_2d; title=&quot;Single Ellipsoid&quot;)</code></pre><p><img src="../ellipsoid_example.png" alt="ellipsoid_example.png"/></p><h2 id="SuperEllipsoid"><a class="docs-heading-anchor" href="#SuperEllipsoid">SuperEllipsoid</a><a id="SuperEllipsoid-1"></a><a class="docs-heading-anchor-permalink" href="#SuperEllipsoid" title="Permalink"></a></h2><p>A SuperEllipsoid generalizes the ellipsoid by introducing adjustable exponents. This allows creating shapes ranging from perfect spheres to rounded boxes.</p><h3 id="Mathematical-Definition-2"><a class="docs-heading-anchor" href="#Mathematical-Definition-2">Mathematical Definition</a><a class="docs-heading-anchor-permalink" href="#Mathematical-Definition-2" title="Permalink"></a></h3><p>A SuperEllipsoid centered at <span>$(c_x, c_y, c_z)$</span> with radii <span>$(r_x, r_y, r_z)$</span> and exponents <span>$(e_x, e_y, e_z)$</span> is defined by:</p><p class="math-container">\[\left|\frac{x - c_x}{r_x}\right|^{e_x} + \left|\frac{y - c_y}{r_y}\right|^{e_y} + \left|\frac{z - c_z}{r_z}\right|^{e_z} \leq 1\]</p><p>When all exponents equal 2, this reduces to the standard ellipsoid. As exponents increase, the shape becomes more &quot;boxy&quot;; as they decrease toward 1, it becomes more &quot;pointy.&quot;</p><h3 id="Parameters-2"><a class="docs-heading-anchor" href="#Parameters-2">Parameters</a><a class="docs-heading-anchor-permalink" href="#Parameters-2" title="Permalink"></a></h3><pre><code class="language-julia hljs"># SuperEllipsoid with adjustable curvature
 # SuperEllipsoid(cx, cy, cz, rx, ry, rz, (ex, ey, ez), intensity)
@@ -38,19 +20,7 @@ exponent_labels = [&quot;Standard (2,2,2)&quot;, &quot;Pointy (1.5,1.5,1.5)&quot
 
 for (idx, (exp, label)) in enumerate(zip(exponents_list, exponent_labels))
     phantom_super = zeros(Float32, 128, 128)
-    for i in 1:128
-        for j in 1:128
-            x = (i - 64) / 64
-            y = (j - 64) / 64
-            z = 0.0
-
-            # SuperEllipsoid point test
-            dx, dy, dz = x, y, z
-            if abs(dx/1.0)^exp[1] + abs(dy/0.8)^exp[2] + abs(dz/0.6)^exp[3] &lt;= 1.0
-                phantom_super[i, j] = 1.0
-            end
-        end
-    end
+    draw!(phantom_super, ax, ax, 0.0, SuperEllipsoid(0.0, 0.0, 0.0, 1.0, 0.8, 0.6, exp, 1.0))
 
     # Plot in subplot
     heatmap!(fig_superell[idx], phantom_super&#39;, title=label, aspect_ratio=:equal, color=:grays)
@@ -58,7 +28,7 @@ end</code></pre><p><img src="../superellipsoid_exponents.png" alt="superellipsoi
 # RotatedEllipsoid(cx, cy, cz, rx, ry, rz, phi, theta, psi, intensity)
 rot_ell = RotatedEllipsoid(0.0, 0.0, 0.0, 0.8, 0.4, 0.3, 0.3, 0.4, 0.2, 0.7)
 
-println(&quot;RotatedEllipsoid: $rot_ell&quot;)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">RotatedEllipsoid: RotatedEllipsoid{Float64, Float64}(0.0, 0.0, 0.0, 0.8, 0.4, 0.3, 0.3, 0.4, 0.2, 0.7, :axial)</code></pre><h3 id="Rotation-Angles"><a class="docs-heading-anchor" href="#Rotation-Angles">Rotation Angles</a><a id="Rotation-Angles-1"></a><a class="docs-heading-anchor-permalink" href="#Rotation-Angles" title="Permalink"></a></h3><p>Rotations are specified using Euler angles in Z-Y-X order (phi, theta, psi).</p><pre><code class="language-julia hljs"># Demonstrate rotation angles
+println(&quot;RotatedEllipsoid: $rot_ell&quot;)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">RotatedEllipsoid: RotatedEllipsoid{Float64, Float64}(0.0, 0.0, 0.0, 0.8, 0.4, 0.3, 0.3, 0.4, 0.2, 0.7, (1, 2, 3))</code></pre><h3 id="Rotation-Angles"><a class="docs-heading-anchor" href="#Rotation-Angles">Rotation Angles</a><a id="Rotation-Angles-1"></a><a class="docs-heading-anchor-permalink" href="#Rotation-Angles" title="Permalink"></a></h3><p>The angles <code>phi</code>, <code>theta</code> and <code>psi</code> turn the ellipsoid around the z, y and x axis. The rotation around the x axis comes first, and the one around the z axis last.</p><pre><code class="language-julia hljs"># Demonstrate rotation angles
 using GeometricMedicalPhantoms
 
 # Create axes
@@ -68,14 +38,13 @@ ax = collect(range(-1.0, 1.0, length=nx))
 # Helper function to create and draw an ellipsoid
 function draw_ellipsoid(phi, theta, psi, title_str)
     phantom = zeros(Float32, nx, ny, nz)
-    # Using internal MaskingIntensityValue wrapper
-    ellipsoid = GeometricMedicalPhantoms.RotatedEllipsoid(
+    ellipsoid = RotatedEllipsoid(
         0.0, 0.0, 0.0,  # center
         0.3, 0.1, 0.3,  # radii
         phi, theta, psi,  # rotations
-        GeometricMedicalPhantoms.MaskingIntensityValue(1.0f0)  # intensity
+        1.0f0  # intensity
     )
-    GeometricMedicalPhantoms.draw!(phantom, ax, ax, ax, ellipsoid)
+    draw!(phantom, ax, ax, ax, ellipsoid)
     slice = phantom[:, :, 64]
     return heatmap(slice&#39;, title=title_str, aspect_ratio=:equal, color=:grays, legend=false)
 end
@@ -125,85 +94,53 @@ heatmap!(fig[2,3], phantom_y[div(nx,2), :, :]&#39;, title=&quot;CylinderY - Sagi
 # CylinderX slices
 heatmap!(fig[3,1], phantom_x[:, :, div(nz,2)]&#39;, title=&quot;CylinderX - Axial&quot;, aspect_ratio=:equal, color=:grays, legend=false, axis=false)
 heatmap!(fig[3,2], phantom_x[:, div(ny,2), :]&#39;, title=&quot;CylinderX - Coronal&quot;, aspect_ratio=:equal, color=:grays, legend=false, axis=false)
-heatmap!(fig[3,3], phantom_x[div(nx,2), :, :]&#39;, title=&quot;CylinderX - Sagittal&quot;, aspect_ratio=:equal, color=:grays, legend=false, axis=false)</code></pre><p><img src="../cylinders_example.png" alt="cylinders_example.png"/></p><h2 id="Implementing-New-Shapes"><a class="docs-heading-anchor" href="#Implementing-New-Shapes">Implementing New Shapes</a><a id="Implementing-New-Shapes-1"></a><a class="docs-heading-anchor-permalink" href="#Implementing-New-Shapes" title="Permalink"></a></h2><p>To add a new geometric primitive to GeometricMedicalPhantoms, you need to implement the following:</p><h3 id="1.-Define-the-Shape-Structure"><a class="docs-heading-anchor" href="#1.-Define-the-Shape-Structure">1. Define the Shape Structure</a><a id="1.-Define-the-Shape-Structure-1"></a><a class="docs-heading-anchor-permalink" href="#1.-Define-the-Shape-Structure" title="Permalink"></a></h3><p>Create a struct that inherits from <code>GeometricMedicalPhantoms.Shape</code>:</p><pre><code class="language-julia hljs">struct MyCustomShape{T,T2} &lt;: GeometricMedicalPhantoms.Shape
-    # Position parameters
+heatmap!(fig[3,3], phantom_x[div(nx,2), :, :]&#39;, title=&quot;CylinderX - Sagittal&quot;, aspect_ratio=:equal, color=:grays, legend=false, axis=false)</code></pre><p><img src="../cylinders_example.png" alt="cylinders_example.png"/></p><h2 id="Implementing-New-Shapes"><a class="docs-heading-anchor" href="#Implementing-New-Shapes">Implementing New Shapes</a><a id="Implementing-New-Shapes-1"></a><a class="docs-heading-anchor-permalink" href="#Implementing-New-Shapes" title="Permalink"></a></h2><p>A new shape is a subtype of <a href="../../api/#GeometricMedicalPhantoms.Shape"><code>GeometricMedicalPhantoms.Shape</code></a> with methods of the following functions:</p><table><tr><th style="text-align: right">Function</th><th style="text-align: right">Needed for</th></tr><tr><td style="text-align: right"><a href="../../api/#GeometricMedicalPhantoms.draw!"><code>draw!</code></a> with three axes</td><td style="text-align: right">Volumes</td></tr><tr><td style="text-align: right"><a href="../../api/#GeometricMedicalPhantoms.draw!"><code>draw!</code></a> with two axes and a position</td><td style="text-align: right">Slices</td></tr><tr><td style="text-align: right"><a href="../../api/#GeometricMedicalPhantoms.rotate_coronal"><code>rotate_coronal</code></a>, <a href="../../api/#GeometricMedicalPhantoms.rotate_sagittal"><code>rotate_sagittal</code></a></td><td style="text-align: right">Coronal and sagittal slices</td></tr></table><p>The example below adds a box. First, define the shape:</p><pre><code class="language-julia hljs">using GeometricMedicalPhantoms: Shape, idx_range, draw_pixel!
+
+# Center, half of the edge lengths, and intensity
+struct Box{T, T2} &lt;: Shape
     cx::T
     cy::T
     cz::T
-    
-    # Shape-specific parameters
-    param1::T
-    param2::T
-    
-    # Intensity
+    hx::T
+    hy::T
+    hz::T
     intensity::T2
-end</code></pre><h3 id="2.-Implement-Rotation-Functions"><a class="docs-heading-anchor" href="#2.-Implement-Rotation-Functions">2. Implement Rotation Functions</a><a id="2.-Implement-Rotation-Functions-1"></a><a class="docs-heading-anchor-permalink" href="#2.-Implement-Rotation-Functions" title="Permalink"></a></h3><p>For 2D slicing support, implement coordinate transformations:</p><pre><code class="language-julia hljs"># Coronal view: swap y and z
-GeometricMedicalPhantoms.rotate_coronal(shape::MyCustomShape) = 
-    MyCustomShape(shape.cx, shape.cz, shape.cy, shape.param1, shape.param2, shape.intensity)
-
-# Sagittal view: swap x with z, then y with x
-GeometricMedicalPhantoms.rotate_sagittal(shape::MyCustomShape) = 
-    MyCustomShape(shape.cy, shape.cz, shape.cx, shape.param1, shape.param2, shape.intensity)</code></pre><h3 id="3.-Implement-the-draw!-Function"><a class="docs-heading-anchor" href="#3.-Implement-the-draw!-Function">3. Implement the draw! Function</a><a id="3.-Implement-the-draw!-Function-1"></a><a class="docs-heading-anchor-permalink" href="#3.-Implement-the-draw!-Function" title="Permalink"></a></h3><p>This is the core rendering function. It should:</p><ul><li>Calculate bounding box for efficiency</li><li>Iterate only over relevant voxels</li><li>Test if each point is inside the shape</li><li>Call <code>draw_pixel!</code> to set the intensity</li></ul><pre><code class="language-julia hljs">function GeometricMedicalPhantoms.draw!(
-    phantom::AbstractArray{T,3}, 
-    ax_x::AbstractVector, 
-    ax_y::AbstractVector, 
-    ax_z::AbstractVector,
-    shape::MyCustomShape
-) where T
-    # Extract parameters
-    cx, cy, cz = shape.cx, shape.cy, shape.cz
-    param1, param2 = shape.param1, shape.param2
-    intensity = shape.intensity
-    
-    # Calculate bounding box to avoid checking all voxels
-    # Use idx_bounds from utils.jl
-    ix_min, ix_max = GeometricMedicalPhantoms.idx_bounds(ax_x, cx, radius_x)
-    iy_min, iy_max = GeometricMedicalPhantoms.idx_bounds(ax_y, cy, radius_y)
-    iz_min, iz_max = GeometricMedicalPhantoms.idx_bounds(ax_z, cz, radius_z)
-    
-    # Early exit if shape is outside phantom
-    if ix_min == -1 || iy_min == -1 || iz_min == -1
-        return
-    end
-    
-    # Iterate over bounding box
-    for iz in iz_min:iz_max, iy in iy_min:iy_max, ix in ix_min:ix_max
-        x, y, z = ax_x[ix], ax_y[iy], ax_z[iz]
-        
-        # Test if point is inside shape
-        # This is shape-specific mathematical condition
-        if inside_shape_test(x, y, z, cx, cy, cz, param1, param2)
-            # Use draw_pixel! which handles Additive vs Masking modes
-            GeometricMedicalPhantoms.draw_pixel!(phantom, intensity, ix, iy, iz)
+end</code></pre><p>The <code>draw!</code> methods test the voxels near the shape. <a href="../../api/#GeometricMedicalPhantoms.idx_range"><code>idx_range</code></a> finds them, and <a href="../../api/#GeometricMedicalPhantoms.draw_pixel!"><code>draw_pixel!</code></a> sets or adds the intensity, depending on its type:</p><pre><code class="language-julia hljs">function GeometricMedicalPhantoms.draw!(
+        phantom::AbstractArray{T, 3}, ax_x::AbstractVector, ax_y::AbstractVector, ax_z::AbstractVector, box::Box
+    ) where {T}
+    is = idx_range(ax_x, box.cx, box.hx)
+    js = idx_range(ax_y, box.cy, box.hy)
+    ks = idx_range(ax_z, box.cz, box.hz)
+    for k in ks, j in js, i in is
+        if abs(ax_x[i] - box.cx) &lt;= box.hx &amp;&amp; abs(ax_y[j] - box.cy) &lt;= box.hy &amp;&amp; abs(ax_z[k] - box.cz) &lt;= box.hz
+            draw_pixel!(phantom, box.intensity, i, j, k)
         end
     end
-    
-    return phantom
-end</code></pre><h3 id="4.-Implement-2D-Slicing-Support-(Optional)"><a class="docs-heading-anchor" href="#4.-Implement-2D-Slicing-Support-(Optional)">4. Implement 2D Slicing Support (Optional)</a><a id="4.-Implement-2D-Slicing-Support-(Optional)-1"></a><a class="docs-heading-anchor-permalink" href="#4.-Implement-2D-Slicing-Support-(Optional)" title="Permalink"></a></h3><p>For 2D slice support at arbitrary positions:</p><pre><code class="language-julia hljs">function GeometricMedicalPhantoms.draw!(
-    phantom::AbstractArray{T,2},
-    ax_1::AbstractVector,
-    ax_2::AbstractVector,
-    ax_3_val::Real,  # Fixed coordinate value
-    shape::MyCustomShape
-) where T
-    # Similar to 3D but with fixed coordinate
-    # Iterate over 2D grid and test if points at ax_3_val are inside shape
-end</code></pre><h3 id="5.-Add-Documentation"><a class="docs-heading-anchor" href="#5.-Add-Documentation">5. Add Documentation</a><a id="5.-Add-Documentation-1"></a><a class="docs-heading-anchor-permalink" href="#5.-Add-Documentation" title="Permalink"></a></h3><p>Add docstrings explaining:</p><ul><li>Mathematical definition of the shape</li><li>Parameter meanings</li><li>Typical use cases</li></ul><pre><code class="language-julia hljs">@doc raw\&quot;&quot;&quot;
-    MyCustomShape(cx, cy, cz, param1, param2, intensity)
+    return
+end
 
-Custom geometric shape for medical phantoms.
+function GeometricMedicalPhantoms.draw!(
+        phantom::AbstractArray{T, 2}, ax_x::AbstractVector, ax_y::AbstractVector, z::Real, box::Box
+    ) where {T}
+    abs(z - box.cz) &lt;= box.hz || return
+    is = idx_range(ax_x, box.cx, box.hx)
+    js = idx_range(ax_y, box.cy, box.hy)
+    for j in js, i in is
+        if abs(ax_x[i] - box.cx) &lt;= box.hx &amp;&amp; abs(ax_y[j] - box.cy) &lt;= box.hy
+            draw_pixel!(phantom, box.intensity, i, j)
+        end
+    end
+    return
+end</code></pre><p>The rotations reorder the axes, so that the <code>draw!</code> method for slices serves all three planes:</p><pre><code class="language-julia hljs"># (x, y, z) becomes (x, z, y)
+GeometricMedicalPhantoms.rotate_coronal(b::Box) = Box(b.cx, b.cz, b.cy, b.hx, b.hz, b.hy, b.intensity)
 
-The shape is defined by the equation:
-``f(x, y, z) \\leq 1``
+# (x, y, z) becomes (y, z, x)
+GeometricMedicalPhantoms.rotate_sagittal(b::Box) = Box(b.cy, b.cz, b.cx, b.hy, b.hz, b.hx, b.intensity)</code></pre><p>The box can now be drawn like the built-in shapes:</p><pre><code class="language-julia hljs">using GeometricMedicalPhantoms: DrawContext2D, draw_shape!
 
-# Fields
-- `cx, cy, cz`: Center position
-- `param1`: Description of parameter 1
-- `param2`: Description of parameter 2
-- `intensity`: Intensity value
+ax = range(-1.0, 1.0, length=128)
+image = zeros(Float32, 128, 128)
+ctx = DrawContext2D{:sagittal}(image, ax, ax, 0.0)
+draw_shape!(ctx, Ellipsoid(0.0, 0.0, 0.0, 0.5, 0.9, 0.7, 0.5))
+draw_shape!(ctx, Box(0.0, 0.2, 0.0, 0.3, 0.4, 0.2, 1.0))
 
-# Example
-\```julia
-shape = MyCustomShape(0.0, 0.0, 0.0, 1.0, 0.5, 0.8)
-\```
-&quot;&quot;&quot;</code></pre></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../../komamri/">« MRI Simulation with KomaMRI</a><a class="docs-footer-nextpage" href="../custom_phantoms/">Custom Phantoms »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Wednesday 30 December 2026 18:05">Wednesday 30 December 2026</span>. Using Julia version 1.13.6.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+jim(image; title=&quot;Sagittal slice of a box in an ellipsoid&quot;)</code></pre><p><img src="../custom_shape.png" alt="custom_shape.png"/></p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../../komamri/">« MRI Simulation with KomaMRI</a><a class="docs-footer-nextpage" href="../custom_phantoms/">Custom Phantoms »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Thursday 31 December 2026 19:56">Thursday 31 December 2026</span>. Using Julia version 1.13.6.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
