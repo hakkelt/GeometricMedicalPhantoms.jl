@@ -21,7 +21,8 @@ function write_file(f::F, path::String) where {F}
         close(io)
     catch
         close(io)
-        isfile(path) && rm(path)
+        # If `path` is a link, the file is its target.
+        isfile(path) && rm(realpath(path))
         rethrow()
     end
     return nothing

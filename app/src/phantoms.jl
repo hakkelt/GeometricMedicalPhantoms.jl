@@ -60,7 +60,7 @@ end
 
 function render_shepp_logan(save::F, request::PhantomRequest, ti::SheppLoganIntensities) where {F}
     n = request.size
-    if length(n) == 2
+    if is_slice(request)
         fov = fov_tuple(request, Val(2))
         save(create_shepp_logan_phantom(n[1], n[2], slice_plane(request); fov, request.slice_position, intensities = ti))
     else
@@ -100,7 +100,7 @@ function render_torso(
         respiratory_signal::R, cardiac_volumes::C
     ) where {F, R <: Union{Nothing, Vector{Float64}}, C <: Union{Nothing, CardiacVolumes}}
     n = request.size
-    if length(n) == 2
+    if is_slice(request)
         fov = fov_tuple(request, Val(2))
         save(create_torso_phantom(n[1], n[2], slice_plane(request); fov, request.slice_position, respiratory_signal, cardiac_volumes, intensities = ti))
     else
@@ -136,7 +136,7 @@ function render_tubes(
         ti::Union{TubesIntensities{Float64}, TubesIntensities{Bool}, Vector{TubesIntensities{Float64}}}
     ) where {F}
     n = request.size
-    if length(n) == 2
+    if is_slice(request)
         fov = fov_tuple(request, Val(2))
         save(create_tubes_phantom(n[1], n[2], slice_plane(request); fov, request.slice_position, geometry = tg, intensities = ti))
     else

@@ -49,10 +49,10 @@ function run_command(options::PhantomOptions)
     request = PhantomRequest(options)
     out_path = options.out
     format = resolve_format(options.format, out_path)
-    format != "gif" || length(request.size) == 2 || fail("GIF output requires a slice, so --size must have 2 elements")
+    format != "gif" || is_slice(request) || fail("GIF output requires a slice, so --size must have 2 elements")
 
     # The plane orders the slices of a volume. The third dimension of a slice with motion is the time.
-    plane = length(request.size) == 3 ? request.plane : nothing
+    plane = is_slice(request) ? nothing : request.plane
     save(data) = save_output(out_path, format, data; plane, voxel_size = voxel_size(request), is_slice = is_slice(request))
     if options.type == "shepp-logan"
         render_shepp_logan(save, request)

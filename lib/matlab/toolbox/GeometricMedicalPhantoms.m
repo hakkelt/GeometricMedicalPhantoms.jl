@@ -133,7 +133,7 @@ classdef GeometricMedicalPhantoms
                 '--format', 'json', ...
                 '--out', out_path};
             if ~isempty(phys)
-                phys_path = GeometricMedicalPhantoms.writeJsonTemp(phys, '.json');
+                phys_path = GeometricMedicalPhantoms.writeJsonTemp(GeometricMedicalPhantoms.numericFields(phys), '.json');
                 temp_paths{end + 1} = phys_path; %#ok<AGROW>
                 args = [args, {'--physiology', phys_path}]; %#ok<AGROW>
             end
@@ -157,7 +157,7 @@ classdef GeometricMedicalPhantoms
                 '--format', 'json', ...
                 '--out', out_path};
             if ~isempty(phys)
-                phys_path = GeometricMedicalPhantoms.writeJsonTemp(phys, '.json');
+                phys_path = GeometricMedicalPhantoms.writeJsonTemp(GeometricMedicalPhantoms.numericFields(phys), '.json');
                 temp_paths{end + 1} = phys_path; %#ok<AGROW>
                 args = [args, {'--physiology', phys_path}]; %#ok<AGROW>
             end
@@ -295,6 +295,9 @@ classdef GeometricMedicalPhantoms
             for name = {'intensity', 'mask', 'geometry', 'resp_signal', 'cardiac_signal'}
                 value = p.Results.(name{1});
                 if ~isempty(value)
+                    if ~strcmp(name{1}, 'mask')
+                        value = GeometricMedicalPhantoms.numericFields(value);
+                    end
                     path = GeometricMedicalPhantoms.writeJsonTemp(value, '.json');
                     temp_paths{end+1} = path; %#ok<AGROW>
                     args = [args, {['--', strrep(name{1}, '_', '-')], path}]; %#ok<AGROW>
@@ -315,6 +318,19 @@ classdef GeometricMedicalPhantoms
             st = struct();
             for i = 1:numel(fields)
                 st.(fields{i}) = v(i);
+            end
+        end
+
+        % The CLI accepts only numbers and lists of numbers as parameters.
+        function value = numericFields(value)
+            if ~isstruct(value)
+                return;
+            end
+            for name = fieldnames(value)'
+                field = value.(name{1});
+                if isnumeric(field) || islogical(field)
+                    value.(name{1}) = double(field(:)');
+                end
             end
         end
 

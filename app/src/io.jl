@@ -5,8 +5,7 @@ to_array(data::Array) = data
 # `plane` applies to TIFF files, and `voxel_size` in mm and `is_slice` to NIfTI files.
 function save_output(
         path::String, format::String, data::AbstractArray;
-        plane::Union{Nothing, Symbol} = nothing, voxel_size::NTuple{3, Float64} = (1.0, 1.0, 1.0),
-        is_slice::Bool = ndims(data) == 2
+        plane::Union{Nothing, Symbol} = nothing, voxel_size::NTuple{3, Float64}, is_slice::Bool
     )
     if format == "npy"
         save_npz(path, (; phantom = to_array(data)))

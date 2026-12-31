@@ -153,6 +153,11 @@ function smoke_test_matlab(cli_location)
     [~, sig] = lib.generateRespiratorySignal(10.0, 50.0, 15.0, struct('min_volume', 2.0));
     chk(min(sig) < 2.1 && max(sig) > 2.9, 'physiology with a single field');
 
+    fillings = struct('outer_cylinder', true, 'tube_fillings', [1 0 0; 0 1 0]);
+    converted = struct('outer_cylinder', 1, 'tube_fillings', [1 0 0 1 0 0]);
+    chk(isequal(lib.createTubesPhantom3D(16, 16, 8, [], fillings), lib.createTubesPhantom3D(16, 16, 8, [], converted)), ...
+        'logical values and a matrix of fillings');
+
     % ----------------------------------------------------------------
     % Errors
     % ----------------------------------------------------------------

@@ -54,9 +54,13 @@ end
             incomplete = joinpath(dir, "incomplete.npy")
             @test_throws "no space" GeometricMedicalPhantomsApp.write_file(io -> (write(io, "data"); error("no space")), incomplete)
             @test !isfile(incomplete)
+            link = joinpath(dir, "link.npy")
+            symlink(incomplete, link)
+            @test_throws "no space" GeometricMedicalPhantomsApp.write_file(io -> (write(io, "data"); error("no space")), link)
+            @test islink(link) && !isfile(incomplete)
             # Too large data do not touch an existing file.
             write(incomplete, "data")
-            @test_throws "limited to 4 GB" GeometricMedicalPhantomsApp.save_output(incomplete, "npy", Array{Float32}(undef, 2^10, 2^10, 2^10))
+            @test_throws "limited to 4 GB" GeometricMedicalPhantomsApp.save_output(incomplete, "npy", Array{Float32}(undef, 2^10, 2^10, 2^10); voxel_size = (1.0, 1.0, 1.0), is_slice = false)
             @test read(incomplete, String) == "data"
         end
 
@@ -67,7 +71,7 @@ end
 
         @testset "bart extension error" begin
             err = try
-                GeometricMedicalPhantomsApp.save_output(joinpath(dir, "bad.cfl"), "cfl", zeros(2, 2))
+                GeometricMedicalPhantomsApp.save_output(joinpath(dir, "bad.cfl"), "cfl", zeros(2, 2); voxel_size = (1.0, 1.0, 1.0), is_slice = true)
                 nothing
             catch e
                 e
