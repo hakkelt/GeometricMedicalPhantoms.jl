@@ -76,7 +76,9 @@ function generate_respiratory_signal(duration = 10.0, fs = 50.0; respiratory_rat
     resp .*= 1.0 .+ physiology.amp_mod_amp .* sin.(2π .* physiology.amp_mod_freq .* t)
 
     # Map the range that the deepest breaths can reach to [min_volume, max_volume]
-    peak = waveform_peak(physiology.asym_amp) * (1 + abs(physiology.amp_mod_amp))
+    # Modulation with a frequency of zero does not change the depth.
+    modulation = iszero(physiology.amp_mod_freq) ? 0.0 : abs(physiology.amp_mod_amp)
+    peak = waveform_peak(physiology.asym_amp) * (1 + modulation)
     middle = (physiology.min_volume + physiology.max_volume) / 2
     resp_liters = middle .+ (physiology.max_volume - physiology.min_volume) / 2 .* clamp.(resp ./ peak, -1, 1)
 

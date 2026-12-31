@@ -82,6 +82,10 @@ end
             @test 2.4 <= minimum(long) < 2.41
             @test 2.99 < maximum(long) <= 3.0
         end
+        # Modulation with a frequency of zero leaves the depth of all breaths equal.
+        _, steady = generate_respiratory_signal(100.0, 50.0; physiology = RespiratoryPhysiology(amp_mod_freq = 0.0))
+        _, unmodulated = generate_respiratory_signal(100.0, 50.0; physiology = RespiratoryPhysiology(amp_mod_amp = 0.0))
+        @test steady == unmodulated
     end
 
     # Test with different respiratory rates
