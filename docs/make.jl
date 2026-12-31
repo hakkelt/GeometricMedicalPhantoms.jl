@@ -37,6 +37,7 @@ makedocs(
             "C / C++" => "bindings/c_cpp.md",
             "Python" => "bindings/python.md",
             "MATLAB" => "bindings/matlab.md",
+            "JavaScript" => "bindings/javascript.md",
         ],
         "API Reference" => "api.md",
         "Changes from 1.0 to 2.0" => "changes_v2.md",

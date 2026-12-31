@@ -100,6 +100,7 @@ See [MRI Simulation with KomaMRI](komamri.md) for a guide and the limitations.
 - C and Python: the library no longer blocks forever if it is started in one thread and used in another one. C programs have to call `gmp_init` first for this.
 - Python: `SheppLoganIntensities.mri_default()` had wrong values for `extra_1` and `extra_2`. Signals of different lengths are an error instead of an out-of-bounds read. Python is started again with another `libstdc++` only if the library cannot be loaded without it, and not in interactive sessions.
 - Python: the wheels for Linux and macOS find the Julia runtime, and all wheels install on every supported Python version. The wheels of 1.x failed to load on these systems and required Python 3.12.
+- JavaScript: an experimental [WebAssembly module](bindings/javascript.md) for web pages and Node.js.
 - MATLAB: the structs of intensities, geometry and physiology can contain only the fields to change. An unknown field, a size that is not a whole number, and a wrong path of the command-line app are errors. In 1.x they were ignored, rounded, and replaced by another copy of the app.
 
 ### Fixes

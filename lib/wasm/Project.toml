@@ -1,0 +1,12 @@
+[deps]
+GeometricMedicalPhantoms = "c297bd51-60f5-42e7-80e4-f985777cb71a"
+GeometricMedicalPhantomsLib = "4a8e5c12-3b7d-4e2f-a1c9-8d6b0f5e3a17"
+Whisk = "5b8e3c11-c6c3-4a7d-9b5d-6f1d2c8e7a01"
+
+[sources]
+GeometricMedicalPhantoms = {path = "../.."}
+GeometricMedicalPhantomsLib = {path = ".."}
+Whisk = {rev = "df17f6d33b5a5d2bda264415d487ece15980b67d", url = "https://github.com/SimonDanisch/Whisk.jl"}
+
+[compat]
+julia = "1.13"
