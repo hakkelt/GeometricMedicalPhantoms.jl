@@ -40,7 +40,7 @@ using GeometricMedicalPhantoms
                 end
             end
             for value in (1.1, 6.1, 2700.0, NaN)
-                @test_throws "between 1.2 and 6 L" create_torso_phantom(args...; respiratory_signal = [2.5, value])
+                @test_throws "between 1.2 and 6.0 L" create_torso_phantom(args...; respiratory_signal = [2.5, value])
             end
             @test_throws "same length" create_torso_phantom(args...; cardiac_volumes = merge(volumes, (rv = [100.0],)))
         end

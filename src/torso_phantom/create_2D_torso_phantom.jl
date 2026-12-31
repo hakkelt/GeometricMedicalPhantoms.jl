@@ -18,10 +18,8 @@ function create_torso_phantom(nx::Int, ny::Int, axis::Symbol; fov = (30, 30), sl
 end
 
 function _create_torso_phantom_2d(nx::Int, ny::Int, ::Val{A}, eltype::Type{T}; fov, slice_position, respiratory_signal, cardiac_volumes, intensities::TorsoIntensities, supersample::Integer, max_threads::Integer) where {A, T}
-    signal, volumes, nt = setup_and_validate_motion_signals(respiratory_signal, cardiac_volumes)
-    scales = precompute_cardiac_scales(volumes, nt)
-    check_supersample_eltype(supersample, has_mask(intensities), T)
-    check_eltype(intensity_values(intensities), T)
+    signal, scales = torso_motion(respiratory_signal, cardiac_volumes)
+    check_intensities(intensities, supersample, T)
     frames = render_supersampled(supersample, Val(2)) do offset
         _render_torso_phantom_2d(nx, ny, Val(A), T, offset; fov, slice_position, signal, scales, intensities, max_threads)
     end

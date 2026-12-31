@@ -51,17 +51,13 @@ function create_torso_phantom(nx::Int, ny::Int, nz::Int; fov = DEFAULT_TORSO_FOV
     # 1) Validate inputs
     fov_cm = check_grid((nx, ny, nz), fov)
     max_threads >= 1 || throw(ArgumentError("max_threads must be at least 1"))
-    signal, volumes, nt = setup_and_validate_motion_signals(respiratory_signal, cardiac_volumes)
-    scales = precompute_cardiac_scales(volumes, nt)
-    check_supersample_eltype(supersample, has_mask(intensities), T)
-    check_eltype(intensity_values(intensities), T)
+    signal, scales = torso_motion(respiratory_signal, cardiac_volumes)
+    check_intensities(intensities, supersample, T)
 
     # 2) Allocate output phantom array
     phantom4d = render_supersampled(supersample, Val(3)) do offset
-        E = phantom_eltype(intensities, T)
-        frames, static_image = Array{E}(undef, nx, ny, nz, nt), zeros(E, nx, ny, nz)
-        static_bones_mask = fill(false, nx, ny, nz)
-        draw_3D_torso_phantom!(frames, static_image, static_bones_mask, fov_cm, intensities, signal, scales, offset; max_threads)
+        frames = Array{phantom_eltype(intensities, T)}(undef, nx, ny, nz, length(signal))
+        draw_3D_torso_phantom!(frames, fov_cm, intensities, signal, scales, offset; max_threads)
         frames
     end
     is_static = isnothing(respiratory_signal) && isnothing(cardiac_volumes)
@@ -69,9 +65,10 @@ function create_torso_phantom(nx::Int, ny::Int, nz::Int; fov = DEFAULT_TORSO_FOV
 end
 
 # `signal` and `scales` hold the lung volume and the scales of the heart in every frame.
-function draw_3D_torso_phantom!(phantom4d, static_image, static_bones_mask, fov, intensities, signal, scales, offset = (0.0, 0.0, 0.0); max_threads = Threads.nthreads())
+function draw_3D_torso_phantom!(phantom4d, fov, intensities, signal, scales, offset = (0.0, 0.0, 0.0); max_threads = Threads.nthreads())
     # 3) Define axes
     nx, ny, nz, nt = size(phantom4d)
+    static_image, static_bones_mask = zeros(eltype(phantom4d), nx, ny, nz), fill(false, nx, ny, nz)
     ax_xn, ax_yn, ax_zn = define_phantom_axes(nx, ny, nz, fov, offset)
 
     # 4) Draw static structures once

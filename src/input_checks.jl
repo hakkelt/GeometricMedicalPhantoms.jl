@@ -24,15 +24,16 @@ function signal_times(duration::Real, fs::Real)
 end
 
 # The integral over time of a rate that varies around 1: 1 + amplitude * sin(2π * frequency * t)
-modulated_time(t, amplitude::Float64, frequency::Float64) =
-    iszero(frequency) ? collect(Float64, t) : @. t + amplitude * sin(π * frequency * t)^2 / (π * frequency)
+modulated_time(t, amplitude::Float64, frequency::Float64) = @. t + amplitude * π * frequency * (t * sinc(frequency * t))^2
+
+# Mean distance between the coordinates of an axis with at least two points
+axis_spacing(ax::AbstractVector) = (ax[end] - ax[1]) / (length(ax) - 1)
 
 evenly_increasing(ax::AbstractRange) = length(ax) <= 1 || step(ax) > 0
 function evenly_increasing(ax::AbstractVector)
-    n = length(ax)
-    n <= 1 && return true
-    spacing = (ax[n] - ax[1]) / (n - 1)
-    return spacing > 0 && all(i -> abs(ax[i] - ax[1] - (i - 1) * spacing) <= 0.01 * spacing, 1:n)
+    length(ax) <= 1 && return true
+    spacing = axis_spacing(ax)
+    return spacing > 0 && all(i -> abs(ax[i] - ax[1] - (i - 1) * spacing) <= 0.01 * spacing, eachindex(ax))
 end
 
 # The drawing loops skip bounds checks, so the axes must have exactly one coordinate for every voxel.

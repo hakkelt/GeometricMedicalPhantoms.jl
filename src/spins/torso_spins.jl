@@ -47,9 +47,8 @@ function torso_spins(
     ) where {T <: AbstractFloat}
     respiratory_states >= 2 || throw(ArgumentError("respiratory_states must be at least 2, got $respiratory_states"))
     axes_cm = spin_axes((nx, ny, nz), fov, center)
-    signal, volumes, nt = setup_and_validate_motion_signals(respiratory_signal, cardiac_volumes)
-    t = motion_times(T, time, nt)
-    scales = precompute_cardiac_scales(volumes, nt)
+    signal, scales = torso_motion(respiratory_signal, cardiac_volumes)
+    t = motion_times(T, time, length(signal))
     chamber_scales = ntuple(c -> [s.cavity[c] for s in scales], Val(4))
     lung_volume = [lung_shape_volume(Float64(v), s) for (v, s) in zip(signal, scales)]
 

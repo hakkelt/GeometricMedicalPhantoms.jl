@@ -173,13 +173,7 @@ using Statistics
             fov = (30, 30, 30)
             phantom = create_torso_phantom(nx, ny, nz; respiratory_signal = resp)
 
-            lung_vol_L = zeros(Float64, length(resp))
-
-            # Calculate lung volumes using utility function
-            for m in 1:length(resp)
-                frame = phantom[:, :, :, m]
-                lung_vol_L[m] = calculate_volume(frame, (0.075f0, 0.11f0), fov)
-            end
+            lung_vol_L = calculate_volume(phantom, (0.075f0, 0.11f0), fov)
 
             @test all(lung_vol_L .> 0)
             @test minimum(lung_vol_L) < maximum(lung_vol_L)
@@ -223,13 +217,7 @@ using Statistics
                 nx, ny, nz; respiratory_signal = resp_full_range
             )
 
-            lung_vol_L = zeros(Float64, nt)
-
-            # Calculate lung volumes using utility function
-            for m in 1:nt
-                frame = phantom[:, :, :, m]
-                lung_vol_L[m] = calculate_volume(frame, (0.075f0, 0.11f0), fov)
-            end
+            lung_vol_L = calculate_volume(phantom, (0.075f0, 0.11f0), fov)
 
             @test all(lung_vol_L .> 0)
             @test minimum(lung_vol_L) < maximum(lung_vol_L)
@@ -289,25 +277,9 @@ using Statistics
             ti = TorsoIntensities()
             nt = length(vols.lv)
 
-            # Helper to count voxels with specific intensity
-            function count_intensity(frame, val)
-                return count(x -> abs(real(x) - val) < 1.0f-6, frame)
-            end
-
-            lv_meas_mL = zeros(Float64, nt)
-            rv_meas_mL = zeros(Float64, nt)
-            la_meas_mL = zeros(Float64, nt)
-            ra_meas_mL = zeros(Float64, nt)
-
-            voxel_vol_mL = (30 / nx) * (30 / ny) * (30 / nz)
-
-            for m in 1:nt
-                frame = phantom[:, :, :, m]
-                lv_meas_mL[m] = count_intensity(frame, ti.lv_blood) * voxel_vol_mL
-                rv_meas_mL[m] = count_intensity(frame, ti.rv_blood) * voxel_vol_mL
-                la_meas_mL[m] = count_intensity(frame, ti.la_blood) * voxel_vol_mL
-                ra_meas_mL[m] = count_intensity(frame, ti.ra_blood) * voxel_vol_mL
-            end
+            measure(intensity) = 1000 .* calculate_volume(phantom, intensity, (30, 30, 30))
+            lv_meas_mL, rv_meas_mL = measure(ti.lv_blood), measure(ti.rv_blood)
+            la_meas_mL, ra_meas_mL = measure(ti.la_blood), measure(ti.ra_blood)
 
             # Test that all chambers have non-zero volumes
             @test all(lv_meas_mL .> 0)

@@ -36,6 +36,14 @@ def check(condition, name, detail=""):
         _failures.append(name)
 
 
+def check_raises(error_type, call, name, message=""):
+    try:
+        call()
+        check(False, f"{name} is rejected")
+    except error_type as error:
+        check(message in str(error), f"{name} is rejected", f"message: {error}")
+
+
 lib_path = _find_lib(sys.argv[1] if len(sys.argv) > 1 else None)
 lib = GMPLib(lib_path)
 
@@ -111,35 +119,19 @@ volumes = dict(cardiac_lv=lv[:4], cardiac_rv=rv[:4], cardiac_la=la[:4], cardiac_
 dynamic = lib.create_torso_phantom_3d(16, 16, 16, resp_signal=sig[:200:50], **volumes)
 check(dynamic.shape == (16, 16, 16, 4), "dynamic torso_3d shape", f"got {dynamic.shape}")
 check(bool((dynamic[..., 0] != dynamic[..., 1]).any()), "dynamic torso_3d changes over time")
-for name, signals in (
-    ("signals of different lengths", dict(volumes, resp_signal=sig[:3])),
-    ("missing chambers", dict(cardiac_lv=lv[:4])),
+# --- Errors ---
+for error_type, name, call, message in (
+    (ValueError, "signals of different lengths", lambda: lib.create_torso_phantom_2d(16, 16, resp_signal=sig[:3], **volumes), "same non-zero length"),
+    (ValueError, "missing chambers", lambda: lib.create_torso_phantom_2d(16, 16, cardiac_lv=lv[:4]), "given together"),
+    (ValueError, "sampling frequency of zero", lambda: lib.generate_respiratory_signal(10.0, 0.0, 15.0), "fs must be positive"),
+    (ValueError, "signal with too many samples", lambda: lib.generate_respiratory_signal(1.0e9, 1.0e6, 15.0), "too many samples"),
+    (RuntimeError, "lung volume of 12 L", lambda: lib.create_torso_phantom_2d(16, 16, resp_signal=[2.4, 12.0]), "between 1.2 and 6.0 L"),
+    (RuntimeError, "chamber volumes in liters",
+     lambda: lib.create_torso_phantom_3d(8, 8, 8, **{k: v / 1000 for k, v in volumes.items()}), "between 30 and 250 mL"),
+    (RuntimeError, "heart rate of zero", lambda: lib.generate_cardiac_signals(1.0, 10.0, 0.0), "heart_rate must be"),
+    (RuntimeError, "size of zero", lambda: lib.create_shepp_logan_phantom_3d(0, 8, 8), "positive integers"),
 ):
-    try:
-        lib.create_torso_phantom_2d(16, 16, **signals)
-        check(False, f"{name} are rejected")
-    except ValueError:
-        check(True, f"{name} are rejected")
-
-for duration, fs in ((10.0, 0.0), (1.0e9, 1.0e9)):
-    try:
-        lib.generate_respiratory_signal(duration, fs, 15.0)
-        check(False, f"duration {duration} and fs {fs} are rejected")
-    except ValueError:
-        check(True, f"duration {duration} and fs {fs} are rejected")
-
-for name, create, message in (
-    ("lung volume of 12 L", lambda: lib.create_torso_phantom_2d(16, 16, resp_signal=[2.4, 12.0]), "between 1.2 and 6 L"),
-    ("chamber volumes in liters", lambda: lib.create_torso_phantom_3d(8, 8, 8, **{k: v / 1000 for k, v in volumes.items()}),
-     "between 30 and 250 mL"),
-    ("heart rate of zero", lambda: lib.generate_cardiac_signals(1.0, 10.0, 0.0), "heart_rate must be"),
-    ("size of zero", lambda: lib.create_shepp_logan_phantom_3d(0, 8, 8), "positive integers"),
-):
-    try:
-        create()
-        check(False, f"{name} is rejected")
-    except RuntimeError as error:
-        check(message in str(error), f"{name} is rejected with a message", str(error))
+    check_raises(error_type, call, name, message)
 
 # --- Masks ---
 size = {"3d": (24, 20, 16), "2d": (24, 20)}

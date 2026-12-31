@@ -46,8 +46,8 @@ function create_tubes_phantom(
         supersample::Integer = 1
     ) where {T}
     fov_cm = check_grid((nx, ny, nz), fov)
-    check_tubes(geometry, intensities, T)
-    check_supersample_eltype(supersample, has_mask(intensities), T)
+    check_intensities(intensities, supersample, T)
+    check_tubes(geometry, intensities)
     phantom = render_supersampled(supersample, Val(3)) do offset
         intensities isa AbstractVector || return _render_tubes_volume(nx, ny, nz, offset, phantom_eltype(intensities, T); fov = fov_cm, geometry, intensities)
         E = phantom_eltype(intensities, T)
@@ -71,8 +71,8 @@ function create_tubes_phantom(
     ) where {T}
     fov_cm = check_grid((nx, ny), fov)
     check_slice_position(slice_position)
-    check_tubes(geometry, intensities, T)
-    check_supersample_eltype(supersample, has_mask(intensities), T)
+    check_intensities(intensities, supersample, T)
+    check_tubes(geometry, intensities)
     phantom = render_supersampled(supersample, Val(2)) do offset
         intensities isa AbstractVector || return _render_tubes_slice(nx, ny, offset, phantom_eltype(intensities, T); fov = fov_cm, slice_position, geometry, intensities, axis)
         E = phantom_eltype(intensities, T)
@@ -85,18 +85,13 @@ function create_tubes_phantom(
     return to_bitarray_if_mask(phantom, intensities)
 end
 
-function check_tubes(geometry::TubesGeometry, intensities::TubesIntensities, ::Type{T}) where {T}
+function check_tubes(geometry::TubesGeometry, intensities::TubesIntensities)
     tube_sizes(geometry, length(intensities.tube_fillings))
-    check_eltype((intensities.outer_cylinder, intensities.tube_wall), T)
-    check_eltype(intensities.tube_fillings, T)
     return nothing
 end
 
-function check_tubes(geometry::TubesGeometry, intensities::AbstractVector, ::Type{T}) where {T}
-    isempty(intensities) && throw(ArgumentError("the vector of intensities is empty"))
-    foreach(frame -> check_tubes(geometry, frame, T), intensities)
-    return nothing
-end
+check_tubes(geometry::TubesGeometry, intensities::AbstractVector) =
+    foreach(frame -> check_tubes(geometry, frame), intensities)
 
 function _render_tubes_volume(nx, ny, nz, offset, ::Type{T}; fov, geometry, intensities) where {T}
     ax_x = voxel_axis(nx, fov[1], offset[1]) ./ TUBES_SCALE_CM

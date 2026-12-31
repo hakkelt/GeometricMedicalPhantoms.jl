@@ -341,7 +341,7 @@ starts a script again with the bundled version in `LD_PRELOAD`. In an interactiv
 #### Errors
 
 Invalid arguments raise a `ValueError` or a `RuntimeError` with the message of the library, for example
-`gmp_create_torso_phantom_3d failed: the respiratory signal must be the lung volume in liters, between 1.2 and 6 L`.
+`gmp_create_torso_phantom_3d failed: the respiratory signal must be the lung volume in liters, between 1.2 and 6.0 L`.
 
 #### Threads
 

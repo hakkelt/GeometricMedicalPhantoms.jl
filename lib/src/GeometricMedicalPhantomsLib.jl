@@ -1,8 +1,7 @@
 module GeometricMedicalPhantomsLib
 
 using GeometricMedicalPhantoms
-using GeometricMedicalPhantoms: DEFAULT_TORSO_FOV_CM, check_grid, check_parameters, draw_3D_torso_phantom!, precompute_cardiac_scales,
-    setup_and_validate_motion_signals, signal_times
+using GeometricMedicalPhantoms: DEFAULT_TORSO_FOV_CM, check_grid, check_parameters, draw_3D_torso_phantom!, signal_times, torso_motion
 using ThreadingUtilities: ThreadTask
 
 # ---------------------------------------------------------------------------
@@ -231,13 +230,14 @@ end
 # ---------------------------------------------------------------------------
 
 Base.@ccallable function gmp_signal_length(duration::Cdouble, fs::Cdouble)::Cint
-    n = Ref(Cint(0))
-    status = guard() do
+    try
         samples = length(signal_times(duration, fs))
         samples <= typemax(Cint) || throw(ArgumentError("the signal has too many samples"))
-        n[] = samples
+        return Cint(samples)
+    catch error
+        set_last_error(error)
+        return Cint(-1)
     end
-    return status == 0 ? n[] : status
 end
 
 # ---------------------------------------------------------------------------
@@ -456,17 +456,16 @@ function with_signals(f::F, n_frames, resp, chambers) where {F}
     return nothing
 end
 
-function torso_3d(nx, ny, nz, n_frames, resp, chambers, ti_ptr, out::Ptr{T}) where {T}
+function torso_3d(nx, ny, nz, n_frames, resp, chambers, ti_ptr, out)
     return guard() do
-        check_grid((nx, ny, nz), DEFAULT_TORSO_FOV_CM)
+        n = (Int(nx), Int(ny), Int(nz))
+        check_grid(n, DEFAULT_TORSO_FOV_CM)
         ti = load_parts(ti_ptr)
         with_signals(n_frames, resp, chambers) do nf, r, c
             # Renders into the buffer of the caller, because a copy would take as long as rendering.
-            frames = unsafe_wrap(Array, out, (Int(nx), Int(ny), Int(nz), nf))
-            image, bones = zeros(T, nx, ny, nz), fill(false, nx, ny, nz)
-            signal, volumes, _ = setup_and_validate_motion_signals(r, c)
-            scales = precompute_cardiac_scales(volumes, nf)
-            draw_3D_torso_phantom!(frames, image, bones, DEFAULT_TORSO_FOV_CM, ti, signal, scales; max_threads = MAX_THREADS[])
+            frames = unsafe_wrap(Array, out, (n..., nf))
+            signal, scales = torso_motion(r, c)
+            draw_3D_torso_phantom!(frames, DEFAULT_TORSO_FOV_CM, ti, signal, scales; max_threads = MAX_THREADS[])
             nothing
         end
     end

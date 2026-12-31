@@ -233,7 +233,7 @@ int main(void)
         const double too_large[2] = {2.4, 12.0};
         ret = gmp_create_torso_phantom_2d(nx, ny, GMP_AXIS_CORONAL, 0.0, 2,
                                           too_large, NULL, NULL, NULL, NULL, NULL, buf);
-        if (ret != -1 || !error_mentions("between 1.2 and 6 L")) return 1;
+        if (ret != -1 || !error_mentions("between 1.2 and 6.0 L")) return 1;
         ret = gmp_create_torso_phantom_2d(nx, ny, 3, 0.0, 1, NULL, NULL, NULL, NULL, NULL, NULL, buf);
         if (ret != -2 || !error_mentions("axis must be")) return 1;
         ret = gmp_create_torso_phantom_3d(nx, ny, 0, 1, NULL, NULL, NULL, NULL, NULL, NULL, buf);

@@ -103,7 +103,7 @@ include points just outside the interval. A [`draw!`](@ref) method uses it to vi
 """
 @inline function idx_range(ax::AbstractVector, c::Real, r::Real)
     n = length(ax)
-    step = n > 1 ? (ax[n] - ax[1]) / (n - 1) : 1.0
+    step = n > 1 ? axis_spacing(ax) : 1.0
     i_min = floor(Int, 1 + ((c - r) - ax[1]) / step)
     i_max = ceil(Int, 1 + ((c + r) - ax[1]) / step)
     return max(i_min, 1):min(i_max, n)

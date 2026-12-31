@@ -172,8 +172,8 @@ const TORSO_IDS = TorsoIntensities((1.0:11.0)...)
         @test isempty(torso_spins(16, 16, 16; cardiac_volumes = constant, time = 0:2).motion)
         # The spins of an enlarged heart
         large = (lv = [200.0, 150.0], rv = [200.0, 150.0], la = [60.0, 80.0], ra = [60.0, 80.0])
-        spins = torso_spins(n, n, n; cardiac_volumes = large, time = [0, 1], blood_inflow = false)
-        ids = create_torso_phantom(n, n, n; cardiac_volumes = map(v -> [sum(v) / 2], large), intensities = TORSO_IDS)
+        spins = torso_spins(32, 32, 32; fov = (20, 20, 20), cardiac_volumes = large, time = [0, 1], blood_inflow = false, respiratory_states = 2)
+        ids = create_torso_phantom(32, 32, 32; fov = (20, 20, 20), cardiac_volumes = map(v -> [sum(v) / 2], large), intensities = TORSO_IDS)
         @test count(==(8), spins.tissue) ≈ count(==(8), ids) rtol = 0.02
     end
 

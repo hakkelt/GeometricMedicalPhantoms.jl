@@ -115,7 +115,7 @@ All phantom and signal functions return `int`:
 | `-1` | Other error, such as an invalid argument |
 | `-2` | Invalid `axis` value |
 
-`gmp_last_error()` returns a message that describes the last error, for example `the respiratory signal must be the lung volume in liters, between 1.2 and 6 L`.
+`gmp_last_error()` returns a message that describes the last error, for example `the respiratory signal must be the lung volume in liters, between 1.2 and 6.0 L`.
 
 ## Complete C example
 
