@@ -4,11 +4,11 @@ This page lists the changes between versions 1.0.0 and 2.0.0 that matter to user
 
 ## Upgrading
 
-The major version was increased because the images of tubes phantoms and of torso phantoms with a cardiac signal differ from those of 1.x, and because static torso phantoms have fewer dimensions. The function `gmp_cleanup` of the C library, which had no effect, was removed. Delete the calls of it.
+The major version was increased because the images of tubes and torso phantoms differ from those of 1.x, and because static torso phantoms have fewer dimensions. The function `gmp_cleanup` of the C library, which had no effect, was removed. Delete the calls of it.
 
 | Upgrading from | What to check |
 |----------------|---------------|
-| Any 1.x version | Torso phantoms with several frames and `cardiac_volumes` changed (see [Heart and lung volumes](@ref)). Regenerate stored reference images. All images of tubes phantoms changed too, as described below. The images of static and breathing torso phantoms and of Shepp-Logan phantoms are the same as in 1.1. |
+| Any 1.x version | All images of torso phantoms changed: the heart and the vessels are mirrored (see [Position of the heart](@ref)), and the volumes are different with `cardiac_volumes` (see [Heart and lung volumes](@ref)). Regenerate stored reference images. All images of tubes phantoms changed too, as described below. The images of Shepp-Logan phantoms are the same as in 1.1. |
 | Any 1.x version | `TubesMask()` selects no part by default, like the masks of the other phantoms. It selected all parts in 1.x. Pass the parts to select, for example `TubesMask(outer_cylinder = true, tube_wall = true, tube_fillings = fill(true, 6))`. |
 | Any 1.x version | Static torso phantoms have no time dimension: `create_torso_phantom(nx, ny, nz)` has the size `(nx, ny, nz)` instead of `(nx, ny, nz, 1)`, and a slice has the size `(nx, ny)`. Indexing with `phantom[:, :, :, 1]` still works, but code that needs four sizes does not. With a motion signal, the time dimension is always present. The same applies to the Python functions and to the files that the command-line app writes. |
 | Any 1.x version | [`create_tubes_phantom`](@ref) samples the voxel centers like the other phantoms, so all images change slightly. In 1.x the samples spanned the field of view from edge to edge. |
@@ -38,6 +38,10 @@ The major version was increased because the images of tubes phantoms and of tors
 If your project has a `[compat]` entry for the package, set it to `GeometricMedicalPhantoms = "2"`.
 
 ## New in 2.0
+
+### Position of the heart
+
+In 1.x the left ventricle and the left atrium were on the same side of the body as the liver. In 2.0 the heart and the vessels are mirrored, so the left chambers are on the side of the stomach. The x axis points to the left side of the body, the y axis to the back, and the z axis to the head.
 
 ### Heart and lung volumes
 

@@ -2,6 +2,8 @@
 
 The Torso phantom provides a schematic representation of the human thorax. It includes major organs (heart, lungs, liver, stomach), blood vessels, bones, and soft tissues. The main feature of this phantom is that it supports dynamic physiological motion simulation, enabling testing and benchmarking of acquisition methods sensitive to respiratory and cardiac motion.
 
+The x axis points to the left side of the body, the y axis to the back, and the z axis to the head. In the coronal images below, the right side of the body is therefore on the left, as is usual in radiology.
+
 ## Basic Usage
 
 ```@setup imports

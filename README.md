@@ -112,7 +112,7 @@ See the [KomaMRI guide](https://hakkelt.github.io/GeometricMedicalPhantoms.jl/st
 
 For comprehensive guides, API reference, and advanced examples, see the [full documentation](https://hakkelt.github.io/GeometricMedicalPhantoms.jl/stable/).
 
-Version 2.0 changes the images of torso phantoms with a cardiac signal. See [Changes from 1.0 to 2.0](https://hakkelt.github.io/GeometricMedicalPhantoms.jl/stable/changes_v2/) before upgrading.
+Version 2.0 changes the images of torso and tubes phantoms. See [Changes from 1.0 to 2.0](https://hakkelt.github.io/GeometricMedicalPhantoms.jl/stable/changes_v2/) before upgrading.
 
 ## Citation
 

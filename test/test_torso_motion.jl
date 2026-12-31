@@ -18,6 +18,16 @@ change(part, coordinate) =
     [getfield(b, coordinate) - getfield(a, coordinate) for (a, b) in zip(shapes_of(part, 2.0), shapes_of(part, 5.0))]
 
 @testset "Motion of the torso" begin
+    @testset "Sides of the body" begin
+        # The x axis points to the left side of the body.
+        for part in (:lv_blood, :la_blood, :stomach)
+            @test all(s -> s.cx > 0, shapes_of(part, 3.0))
+        end
+        for part in (:rv_blood, :ra_blood, :liver)
+            @test all(s -> s.cx < 0, shapes_of(part, 3.0))
+        end
+    end
+
     @testset "Forward motion" begin
         chest = first(change(:vessels_blood, :cy))
         @test chest < -0.01

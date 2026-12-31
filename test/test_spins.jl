@@ -118,7 +118,7 @@ end
     end
 
     @testset "Tissue around the heart is not compressed" begin
-        fov, center = (18, 18, 18), (0.6, 0, 0.5)
+        fov, center = (18, 18, 18), (-0.6, 0, 0.5)
         axes_cm = GMP.spin_axes((n, n, n), fov, center)
         spins = torso_spins(n, n, n; fov, center, cardiac_volumes = volumes, time = t, blood_inflow = false)
         # The spins start from the mid-range volume of the lung shapes
@@ -129,7 +129,7 @@ end
         shell = owner[findall(!iszero, owner)] .== background
         @test count(shell) > 1000
         for m in (argmax(volumes.lv), argmin(volumes.lv))
-            p = 100 .* positions(spins, t[m]) .- [0.6 0 0.5]
+            p = 100 .* positions(spins, t[m]) .- [-0.6 0 0.5]
             cells = [CartesianIndex((floor.(Int, (p[i, 1], p[i, 2], p[i, 3]) ./ 0.5625) .+ 20)...) for i in axes(p, 1)]
             counts = zeros(Int, 40, 40, 40)
             foreach(c -> counts[c] += 1, cells)
