@@ -54,6 +54,7 @@ function create_torso_phantom(nx::Int, ny::Int, nz::Int; fov = DEFAULT_TORSO_FOV
     signal, volumes, nt = setup_and_validate_motion_signals(respiratory_signal, cardiac_volumes)
     scales = precompute_cardiac_scales(volumes, nt)
     check_supersample_eltype(supersample, has_mask(intensities), T)
+    check_eltype(intensity_values(intensities), T)
 
     # 2) Allocate output phantom array
     phantom4d = render_supersampled(supersample, Val(3)) do offset

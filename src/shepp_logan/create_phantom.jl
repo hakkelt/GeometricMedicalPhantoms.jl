@@ -26,6 +26,7 @@ The keyword `intensities` accepts `CTSheppLoganIntensities()` (default) or `MRIS
 function create_shepp_logan_phantom(nx::Int, ny::Int, nz::Int; fov = (20.0, 20.0, 20.0), intensities::SheppLoganIntensities = CTSheppLoganIntensities(), eltype::Type{T} = Float32, supersample::Integer = 1) where {T}
     fov_cm = check_grid((nx, ny, nz), fov)
     check_supersample_eltype(supersample, has_mask(intensities), T)
+    check_eltype(intensity_values(intensities), T)
 
     # The closure reads the element type and the mask flag from types, so they stay constants.
     return render_supersampled(supersample, Val(3)) do offset
@@ -66,6 +67,7 @@ end
 
 function _create_shepp_logan_2d(nx::Int, ny::Int, ::Val{A}, ::Type{T}; fov, slice_position, intensities::SheppLoganIntensities, supersample::Integer) where {A, T}
     check_supersample_eltype(supersample, has_mask(intensities), T)
+    check_eltype(intensity_values(intensities), T)
 
     ax_3_val = slice_position ./ SHEPP_LOGAN_SCALE_CM
     return render_supersampled(supersample, Val(2)) do offset

@@ -36,8 +36,20 @@ function evenly_increasing(ax::AbstractVector)
 end
 
 # The drawing loops skip bounds checks, so the axes must have exactly one coordinate for every voxel.
+# `idx_range` assumes that the coordinates increase in even steps.
 function check_axes(image::AbstractArray{<:Any, N}, axs::Vararg{AbstractVector, N}) where {N}
     Base.require_one_based_indexing(image, axs...)
     size(image) == map(length, axs) || throw(ArgumentError("the lengths of the axes must match the size of the array"))
+    all(evenly_increasing, axs) ||
+        throw(ArgumentError("the axes must be evenly spaced and increasing; reverse the image after drawing to flip an axis"))
+    return nothing
+end
+
+# Checks that the array elements can hold the intensities
+function check_eltype(values, ::Type{T}) where {T}
+    T <: Real && !all(isreal, values) &&
+        throw(ArgumentError("the intensities are complex, so the phantom needs a complex element type, such as eltype = ComplexF32"))
+    T <: Integer && !all(isinteger, values) &&
+        throw(ArgumentError("the intensities are not integers, so the phantom needs a floating-point element type, such as eltype = Float32"))
     return nothing
 end

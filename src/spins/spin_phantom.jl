@@ -24,6 +24,11 @@ end
 
 SpinMotion(dx::AbstractMatrix{T}, dy, dz, t, t_unit) where {T <: AbstractFloat} = SpinMotion{T}(dx, dy, dz, t, t_unit)
 
+function Base.show(io::IO, motion::SpinMotion{T}) where {T}
+    nspins, nstates = size(motion.dx)
+    return print(io, "SpinMotion{", T, "}(", nspins, " spins, ", nstates, " states, ", length(motion.t), " time points)")
+end
+
 """
     SpinPhantom{T}
 

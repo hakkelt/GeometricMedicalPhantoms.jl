@@ -46,7 +46,7 @@ function create_tubes_phantom(
         supersample::Integer = 1
     ) where {T}
     fov_cm = check_grid((nx, ny, nz), fov)
-    check_tubes(geometry, intensities)
+    check_tubes(geometry, intensities, T)
     check_supersample_eltype(supersample, has_mask(intensities), T)
     phantom = render_supersampled(supersample, Val(3)) do offset
         intensities isa AbstractVector || return _render_tubes_volume(nx, ny, nz, offset, phantom_eltype(intensities, T); fov = fov_cm, geometry, intensities)
@@ -71,7 +71,7 @@ function create_tubes_phantom(
     ) where {T}
     fov_cm = check_grid((nx, ny), fov)
     check_slice_position(slice_position)
-    check_tubes(geometry, intensities)
+    check_tubes(geometry, intensities, T)
     check_supersample_eltype(supersample, has_mask(intensities), T)
     phantom = render_supersampled(supersample, Val(2)) do offset
         intensities isa AbstractVector || return _render_tubes_slice(nx, ny, offset, phantom_eltype(intensities, T); fov = fov_cm, slice_position, geometry, intensities, axis)
@@ -85,14 +85,16 @@ function create_tubes_phantom(
     return to_bitarray_if_mask(phantom, intensities)
 end
 
-function check_tubes(geometry::TubesGeometry, intensities::TubesIntensities)
+function check_tubes(geometry::TubesGeometry, intensities::TubesIntensities, ::Type{T}) where {T}
     tube_sizes(geometry, length(intensities.tube_fillings))
+    check_eltype((intensities.outer_cylinder, intensities.tube_wall), T)
+    check_eltype(intensities.tube_fillings, T)
     return nothing
 end
 
-function check_tubes(geometry::TubesGeometry, intensities::AbstractVector)
+function check_tubes(geometry::TubesGeometry, intensities::AbstractVector, ::Type{T}) where {T}
     isempty(intensities) && throw(ArgumentError("the vector of intensities is empty"))
-    foreach(frame -> check_tubes(geometry, frame), intensities)
+    foreach(frame -> check_tubes(geometry, frame, T), intensities)
     return nothing
 end
 

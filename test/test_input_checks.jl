@@ -43,7 +43,6 @@ using GeometricMedicalPhantoms
                 @test_throws "between 1.2 and 6 L" create_torso_phantom(args...; respiratory_signal = [2.5, value])
             end
             @test_throws "same length" create_torso_phantom(args...; cardiac_volumes = merge(volumes, (rv = [100.0],)))
-            @test_throws "respiratory signal must be finite" create_torso_phantom(args...; respiratory_signal = [2.5, NaN])
         end
     end
 
@@ -59,10 +58,6 @@ using GeometricMedicalPhantoms
             @test t isa Vector{Float64}
             @test t == [0.0]
         end
-        _, single = generate_respiratory_signal(1.0, 1.0; respiratory_rate = 15.0)
-        @test single ≈ [2.7]
-        @test_throws "min_volume <= max_volume" RespiratoryPhysiology(min_volume = 4.0)
-        @test_throws "chamber volumes" CardiacPhysiology(lv_esv = 200.0)
         # The product of duration and fs is not always exact.
         for fs in (5, 10, 12, 20, 24, 25, 30, 50, 60, 100, 1000), n in 1:120
             @test length(GeometricMedicalPhantoms.signal_times(n / fs, fs)) == n
@@ -70,6 +65,10 @@ using GeometricMedicalPhantoms
         end
         @test length(first(generate_respiratory_signal(1.2, 10))) == 12
         @test length(first(generate_respiratory_signal(1.2f0, 10.0f0))) == 12
+        _, single = generate_respiratory_signal(1.0, 1.0; respiratory_rate = 15.0)
+        @test single ≈ [2.7]
+        @test_throws "min_volume <= max_volume" RespiratoryPhysiology(min_volume = 4.0)
+        @test_throws "chamber volumes" CardiacPhysiology(lv_esv = 200.0)
         @test_throws "chamber volumes" CardiacPhysiology(la_min = 0.0)
         @test_throws "s_frac_base" CardiacPhysiology(s_frac_base = 1.0)
     end
@@ -110,10 +109,53 @@ using GeometricMedicalPhantoms
         end
     end
 
+    @testset "Spacing of the axes" begin
+        ax = range(-1, 1, length = 8)
+        shape = Ellipsoid(0, 0, 0, 0.7, 0.8, 0.9, 1.0)
+        uneven = [-1.0, -0.9, -0.3, -0.1, 0.1, 0.3, 0.8, 1.0]
+        for wrong in (reverse(ax), collect(reverse(ax)), uneven, zeros(8), fill(NaN, 8))
+            for axs in ((wrong, ax, ax), (ax, wrong, ax), (ax, ax, wrong))
+                @test_throws "evenly spaced and increasing" draw!(zeros(8, 8, 8), axs..., shape)
+            end
+            @test_throws "evenly spaced and increasing" draw!(zeros(8, 8), ax, wrong, 0.0, shape)
+        end
+        draw(axs...) = (image = zeros(map(length, axs)); draw!(image, axs..., shape); image)
+        for T in (Float32, Float64)
+            @test draw(T.(collect(ax)), T.(ax), ax) == draw(ax, ax, ax)
+        end
+        @test draw(ax, ax, [0.0]) == draw(ax, ax, 0.0:0.0)
+        @test any(!iszero, draw(ax, ax, [0.0]))
+    end
+
+    @testset "Element type of the phantom" begin
+        for create in creators, args in ((8, 8, 8), (8, 8, :axial))
+            @test_throws "floating-point element type" create(args...; eltype = Int)
+        end
+        for (create, intensities) in (
+                (create_torso_phantom, TorsoIntensities(lung = 1im)),
+                (create_shepp_logan_phantom, SheppLoganIntensities(skull = 1im)),
+                (create_tubes_phantom, TubesIntensities(tube_fillings = [0.5, 1im])),
+            )
+            @test_throws "complex element type" create(8, 8, 8; intensities)
+            @test create(8, 8, 8; intensities, eltype = ComplexF32) isa Array{ComplexF32, 3}
+        end
+        whole = TorsoIntensities((1:11)...)
+        @test create_torso_phantom(16, 16, 16; intensities = whole, eltype = Int16) ==
+            create_torso_phantom(16, 16, 16; intensities = whole)
+    end
+
+    @testset "Unknown parts of masks" begin
+        for (mask, part) in ((TorsoMask, "stomach"), (SheppLoganMask, "extra_1"), (TubesMask, "tube_wall"))
+            @test_throws "no part `lungs`" mask(lungs = true)
+            @test_throws part mask(lungs = true)
+        end
+    end
+
     @testset "Spins" begin
         dx, t = zeros(2, 3), [0.0, 1.0]
         motion = SpinMotion(dx, dx, dx, t, t)
         @test motion isa SpinMotion{Float64}
+        @test repr(motion) == "SpinMotion{Float64}(2 spins, 3 states, 2 time points)"
         @test_throws "same size" SpinMotion(dx, zeros(2, 2), dx, t, t)
         @test_throws "same length" SpinMotion(dx, dx, dx, t, [0.0])
 

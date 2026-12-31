@@ -21,6 +21,7 @@ function _create_torso_phantom_2d(nx::Int, ny::Int, ::Val{A}, eltype::Type{T}; f
     signal, volumes, nt = setup_and_validate_motion_signals(respiratory_signal, cardiac_volumes)
     scales = precompute_cardiac_scales(volumes, nt)
     check_supersample_eltype(supersample, has_mask(intensities), T)
+    check_eltype(intensity_values(intensities), T)
     frames = render_supersampled(supersample, Val(2)) do offset
         _render_torso_phantom_2d(nx, ny, Val(A), T, offset; fov, slice_position, signal, scales, intensities, max_threads)
     end

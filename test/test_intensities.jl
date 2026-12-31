@@ -17,7 +17,7 @@ using GeometricMedicalPhantoms
         @test mask() isa I{Bool}
         @test !any(i -> getfield(mask(), i), 1:n)
         @test mask(; second_name => true) == I{Bool}(; second_name => true) == I((i == 2 for i in 1:n)...)
-        @test_throws MethodError mask(kidney = true)
+        @test_throws "no part `kidney`" mask(kidney = true)
     end
 
     @test SheppLoganIntensities() == CTSheppLoganIntensities()

@@ -47,4 +47,7 @@ tubes.
 mask = TubesMask(tube_fillings=[false, true, false, false, false, false])  # the second of six tubes
 ```
 """
-TubesMask(; kwargs...) = TubesIntensities{Bool}(; kwargs...)
+function TubesMask(; kwargs...)
+    check_part_names(TubesIntensities, keys(kwargs))
+    return TubesIntensities{Bool}(; kwargs...)
+end

@@ -30,8 +30,9 @@ end
     draw!(phantom::AbstractArray{T, 2}, ax_x, ax_y, z::Real, shape)
 
 Draw `shape` into a volume, or its cross-section at the height `z` into an image. The vectors `ax_x`,
-`ax_y` and `ax_z` hold the coordinates of the voxels along each dimension, in the units of the shape. They
-must be evenly spaced and increasing. Parts of the shape outside the axes are ignored.
+`ax_y` and `ax_z` hold the coordinates of the voxels along each dimension, in the units of the shape. An
+`ArgumentError` is thrown if they are not evenly spaced and increasing. Parts of the shape outside the axes
+are ignored.
 
 The type of the intensity of the shape determines how it combines with the content of `phantom`: a number
 or a [`MaskingIntensityValue`](@ref GeometricMedicalPhantoms.MaskingIntensityValue) replaces the voxels, an
@@ -76,8 +77,16 @@ end
 
 @inline draw_pixel!(image, intensity::Number, idx...) = image[idx...] = intensity
 
+function check_part_names(::Type{I}, names) where {I}
+    for name in names
+        name in fieldnames(I) || throw(ArgumentError("the phantom has no part `$name`; its parts are $(join(fieldnames(I), ", "))"))
+    end
+    return nothing
+end
+
 # An intensity struct of type `I` in which only the given fields are selected
 function mask_from_keywords(::Type{I}, selected::NamedTuple) where {I}
+    check_part_names(I, keys(selected))
     none = NamedTuple{fieldnames(I)}(ntuple(_ -> false, Val(fieldcount(I))))
     return I(merge(none, selected)...)
 end
@@ -88,13 +97,13 @@ common_type(args...) = promote_type(map(typeof, args)...)
 """
     idx_range(ax::AbstractVector, c::Real, r::Real) -> UnitRange{Int}
 
-Range of the indices of the axis `ax` that covers the interval from `c - r` to `c + r`. It is empty if the
-interval is outside the axis. The range is rounded outwards, so it can include points just outside the
-interval. A [`draw!`](@ref) method uses it to visit only the voxels near the shape.
+Range of the indices of the axis `ax` that covers the interval from `c - r` to `c + r`. The axis must be evenly
+spaced and increasing. The range is empty if the interval is outside the axis. It is rounded outwards, so it can
+include points just outside the interval. A [`draw!`](@ref) method uses it to visit only the voxels near the shape.
 """
 @inline function idx_range(ax::AbstractVector, c::Real, r::Real)
     n = length(ax)
-    step = n > 1 ? (ax[2] - ax[1]) : 1.0
+    step = n > 1 ? (ax[n] - ax[1]) / (n - 1) : 1.0
     i_min = floor(Int, 1 + ((c - r) - ax[1]) / step)
     i_max = ceil(Int, 1 + ((c + r) - ax[1]) / step)
     return max(i_min, 1):min(i_max, n)
