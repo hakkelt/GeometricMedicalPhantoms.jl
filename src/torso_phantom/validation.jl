@@ -18,7 +18,7 @@ lung_count = count_voxels(frame, 0.08f0)
 ```
 """
 function count_voxels(frame::AbstractArray, intensity::Real; atol = 1.0f-6)
-    return count(x -> abs(real(x) - intensity) < atol, frame)
+    return count(x -> abs(real(x) - intensity) <= atol, frame)
 end
 
 """

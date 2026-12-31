@@ -374,6 +374,7 @@ using GeometricMedicalPhantoms
             lung_count = count_voxels(frame, ti.lung)
             @test lung_count >= 0
             @test lung_count isa Int
+            @test count_voxels([0.5, 0.25, 0.5], 0.5; atol = 0) == 2
 
             # Test count_voxels with intensity range
             lung_range_count = count_voxels(frame, (ti.lung - 0.01, ti.lung + 0.01))
