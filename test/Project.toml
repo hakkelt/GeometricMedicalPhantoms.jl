@@ -1,5 +1,6 @@
 [deps]
 Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
+CodeComplexity = "6a833b0f-2137-4092-987b-66bce4e6b438"
 ExplicitImports = "7d51a73a-1435-4ff3-83d9-f097790105c7"
 GeometricMedicalPhantoms = "c297bd51-60f5-42e7-80e4-f985777cb71a"
 ImagePhantoms = "71a99df6-f52c-4da1-bd2a-69d6f37f3252"
@@ -12,5 +13,6 @@ Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [compat]
 Aqua = "0.8"
+CodeComplexity = "0.2"
 ExplicitImports = "1.15"
 OffsetArrays = "1"

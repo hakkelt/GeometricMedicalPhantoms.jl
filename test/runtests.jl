@@ -28,4 +28,5 @@ using Test
     include("test_aqua.jl")
     include("test_explicit_imports.jl")
     include("test_jet.jl")
+    include("test_code_complexity.jl")
 end
