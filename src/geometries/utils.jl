@@ -100,6 +100,14 @@ interval. A [`draw!`](@ref) method uses it to visit only the voxels near the sha
     return max(i_min, 1):min(i_max, n)
 end
 
+# Indices of the points of the axis from `c - r` to `c + r`. `idx_bounds` can include points just outside.
+@inline function idx_inside(ax::AbstractVector, c::Real, r::Real)
+    is = idx_bounds(ax, c, r)
+    inside(i) = abs(ax[i] - c) <= r
+    first_inside, last_inside = findfirst(inside, is), findlast(inside, is)
+    return isnothing(first_inside) || isnothing(last_inside) ? (1:0) : is[first_inside]:is[last_inside]
+end
+
 """
     DrawContext3D(image, ax_x, ax_y, ax_z)
 

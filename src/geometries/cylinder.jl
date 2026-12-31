@@ -131,7 +131,7 @@ function draw!(
     # Compute bounding box for the cylinder
     is = idx_bounds(ax_x, cx, r)
     js = idx_bounds(ax_y, cy, r)
-    ks = idx_bounds(ax_z, cz, height / 2)
+    ks = idx_inside(ax_z, cz, height / 2)
 
     # Check if cylinder is fully outside the canvas
     if isempty(is) || isempty(js) || isempty(ks)
@@ -139,7 +139,6 @@ function draw!(
     end
 
     inv_r_sq = 1.0 / (r * r)
-    half_height = height / 2
 
     # Precompute x and y distances for efficiency
     _dx = @. (ax_x[is] - cx)
@@ -147,18 +146,7 @@ function draw!(
     _dy = @. (ax_y[js] - cy)
     dy = @. _dy * _dy * inv_r_sq
 
-    # Find absolute indices for z-range within height
-    iz_start_rel = findfirst(k -> abs(ax_z[k] - cz) <= half_height, ks)
-    iz_end_rel = findlast(k -> abs(ax_z[k] - cz) <= half_height, ks)
-
-    # `idx_bounds` rounds outwards, so the range may hold no grid point inside the cylinder
-    (isnothing(iz_start_rel) || isnothing(iz_end_rel)) && return
-
-    # Convert to absolute indices
-    iz_start = ks[iz_start_rel]
-    iz_end = ks[iz_end_rel]
-
-    @inbounds for k in iz_start:iz_end
+    @inbounds for k in ks
         for j in js
             for i in is
                 r_sq = dx[i - first(is) + 1] + dy[j - first(js) + 1]
@@ -186,7 +174,7 @@ function draw!(
 
     # Compute bounding box for the cylinder
     is = idx_bounds(ax_x, cx, r)
-    js = idx_bounds(ax_y, cy, height / 2)
+    js = idx_inside(ax_y, cy, height / 2)
     ks = idx_bounds(ax_z, cz, r)
 
     # Check if cylinder is fully outside the canvas
@@ -195,7 +183,6 @@ function draw!(
     end
 
     inv_r_sq = 1.0 / (r * r)
-    half_height = height / 2
 
     # Precompute x and z distances for efficiency
     _dx = @. (ax_x[is] - cx)
@@ -203,19 +190,8 @@ function draw!(
     _dz = @. (ax_z[ks] - cz)
     dz = @. _dz * _dz * inv_r_sq
 
-    # Find absolute indices for y-range within height
-    iy_start_rel = findfirst(j -> abs(ax_y[j] - cy) <= half_height, js)
-    iy_end_rel = findlast(j -> abs(ax_y[j] - cy) <= half_height, js)
-
-    # `idx_bounds` rounds outwards, so the range may hold no grid point inside the cylinder
-    (isnothing(iy_start_rel) || isnothing(iy_end_rel)) && return
-
-    # Convert to absolute indices
-    iy_start = js[iy_start_rel]
-    iy_end = js[iy_end_rel]
-
     @inbounds for k in ks
-        for j in iy_start:iy_end
+        for j in js
             for i in is
                 r_sq = dx[i - first(is) + 1] + dz[k - first(ks) + 1]
                 if r_sq <= 1.0  # Within radius
@@ -241,7 +217,7 @@ function draw!(
     intensity = cylinder.intensity
 
     # Compute bounding box for the cylinder
-    is = idx_bounds(ax_x, cx, height / 2)
+    is = idx_inside(ax_x, cx, height / 2)
     js = idx_bounds(ax_y, cy, r)
     ks = idx_bounds(ax_z, cz, r)
 
@@ -251,7 +227,6 @@ function draw!(
     end
 
     inv_r_sq = 1.0 / (r * r)
-    half_height = height / 2
 
     # Precompute y and z distances for efficiency
     _dy = @. (ax_y[js] - cy)
@@ -259,22 +234,11 @@ function draw!(
     _dz = @. (ax_z[ks] - cz)
     dz = @. _dz * _dz * inv_r_sq
 
-    # Find absolute indices for x-range within height
-    ix_start_rel = findfirst(i -> abs(ax_x[i] - cx) <= half_height, is)
-    ix_end_rel = findlast(i -> abs(ax_x[i] - cx) <= half_height, is)
-
-    # `idx_bounds` rounds outwards, so the range may hold no grid point inside the cylinder
-    (isnothing(ix_start_rel) || isnothing(ix_end_rel)) && return
-
-    # Convert to absolute indices
-    ix_start = is[ix_start_rel]
-    ix_end = is[ix_end_rel]
-
     @inbounds for k in ks
         for j in js
             r_sq = dy[j - first(js) + 1] + dz[k - first(ks) + 1]
             if r_sq <= 1.0  # Within radius
-                for i in ix_start:ix_end
+                for i in is
                     draw_pixel!(phantom, intensity, i, j, k)
                 end
             end
@@ -349,7 +313,7 @@ function draw!(
     end
 
     is = idx_bounds(ax_x, cx, r)
-    js = idx_bounds(ax_y, cy, height / 2)
+    js = idx_inside(ax_y, cy, height / 2)
 
     # Check if cylinder is fully outside the canvas
     if isempty(is) || isempty(js)
@@ -357,7 +321,6 @@ function draw!(
     end
 
     inv_r_sq = 1.0 / (r * r)
-    half_height = height / 2
 
     # For CylinderY at constant z, we need to check if z is within the radial bounds
     # Precompute x and z distances for efficiency
@@ -365,18 +328,7 @@ function draw!(
     dx = @. _dx * _dx * inv_r_sq
     z_contrib = dist_from_cz * dist_from_cz * inv_r_sq
 
-    # Find absolute indices for y-range within height
-    iy_start_rel = findfirst(j -> abs(ax_y[j] - cy) <= half_height, js)
-    iy_end_rel = findlast(j -> abs(ax_y[j] - cy) <= half_height, js)
-
-    # `idx_bounds` rounds outwards, so the range may hold no grid point inside the cylinder
-    (isnothing(iy_start_rel) || isnothing(iy_end_rel)) && return
-
-    # Convert to absolute indices
-    iy_start = js[iy_start_rel]
-    iy_end = js[iy_end_rel]
-
-    @inbounds for j in iy_start:iy_end
+    @inbounds for j in js
         for i in is
             r_sq = dx[i - first(is) + 1] + z_contrib
             if r_sq <= 1.0  # Within radius in x-z plane
@@ -407,7 +359,7 @@ function draw!(
         return
     end
 
-    is = idx_bounds(ax_x, cx, height / 2)
+    is = idx_inside(ax_x, cx, height / 2)
     js = idx_bounds(ax_y, cy, r)
 
     # Check if cylinder is fully outside the canvas
@@ -416,7 +368,6 @@ function draw!(
     end
 
     inv_r_sq = 1.0 / (r * r)
-    half_height = height / 2
 
     # For CylinderX at constant z, we need to check if z is within the radial bounds
     # Precompute y and z distances for efficiency
@@ -424,21 +375,10 @@ function draw!(
     dy = @. _dy * _dy * inv_r_sq
     z_contrib = dist_from_cz * dist_from_cz * inv_r_sq
 
-    # Find absolute indices for x-range within height
-    ix_start_rel = findfirst(i -> abs(ax_x[i] - cx) <= half_height, is)
-    ix_end_rel = findlast(i -> abs(ax_x[i] - cx) <= half_height, is)
-
-    # `idx_bounds` rounds outwards, so the range may hold no grid point inside the cylinder
-    (isnothing(ix_start_rel) || isnothing(ix_end_rel)) && return
-
-    # Convert to absolute indices
-    ix_start = is[ix_start_rel]
-    ix_end = is[ix_end_rel]
-
     @inbounds for j in js
         r_sq = dy[j - first(js) + 1] + z_contrib
         if r_sq <= 1.0  # Within radius in y-z plane
-            for i in ix_start:ix_end
+            for i in is
                 draw_pixel!(phantom, intensity, i, j)
             end
         end

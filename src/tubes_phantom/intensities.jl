@@ -12,6 +12,10 @@ Base.@kwdef struct TubesIntensities{T <: Number}
     outer_cylinder::T = 0.25
     tube_wall::T = 0.0
     tube_fillings::Vector{T} = [0.1, 0.3, 0.5, 0.7, 0.9, 1.0]
+    function TubesIntensities{T}(outer_cylinder, tube_wall, tube_fillings) where {T <: Number}
+        isempty(tube_fillings) && throw(ArgumentError("tube_fillings must have at least one element"))
+        return new{T}(outer_cylinder, tube_wall, tube_fillings)
+    end
 end
 
 function TubesIntensities(outer_cylinder::Number, tube_wall::Number, tube_fillings::AbstractVector{<:Number})

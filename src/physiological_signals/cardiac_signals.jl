@@ -122,7 +122,7 @@ function generate_cardiac_signals(
         heart_rate::Real = 70.0, physiology::CardiacPhysiology = CardiacPhysiology()
     )
     t = collect(signal_times(duration, fs))
-    isfinite(heart_rate) && heart_rate > 0 || throw(ArgumentError("heart_rate must be positive and finite"))
+    check_positive(heart_rate, "heart_rate")
 
     # Heart rate in Hz and cycle period
     hr_hz = heart_rate / 60.0

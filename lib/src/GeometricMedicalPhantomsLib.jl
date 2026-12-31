@@ -47,6 +47,10 @@ const GmpTubesMask = GmpTubesParameters{Bool}
 
 load_struct(ptr::Ptr) = unsafe_load(ptr)
 
+# `unsafe_load` does not call the constructor, which checks the values.
+load_struct(ptr::Ptr{<:Union{GmpRespiratoryPhysiology, GmpCardiacPhysiology, GmpTubesGeometry}}) =
+    check_parameters(unsafe_load(ptr))
+
 function load_struct(ptr::Ptr{GmpTubesParameters{T}}) where {T}
     ti = unsafe_load(ptr)
     ti.tube_fillings == C_NULL && throw(ArgumentError("tube_fillings is required"))
@@ -56,9 +60,6 @@ function load_struct(ptr::Ptr{GmpTubesParameters{T}}) where {T}
 end
 
 load_or(ptr::Ptr, default) = ptr == C_NULL ? default : load_struct(ptr)
-
-# Loading a struct does not call its constructor, so the values need an extra check.
-load_checked(ptr::Ptr, default) = check_parameters(load_or(ptr, default))
 
 # Intensities have defaults, and masks are required.
 load_parts(ptr::Ptr{GmpSheppLoganIntensities}) = load_or(ptr, CTSheppLoganIntensities())
@@ -222,7 +223,7 @@ Base.@ccallable function gmp_generate_respiratory_signal(
         n::Cint,
     )::Cint
     return guard() do
-        phys = load_checked(phys_ptr, RespiratoryPhysiology())
+        phys = load_or(phys_ptr, RespiratoryPhysiology())
         t, sig = generate_respiratory_signal(Float64(duration), Float64(fs); respiratory_rate = Float64(rr), physiology = phys)
         len = min(length(t), Int(n))
         for i in 1:len
@@ -245,7 +246,7 @@ Base.@ccallable function gmp_generate_cardiac_signals(
         n::Cint,
     )::Cint
     return guard() do
-        phys = load_checked(phys_ptr, CardiacPhysiology())
+        phys = load_or(phys_ptr, CardiacPhysiology())
         t, vols = generate_cardiac_signals(Float64(duration), Float64(fs); heart_rate = Float64(hr), physiology = phys)
         len = min(length(t), Int(n))
         for i in 1:len
@@ -343,7 +344,7 @@ end
 # ---------------------------------------------------------------------------
 
 tubes_3d(nx, ny, nz, tg_ptr, ti_ptr, out) = guard() do
-    tg = load_checked(tg_ptr, TubesGeometry())
+    tg = load_or(tg_ptr, TubesGeometry())
     store(out, create_tubes_phantom(Int(nx), Int(ny), Int(nz); geometry = tg, intensities = load_parts(ti_ptr)))
 end
 
@@ -351,7 +352,7 @@ function tubes_2d(nx, ny, axis, slice_pos, tg_ptr, ti_ptr, out)
     ax = axis_from_cint(axis)
     ax === nothing && return Cint(-2)
     return guard() do
-        tg = load_checked(tg_ptr, TubesGeometry())
+        tg = load_or(tg_ptr, TubesGeometry())
         store(out, create_tubes_phantom(Int(nx), Int(ny), ax; slice_position = slice_pos, geometry = tg, intensities = load_parts(ti_ptr)))
     end
 end

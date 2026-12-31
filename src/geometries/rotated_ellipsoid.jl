@@ -35,21 +35,16 @@ RotatedEllipsoid(cx, cy, cz, rx, ry, rz, phi, theta, psi, intensity) =
     cx, cy, cz, rx, ry, rz, phi, theta, psi, intensity
 )
 
-# The same ellipsoid with another center, intensity and order of the axes
-rotated_ellipsoid(center::NTuple{3, T}, s::RotatedEllipsoid{T}, intensity, axis_order) where {T} =
-    RotatedEllipsoid{T, typeof(intensity)}(
-    center..., s.rx, s.ry, s.rz, s.phi, s.theta, s.psi, intensity, axis_order
-)
-
-function rotate_coronal(s::RotatedEllipsoid)
-    a, b, c = s.axis_order
-    return rotated_ellipsoid((s.cx, s.cz, s.cy), s, s.intensity, (a, c, b))
+# The ellipsoid with its axes in the order `p`
+function permute_axes(s::RotatedEllipsoid{T, T2}, p::NTuple{3, Int}) where {T, T2}
+    center = (s.cx, s.cy, s.cz)
+    return RotatedEllipsoid{T, T2}(
+        map(i -> center[i], p)..., s.rx, s.ry, s.rz, s.phi, s.theta, s.psi, s.intensity, map(i -> s.axis_order[i], p)
+    )
 end
 
-function rotate_sagittal(s::RotatedEllipsoid)
-    a, b, c = s.axis_order
-    return rotated_ellipsoid((s.cy, s.cz, s.cx), s, s.intensity, (b, c, a))
-end
+rotate_coronal(s::RotatedEllipsoid) = permute_axes(s, (1, 3, 2))
+rotate_sagittal(s::RotatedEllipsoid) = permute_axes(s, (2, 3, 1))
 
 function get_rotation_matrix(phi, theta, psi, axis_order)
     # R = Rz(phi) * Ry(theta) * Rx(psi)

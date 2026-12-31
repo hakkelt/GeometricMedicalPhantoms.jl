@@ -9,10 +9,13 @@ end
 check_slice_position(slice_position::Real) =
     isfinite(slice_position) || throw(ArgumentError("slice_position must be finite"))
 
+check_positive(value::Real, name::String) =
+    0 < value < Inf || throw(ArgumentError("$name must be positive and finite"))
+
 # Time points of a signal: 0, 1/fs, 2/fs, ... up to duration - 1/fs
 function signal_times(duration::Real, fs::Real)
-    isfinite(duration) && duration > 0 || throw(ArgumentError("duration must be positive and finite"))
-    isfinite(fs) && fs > 0 || throw(ArgumentError("fs must be positive and finite"))
+    check_positive(duration, "duration")
+    check_positive(fs, "fs")
     t = 0:(1 / fs):(duration - 1 / fs)
     isempty(t) && throw(ArgumentError("duration must cover at least one sample, so it must not be shorter than 1 / fs"))
     return t

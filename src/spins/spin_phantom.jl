@@ -152,8 +152,8 @@ tissue_index(intensity::Union{AdditiveIntensityValue, MaskingIntensityValue}) = 
 
 with_intensity(s::Ellipsoid, v) = Ellipsoid(s.cx, s.cy, s.cz, s.rx, s.ry, s.rz, v)
 with_intensity(s::SuperEllipsoid, v) = SuperEllipsoid(s.cx, s.cy, s.cz, s.rx, s.ry, s.rz, s.ex, v)
-with_intensity(s::RotatedEllipsoid, v) =
-    rotated_ellipsoid((s.cx, s.cy, s.cz), s, v, s.axis_order)
+with_intensity(s::RotatedEllipsoid{T}, v) where {T} =
+    RotatedEllipsoid{T, typeof(v)}(s.cx, s.cy, s.cz, s.rx, s.ry, s.rz, s.phi, s.theta, s.psi, v, s.axis_order)
 with_intensity(s::CylinderZ, v) = CylinderZ(s.cx, s.cy, s.cz, s.r, s.height, v)
 
 function draw_shape!(ctx::OwnerContext, shape::Shape)

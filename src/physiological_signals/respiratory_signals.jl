@@ -23,7 +23,6 @@ Base.@kwdef struct RespiratoryPhysiology
     RespiratoryPhysiology(args...) = check_parameters(new(args...))
 end
 
-# The constructors call `check_parameters`. Structs from C code need a separate call.
 function check_parameters(p::RespiratoryPhysiology)
     0 < p.min_volume <= p.max_volume < Inf || throw(ArgumentError("the lung volumes must satisfy 0 < min_volume <= max_volume"))
     return p
@@ -59,7 +58,7 @@ t, resp_L = generate_respiratory_signal(60.0, 50.0; respiratory_rate = 15.0)
 """
 function generate_respiratory_signal(duration = 10.0, fs = 50.0; respiratory_rate::Real = 15.0, physiology::RespiratoryPhysiology = RespiratoryPhysiology())
     t = signal_times(duration, fs)
-    isfinite(respiratory_rate) && respiratory_rate > 0 || throw(ArgumentError("respiratory_rate must be positive and finite"))
+    check_positive(respiratory_rate, "respiratory_rate")
 
     # Respiratory rate in Hz
     rr_hz = respiratory_rate / 60.0

@@ -77,7 +77,7 @@ using GeometricMedicalPhantoms
             @test_throws "leaves no room" create(8, 8, 8; geometry)
         end
         @test_throws "leaves no room" create_tubes_phantom(8, 8, :axial; geometry)
-        @test_throws "at least one element" create_tubes_phantom(8, 8, 8; intensities = TubesIntensities(tube_fillings = Float64[]))
+        @test_throws "at least one element" TubesIntensities(tube_fillings = Float64[])
         @test_throws "vector of intensities is empty" create_tubes_phantom(8, 8, 8; intensities = TubesIntensities{Float64}[])
     end
 

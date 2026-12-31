@@ -86,7 +86,6 @@ function create_tubes_phantom(
 end
 
 function check_tubes(geometry::TubesGeometry, intensities::TubesIntensities)
-    isempty(intensities.tube_fillings) && throw(ArgumentError("tube_fillings must have at least one element"))
     tube_sizes(geometry, length(intensities.tube_fillings))
     return nothing
 end
