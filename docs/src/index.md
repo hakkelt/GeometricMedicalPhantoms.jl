@@ -1,6 +1,6 @@
 # GeometricMedicalPhantoms.jl
 
-GeometricMedicalPhantoms provides tools for generating realistic medical imaging phantoms. These synthetic images are essential for testing reconstruction algorithms, validating imaging methods, and developing new acquisition strategies without requiring real patient data.
+GeometricMedicalPhantoms generates schematic digital phantoms for medical imaging. These synthetic images are useful for testing reconstruction algorithms, validating imaging methods, and developing new acquisition strategies without requiring real patient data.
 
 ## Why Use Phantoms?
 
@@ -8,7 +8,7 @@ Phantoms are useful for:
 
 - **Algorithm validation**: Test reconstruction methods with known ground truth
 - **Method comparison**: Benchmark different imaging techniques
-- **Quality assurance**: Verify scanner performance and image processing pipelines
+- **Quality assurance**: Verify image processing pipelines
 - **Teaching and learning**: Understand MRI physics and acquisition concepts interactively
 - **Research**: Prototype new acquisition strategies and reconstruction approaches
 
@@ -19,8 +19,20 @@ The package provides three distinct phantom types suited to different needs:
 | Phantom | Purpose | Dimensions | Features |
 |---------|---------|-----------|----------|
 | **Shepp-Logan** | Classic test phantom | 2D slices or 3D volume | Multiple intensity options, tissue masking |
-| **Torso** | Validation for dynamic imaging | 2D slices of 3D anatomy | Heart, lungs, liver, vessels, physiological motion |
+| **Torso** | Validation for dynamic imaging | 2D or 3D, with time | Heart, lungs, liver, vessels, physiological motion |
 | **Tubes** | Validation & QC | 2D or 3D | Geometric precision, customizable configuration, masking |
+
+## Installation
+
+```julia
+using Pkg
+Pkg.add("GeometricMedicalPhantoms")
+
+# Optionally, for the plots and animations in this documentation:
+Pkg.add(["MIRTjim", "Plots", "FileIO", "ImageIO", "ImageMagick"])
+```
+
+The command-line app, the shared library and the packages for other languages do not need Julia, see [Downloads](@ref).
 
 ## Quick Start
 
@@ -44,7 +56,7 @@ savefig("index_shepp_logan.png"); nothing # hide
 ![index_shepp_logan.png](index_shepp_logan.png)
 
 ```@example imports
-# Create a Torso phantom animation with respiratory motion
+# Create a Torso phantom animation with respiratory and cardiac motion
 using FileIO
 
 duration = 2.0           # seconds

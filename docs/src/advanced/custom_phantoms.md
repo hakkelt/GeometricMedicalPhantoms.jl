@@ -6,7 +6,7 @@ This guide shows how to create new phantom types from scratch using the geometri
 
 Every phantom in GeometricMedicalPhantoms follows the same pattern:
 
-1. **Define geometry parameters**: Create a struct to parameters of your phantom geometry (e.g., centers, radii, etc.) -- Optional
+1. **Define geometry parameters**: Optionally, create a struct with the parameters of your phantom geometry (e.g., centers and radii)
 2. **Define intensities**: Create a struct specifying how to assign intensities to tissues
 3. **Define drawing function**: Write a `draw_*!(ctx, geometry, intensities)` function that calls `draw_shape!(ctx, shape)` for each primitive — shapes are drawn directly onto the context rather than collected in an intermediate array
 4. **Render**: Construct a `DrawContext3D` or `DrawContext2D` and call your drawing function, then return the image
@@ -56,13 +56,7 @@ nothing # hide
 
 ## Example: Building a Simple Brain Phantom
 
-Let's create a minimal custom phantom showing a brain with ventricles and a tumor. This example follows the pattern used in the package's built-in phantoms.
-
-```@setup custom_setup
-using GeometricMedicalPhantoms
-using MIRTjim: jim
-using Plots
-```
+Let's create a minimal custom phantom showing a brain with ventricles and a tumor. All lengths are in cm. This example follows the pattern used in the package's built-in phantoms.
 
 ### Step 1: Define Geometry Structure
 
@@ -78,7 +72,7 @@ struct SimpleBrainGeometry
 end
 
 # Default constructor
-SimpleBrainGeometry() = SimpleBrainGeometry(0.8f0, 0.15f0, 0.1f0, (0.3f0, 0.2f0, 0.0f0))
+SimpleBrainGeometry() = SimpleBrainGeometry(8.0f0, 1.5f0, 1.0f0, (3.0f0, 2.0f0, 0.0f0))
 
 # Function that draws all shapes directly onto a rendering context
 function draw_brain_shapes!(ctx, geom::SimpleBrainGeometry, intensities)
@@ -136,7 +130,7 @@ voxel_centers(fov, n) = ((1:n) .- (n + 1) / 2) .* (fov / n)
 
 function create_simple_brain_phantom(
     nx::Int, ny::Int, nz::Int;
-    fov::NTuple{3, Float32} = (2.0f0, 2.0f0, 2.0f0),
+    fov::NTuple{3, Float32} = (20.0f0, 20.0f0, 20.0f0),
     geometry::SimpleBrainGeometry = SimpleBrainGeometry(),
     intensities = SimpleBrainIntensities(),
     eltype::Type = Float32
@@ -189,7 +183,7 @@ tumor_mask = create_simple_brain_phantom(
     eltype=Bool
 )
 
-jim(tumor_mask[:, :, div(128, 2)]; title="Tumor Mask")
+jim(tumor_mask[:, :, div(128, 2)]; title="Tumor Mask", yflip=false)
 savefig("custom_brain_tumor_mask.png"); nothing # hide
 ```
 
@@ -207,7 +201,7 @@ When building custom phantoms, follow these practices:
 - **Rendering function**: Creates axes, allocates the phantom, builds the `DrawContext`, calls the drawing function, and returns the result
 
 ### 2. Coordinate System
-Define shapes in physical units (cm), not voxel indices, so that the phantom does not depend on the resolution. The axes hold the coordinates of the voxel centers, which are half a voxel away from the edges of the field of view:
+Define shapes in physical units such as cm, not in voxel indices, so that the phantom does not depend on the resolution. The axes hold the coordinates of the voxel centers, which are half a voxel away from the edges of the field of view:
 
 ```julia
 x_coords = ((1:nx) .- (nx + 1) / 2) .* (fov[1] / nx)
@@ -222,52 +216,3 @@ In masking mode, render in order from:
 3. Small details/pathology last
 
 This ensures later structures overwrite earlier ones correctly.
-
-### 4. Documentation
-Include docstrings explaining:
-- Purpose of each parameter
-- Typical values
-- Biological meaning
-
-Example:
-
-```julia
-"""
-    create_custom_phantom(nx, ny, nz; fov=(20,20,20), geometry=..., intensities=...)
-
-Create a custom phantom.
-
-# Arguments
-- `nx, ny, nz`: Grid dimensions
-- `fov`: Field of view in cm (default: (20, 20, 20))
-- `geometry`: Geometry structure with shape parameters
-- `intensities`: Intensity structure with tissue values
-
-# Returns
-- `phantom::Array{Float32, 3}`: Generated phantom array
-"""
-```
-
-### 5. Parameter Validation
-Validate inputs to catch errors early:
-
-```julia
-function create_phantom(nx, ny, nz; ...)
-    nx > 0 || throw(ArgumentError("nx must be positive"))
-    ny > 0 || throw(ArgumentError("ny must be positive"))
-    nz > 0 || throw(ArgumentError("nz must be positive"))
-    # ... rest of function
-end
-```
-
-## Integration into the Package
-
-Once you've defined a custom phantom, you can integrate it with the package by:
-
-1. Creating a module file in `src/`
-2. Defining your geometry and intensity structures
-3. Implementing a public `create_*_phantom` function
-4. Adding tests to `test/`
-5. Documenting in the guide (this page)
-
-The package structure supports arbitrary custom phantoms while maintaining consistency with built-in phantoms.
