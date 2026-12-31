@@ -58,6 +58,13 @@ using GeometricMedicalPhantoms
         @test single ≈ [2.7]
         @test_throws "min_volume <= max_volume" RespiratoryPhysiology(min_volume = 4.0)
         @test_throws "chamber volumes" CardiacPhysiology(lv_esv = 200.0)
+        # The product of duration and fs is not always exact.
+        for fs in (5, 10, 12, 20, 24, 25, 30, 50, 60, 100, 1000), n in 1:120
+            @test length(GeometricMedicalPhantoms.signal_times(n / fs, fs)) == n
+            @test length(GeometricMedicalPhantoms.signal_times((n + 0.5) / fs, fs)) == n
+        end
+        @test length(first(generate_respiratory_signal(1.2, 10))) == 12
+        @test length(first(generate_respiratory_signal(1.2f0, 10.0f0))) == 12
         @test_throws "chamber volumes" CardiacPhysiology(la_min = 0.0)
         @test_throws "s_frac_base" CardiacPhysiology(s_frac_base = 1.0)
     end

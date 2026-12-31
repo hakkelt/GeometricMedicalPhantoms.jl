@@ -84,8 +84,8 @@ classdef GeometricMedicalPhantoms
         end
 
         function n = signalLength(~, duration, fs)
-            % The time points of the CLI are 0:1/fs:(duration - 1/fs).
-            n = numel(0:(1 / double(fs)):(double(duration) - 1 / double(fs)));
+            % The tolerance covers rounding errors of the product, as in the CLI.
+            n = floor(double(duration) * double(fs) * (1 + 4 * eps));
         end
 
         function phys = respiratoryPhysiologyDefault(obj)

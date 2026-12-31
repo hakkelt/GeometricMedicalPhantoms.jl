@@ -16,9 +16,23 @@ check_positive(value::Real, name::String) =
 function signal_times(duration::Real, fs::Real)
     check_positive(duration, "duration")
     check_positive(fs, "fs")
-    t = 0:(1 / fs):(duration - 1 / fs)
-    isempty(t) && throw(ArgumentError("duration must cover at least one sample, so it must not be shorter than 1 / fs"))
-    return t
+    # The product can be slightly smaller than the exact number of samples because of rounding.
+    precision = max(eps(float(typeof(duration))), eps(float(typeof(fs))))
+    n = floor(Int, duration * fs * (1 + 4 * precision))
+    n >= 1 || throw(ArgumentError("duration must cover at least one sample, so it must not be shorter than 1 / fs"))
+    return (0:(n - 1)) ./ fs
+end
+
+# The integral over time of a rate that varies around 1: 1 + amplitude * sin(2π * frequency * t)
+modulated_time(t, amplitude::Float64, frequency::Float64) =
+    iszero(frequency) ? collect(Float64, t) : @. t + amplitude * sin(π * frequency * t)^2 / (π * frequency)
+
+evenly_increasing(ax::AbstractRange) = length(ax) <= 1 || step(ax) > 0
+function evenly_increasing(ax::AbstractVector)
+    n = length(ax)
+    n <= 1 && return true
+    spacing = (ax[n] - ax[1]) / (n - 1)
+    return spacing > 0 && all(i -> abs(ax[i] - ax[1] - (i - 1) * spacing) <= 0.01 * spacing, 1:n)
 end
 
 # The drawing loops skip bounds checks, so the axes must have exactly one coordinate for every voxel.

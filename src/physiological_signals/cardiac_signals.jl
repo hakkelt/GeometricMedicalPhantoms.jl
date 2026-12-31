@@ -128,9 +128,9 @@ function generate_cardiac_signals(
     hr_hz = heart_rate / 60.0
     T = 1.0 / hr_hz
     # Slight variation in heart rate over time
-    t_var = t .+ physiology.hr_var_amp .* sin.(2π .* physiology.hr_var_freq .* t)
+    t_var = modulated_time(t, physiology.hr_var_amp, physiology.hr_var_freq)
     # Phase in [0,1) for each sample
-    ϕ = (t_var .% T) ./ T
+    ϕ = mod.(t_var, T) ./ T
 
     # Systole fraction (approximate)
     s_frac_base = physiology.s_frac_base

@@ -4,7 +4,7 @@ RespiratoryPhysiology
 Physiology constants controlling simulated respiratory signal (liters).
 
 Fields
-- `min_volume`, `max_volume`: Minimum and maximum lung volume in liters
+- `min_volume`, `max_volume`: Lung volumes in liters that the deepest breaths reach
 - `asym_amp`: Amplitude of asymmetry harmonic (fraction of main amplitude)
 - `amp_mod_amp`, `amp_mod_freq`: Amplitude modulation amplitude (fraction) and frequency (Hz)
 - `rr_var_amp`, `rr_var_freq`: Respiratory rate variability amplitude (fraction of base) and frequency (Hz)
@@ -50,6 +50,9 @@ Generates a synthetic respiratory signal with:
 - Asymmetric inspiration/expiration
 - Amplitude modulation (breathing depth variation)
 
+The signal starts at the middle of the volume range. The value at a time point does not depend on `duration`, and only
+the deepest breaths reach `min_volume` and `max_volume`.
+
 # Example
 ```julia
 t, resp_L = generate_respiratory_signal(60.0, 50.0; respiratory_rate = 15.0)
@@ -64,27 +67,25 @@ function generate_respiratory_signal(duration = 10.0, fs = 50.0; respiratory_rat
     rr_hz = respiratory_rate / 60.0
 
     # Slight sinusoidal variation in respiratory rate via phase modulation
-    fm = physiology.rr_var_freq
-    varm = physiology.rr_var_amp
-    if fm > 0 && varm != 0
-        θ = 2π .* rr_hz .* t .- (rr_hz * varm / fm) .* (cos.(2π .* fm .* t) .- 1.0)
-    else
-        θ = 2π .* rr_hz .* t
-    end
+    θ = 2π .* rr_hz .* modulated_time(t, physiology.rr_var_amp, physiology.rr_var_freq)
 
     # Main respiratory component with asymmetric harmonic
-    resp = sin.(θ)
-    resp .+= physiology.asym_amp .* sin.(2 .* θ)
+    resp = sin.(θ) .+ physiology.asym_amp .* sin.(2 .* θ)
 
     # Add slight variation in amplitude (breathing depth changes)
-    amplitude_mod = 1.0 .+ physiology.amp_mod_amp .* sin.(2π .* physiology.amp_mod_freq .* t)
-    resp .*= amplitude_mod
+    resp .*= 1.0 .+ physiology.amp_mod_amp .* sin.(2π .* physiology.amp_mod_freq .* t)
 
-    # Normalize to 0..1, then map to liters [min_volume, max_volume]
-    low, high = extrema(resp)
-    # A constant signal, such as a single sample, has the mid-range lung volume.
-    resp_norm = high > low ? (resp .- low) ./ (high - low) : fill(0.5, length(t))
-    resp_liters = physiology.min_volume .+ (physiology.max_volume - physiology.min_volume) .* resp_norm
+    # Map the range that the deepest breaths can reach to [min_volume, max_volume]
+    peak = waveform_peak(physiology.asym_amp) * (1 + abs(physiology.amp_mod_amp))
+    middle = (physiology.min_volume + physiology.max_volume) / 2
+    resp_liters = middle .+ (physiology.max_volume - physiology.min_volume) / 2 .* clamp.(resp ./ peak, -1, 1)
 
     return collect(t), resp_liters
+end
+
+# Largest value of sin(θ) + a * sin(2θ). The smallest one is its negative. The derivative is zero where
+# 4a * cos(θ)^2 + cos(θ) - 2a = 0.
+function waveform_peak(a::Float64)
+    c = 4 * abs(a) / (1 + sqrt(1 + 32 * a^2))
+    return sqrt(1 - c^2) * (1 + 2 * abs(a) * c)
 end

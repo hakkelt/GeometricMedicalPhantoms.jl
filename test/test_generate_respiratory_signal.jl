@@ -48,8 +48,8 @@ end
         fs = 100.0
         rr = 15.0
 
-        # Test with default physiology
-        phys_default = RespiratoryPhysiology()
+        # Without variation of the depth, every breath covers the whole range
+        phys_default = RespiratoryPhysiology(amp_mod_amp = 0.0)
         t, resp_L = generate_respiratory_signal(duration, fs; respiratory_rate = rr, physiology = phys_default)
 
         @test minimum(resp_L) >= phys_default.min_volume
@@ -58,7 +58,7 @@ end
         @test maximum(resp_L) ≈ phys_default.max_volume atol = 0.01
 
         # Test with custom physiology
-        phys_custom = RespiratoryPhysiology(min_volume = 1.5, max_volume = 4.5)
+        phys_custom = RespiratoryPhysiology(min_volume = 1.5, max_volume = 4.5, amp_mod_amp = 0.0)
         t2, resp_L2 = generate_respiratory_signal(duration, fs; respiratory_rate = rr, physiology = phys_custom)
 
         @test minimum(resp_L2) >= phys_custom.min_volume
@@ -69,6 +69,19 @@ end
         # Verify custom range is different from default
         @test !isapprox(minimum(resp_L2), minimum(resp_L), atol = 0.1)
         @test !isapprox(maximum(resp_L2), maximum(resp_L), atol = 0.1)
+    end
+
+    @testset "The volume does not depend on the duration" begin
+        for asym_amp in (-0.6, 0.0, 0.2, 1.5), amp_mod_amp in (-0.3, 0.0, 0.15)
+            physiology = RespiratoryPhysiology(; asym_amp, amp_mod_amp)
+            _, long = generate_respiratory_signal(100.0, 50.0; physiology)
+            for duration in (0.5, 2.0, 33.0)
+                _, short = generate_respiratory_signal(duration, 50.0; physiology)
+                @test short == long[eachindex(short)]
+            end
+            @test 2.4 <= minimum(long) < 2.41
+            @test 2.99 < maximum(long) <= 3.0
+        end
     end
 
     # Test with different respiratory rates

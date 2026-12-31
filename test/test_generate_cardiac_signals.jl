@@ -46,6 +46,23 @@ end
         @test num_peaks <= hr + 5
     end
 
+    @testset "Heart rate variability" begin
+        # Without the modulation of the systole, the volume is smallest at the same phase of every beat.
+        beats(hr_var_amp, hr_var_freq) = begin
+            physiology = CardiacPhysiology(; hr_var_amp, hr_var_freq, s_frac_mod_amp = 0.0)
+            t, vols = generate_cardiac_signals(40.0, 1000.0; heart_rate = 60.0, physiology)
+            lowest = [i for i in 2:(length(t) - 1) if vols.lv[i - 1] > vols.lv[i] <= vols.lv[i + 1]]
+            return diff(t[lowest])
+        end
+        for amplitude in (0.03, 0.1)
+            shortest, longest = extrema(beats(amplitude, 0.05))
+            @test shortest ≈ 1 / (1 + amplitude) atol = 0.003
+            @test longest ≈ 1 / (1 - amplitude) atol = 0.003
+        end
+        @test beats(0.0, 0.1) ≈ ones(39) atol = 0.002
+        @test beats(0.03, 0.0) ≈ ones(39) atol = 0.002
+    end
+
     # Test volume ranges from CardiacPhysiology
     @testset "Volume ranges from CardiacPhysiology" begin
         duration = 10.0
