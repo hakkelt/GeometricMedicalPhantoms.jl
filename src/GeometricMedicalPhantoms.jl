@@ -1,3 +1,22 @@
+"""
+Geometric phantoms for medical imaging, in particular for experiments with MRI and CT reconstruction.
+
+- [`create_shepp_logan_phantom`](@ref), [`create_torso_phantom`](@ref) and [`create_tubes_phantom`](@ref) render volumes
+  and slices.
+- [`generate_respiratory_signal`](@ref) and [`generate_cardiac_signals`](@ref) simulate the breathing and the heartbeat
+  that move the torso phantom.
+- [`torso_spins`](@ref), [`shepp_logan_spins`](@ref) and [`tubes_spins`](@ref) create phantoms made of spins, which
+  [`koma_phantom`](@ref) converts for MRI simulations with KomaMRI.
+- [`draw!`](@ref) draws shapes such as [`Ellipsoid`](@ref) and [`Cylinder`](@ref) into an array, to build custom phantoms.
+
+# Example
+```julia
+using GeometricMedicalPhantoms
+
+image = create_shepp_logan_phantom(256, 256, :axial)
+volume = create_torso_phantom(128, 128, 128)
+```
+"""
 module GeometricMedicalPhantoms
 
 using Polyester: @batch

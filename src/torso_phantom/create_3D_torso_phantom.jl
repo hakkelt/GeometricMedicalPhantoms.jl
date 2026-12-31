@@ -2,49 +2,67 @@
 const DEFAULT_TORSO_FOV_CM = (30, 30, 30)
 
 """
-    create_torso_phantom(nx::Int, ny::Int, nz::Int; fov=(30, 30, 30), respiratory_signal=nothing, cardiac_volumes=nothing, intensities::TorsoIntensities=TorsoIntensities(), eltype=Float32, supersample=1, max_threads=Threads.nthreads())
-    create_torso_phantom(nx::Int, ny::Int, axis::Symbol; fov=(30, 30), slice_position=0.0, respiratory_signal=nothing, cardiac_volumes=nothing, intensities::TorsoIntensities=TorsoIntensities(), eltype=Float32, supersample=1, max_threads=Threads.nthreads())
+    create_torso_phantom(nx, ny, nz; fov=(30, 30, 30), respiratory_signal=nothing, cardiac_volumes=nothing, intensities=TorsoIntensities(), eltype=Float32, supersample=1, max_threads=Threads.nthreads())
+    create_torso_phantom(nx, ny, axis; fov=(30, 30), slice_position=0.0, respiratory_signal=nothing, cardiac_volumes=nothing, intensities=TorsoIntensities(), eltype=Float32, supersample=1, max_threads=Threads.nthreads())
 
-Generate a 3D torso phantom, or a 2D slice of it, with anatomical structures including torso outline, lungs, heart, and vessels.
+Generate a 3D torso phantom, or a 2D slice of it, optionally with breathing and heartbeat.
+
+The x axis points to the left side of the body, the y axis to the back, and the z axis to the head. The size of the body
+does not depend on the field of view. The arms reach 19 cm from the center, so the default field of view cuts them off.
 
 # Arguments
-- `nx::Integer`: Number of voxels in x-direction
-- `ny::Integer`: Number of voxels in y-direction  
-- `nz::Integer`: Number of voxels in z-direction (ignored for 2D slice generation)
-- `axis::Symbol`: Slice orientation for 2D phantom - `:axial`, `:coronal`, or `:sagittal` (ignored for 3D phantom)
+- `nx`, `ny`, `nz`: Numbers of voxels along x, y and z. For a slice, `nx` and `ny` are the sizes of the image.
+- `axis::Symbol`: Orientation of the slice. The dimensions of the image are (x, y) for `:axial`, (x, z) for `:coronal` and
+  (y, z) for `:sagittal`.
 
 # Keywords
-- `fov=(30, 30, 30)`: Field of view in cm along x, y and z, or along the two axes of a slice, as a tuple or a vector
-- `slice_position::Real=0.0`: Position of the slice in cm (in the third dimension) for 2D phantom generation; ignored for 3D phantom
-- `respiratory_signal::Union{Nothing,AbstractVector}=nothing`: Lung volumes in liters, one value per time frame, between 1.2 and 6 L
-- `cardiac_volumes::Union{Nothing,NamedTuple}=nothing`: Volumes of the heart chambers in mL in the fields :lv, :rv, :la, :ra, one value per time frame, between 30 and 250 mL for the ventricles and between 10 and 100 mL for the atria
-- `intensities::TorsoIntensities=TorsoIntensities()`: Intensities of the tissues, or a selection of tissues created by [`TorsoMask`](@ref)
-- `eltype=Float32`: Element type for the generated phantom array (Float32, Float64, ComplexF32, ComplexF64, etc.). When TorsoMask is passed, returns BitArray regardless of eltype.
-- `supersample=1`: Sample points per voxel along each spatial (3D) or in-plane (2D) dimension. Each voxel holds the mean of `supersample^D` point samples spread evenly over the voxel (area sampling), which reduces the aliasing of the rasterized phantom in k-space. Rendering takes `supersample^D` times as long. Not available with `TorsoMask`.
-- `max_threads=Threads.nthreads()`: Largest number of threads that render the time frames. A static phantom is rendered by one thread.
+- `fov`: Field of view in cm along each dimension of the volume or slice, a tuple or a vector
+- `slice_position::Real`: Position of the slice in cm along the axis perpendicular to it: z for `:axial`, y for `:coronal` and
+  x for `:sagittal`. Only for slices.
+- `respiratory_signal`: Vector of lung volumes in liters, one per time frame, between 1.2 and 6 L, see
+  [`generate_respiratory_signal`](@ref). If only `cardiac_volumes` is given, the lung volume is 2.7 L.
+- `cardiac_volumes`: Named tuple of vectors `lv`, `rv`, `la` and `ra` with the volumes of the heart chambers in mL, one per
+  time frame, between 30 and 250 mL for the ventricles and between 10 and 100 mL for the atria, see
+  [`generate_cardiac_signals`](@ref). If only `respiratory_signal` is given, the volumes are 77.4, 88.5, 39.3 and 39.4 mL.
+- `intensities`: [`TorsoIntensities`](@ref), or a selection of tissues created by [`TorsoMask`](@ref)
+- `eltype`: Element type of the array, such as `Float64` or `ComplexF32`. Masks always have the element type `Bool`.
+- `supersample::Integer`: Sample points per voxel along each dimension of the volume or slice. Each voxel holds the mean of the samples,
+  spread evenly over the voxel, instead of a single sample at its center. Voxels at the edges then get partial-volume
+  values, and the k-space of the phantom has less aliasing. A slice is averaged only in its plane. Rendering takes
+  `supersample^2` (slice) or `supersample^3` (volume) times as long. Not available for masks and integer element types.
+- `max_threads::Integer`: Largest number of threads that render the time frames. A static phantom is rendered by one
+  thread.
 
 # Returns
-An `Array{eltype}` of size `(nx, ny, nz)`, or `(nx, ny)` for a slice. With a respiratory or cardiac signal, the time is an additional last dimension, also if the signal has a single sample. The result is a `BitArray` if `intensities` is a mask.
+An `Array{eltype}` of size `(nx, ny, nz)`, or `(nx, ny)` for a slice. With a respiratory or cardiac signal, the time is an
+additional last dimension, also if the signal has a single sample. With a mask, the result is a `BitArray`.
+
+An `ArgumentError` is thrown for invalid arguments, if the signals have different lengths or values outside the ranges
+above, and if `eltype` cannot hold the intensities, such as an integer type with the default values.
 
 # Description
-Creates a simplified anatomical torso phantom with the following structures:
-- Torso: Multi-segment outer boundary (upper/middle/lower) for realistic shape
-- Lungs: Multiple ellipsoids representing left/right lung lobes
-- Heart: Multiple ellipsoids for ventricles and atria
-- Vessels: Aorta, pulmonary artery, and superior vena cava
-- Spine: Vertebral column with 14 vertebrae
-- Ribs: Paired rib structures arranged in 9 levels
-- Liver and Stomach: Basic ellipsoidal shapes in the abdomen
+The phantom consists of the following simplified structures:
+- Body: outer boundary of the neck, shoulders, arms, chest and abdomen
+- Lungs: upper and lower lobes, and the domes of the diaphragm
+- Heart: walls and blood of the ventricles and atria
+- Vessels: aorta, pulmonary artery with its branches, and superior vena cava
+- Bones: spine with 14 vertebrae, 9 pairs of ribs, and arm bones
+- Liver and stomach
 
 # Example
-```julia
-phantom = create_torso_phantom(128, 128, 128)  # Float32
-phantom_f64 = create_torso_phantom(128, 128, 128; eltype=Float64)
-phantom_complex = create_torso_phantom(128, 128, 128; eltype=ComplexF32)
+```jldoctest
+julia> using GeometricMedicalPhantoms
 
-# Create binary mask for lung tissue
-lung_mask = TorsoMask(lung=true)
-phantom_mask = create_torso_phantom(128, 128, 128; intensities=lung_mask)  # BitArray
+julia> size(create_torso_phantom(64, 64, 64))
+(64, 64, 64)
+
+julia> _, breathing = generate_respiratory_signal(4.0, 5.0);
+
+julia> size(create_torso_phantom(64, 64, :coronal; respiratory_signal = breathing))
+(64, 64, 20)
+
+julia> typeof(create_torso_phantom(64, 64, 64; intensities = TorsoMask(lung = true)))
+BitArray{3}
 ```
 """
 function create_torso_phantom(nx::Int, ny::Int, nz::Int; fov = DEFAULT_TORSO_FOV_CM, respiratory_signal = nothing, cardiac_volumes = nothing, intensities::TorsoIntensities = TorsoIntensities(), eltype::Type{T} = Float32, supersample::Integer = 1, max_threads::Integer = Threads.nthreads()) where {T}

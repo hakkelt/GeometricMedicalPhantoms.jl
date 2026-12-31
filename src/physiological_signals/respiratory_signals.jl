@@ -1,16 +1,23 @@
 """
-RespiratoryPhysiology
+    RespiratoryPhysiology(; min_volume=2.4, max_volume=3.0, ...)
 
-Physiology constants controlling simulated respiratory signal (liters).
+Parameters of the simulated breathing, for the keyword `physiology` of [`generate_respiratory_signal`](@ref). The volumes
+must satisfy `0 < min_volume <= max_volume`. The torso phantom accepts lung volumes from 1.2 to 6 L.
 
-Fields
-- `min_volume`, `max_volume`: Lung volumes in liters that the deepest breaths reach
-- `asym_amp`: Amplitude of asymmetry harmonic (fraction of main amplitude)
-- `amp_mod_amp`, `amp_mod_freq`: Amplitude modulation amplitude (fraction) and frequency (Hz)
-- `rr_var_amp`, `rr_var_freq`: Respiratory rate variability amplitude (fraction of base) and frequency (Hz)
+# Fields
+- `min_volume`, `max_volume`: Lung volumes in liters that the deepest breaths reach (default: 2.4 and 3.0)
+- `asym_amp`: Amplitude of the harmonic that makes inspiration and expiration different, as a fraction of the main
+  amplitude (default: 0.2)
+- `amp_mod_amp`, `amp_mod_freq`: Amplitude (fraction) and frequency (Hz) of the variation of the breathing depth
+  (default: 0.15 and 0.05)
+- `rr_var_amp`, `rr_var_freq`: Amplitude (fraction) and frequency (Hz) of the variation of the respiratory rate
+  (default: 0.03 and 0.03)
 
-Usage
-Create with keyword overrides and pass as `physiology` to `generate_respiratory_signal`.
+# Example
+```julia
+deep_breathing = RespiratoryPhysiology(min_volume = 2.0, max_volume = 5.0)
+t, volume = generate_respiratory_signal(30.0, 10.0; respiratory_rate = 8, physiology = deep_breathing)
+```
 """
 Base.@kwdef struct RespiratoryPhysiology
     min_volume::Float64 = 2.4
@@ -29,34 +36,39 @@ function check_parameters(p::RespiratoryPhysiology)
 end
 
 """
-    generate_respiratory_signal(duration=10.0, fs=50.0; respiratory_rate=15.0, physiology::RespiratoryPhysiology=RespiratoryPhysiology()) -> (Vector{Float64}, Vector{Float64})
+    generate_respiratory_signal(duration=10.0, fs=50.0; respiratory_rate=15.0, physiology=RespiratoryPhysiology()) -> (t, volume)
 
-Generate a simplified respiratory signal in liters.
+Simulate the lung volume during breathing.
 
 # Arguments
-- `duration::Real=10.0`: Duration of signal in seconds
-- `fs::Real=50.0`: Sampling frequency in Hz
+- `duration::Real`: Duration of the signal in seconds
+- `fs::Real`: Sampling frequency in Hz
 
 # Keywords
-- `respiratory_rate::Real=15.0`: Breaths per minute
-- `physiology::RespiratoryPhysiology=RespiratoryPhysiology()`: Optional physiology constants
+- `respiratory_rate::Real`: Breaths per minute
+- `physiology::RespiratoryPhysiology`: Lung volumes and variability, see [`RespiratoryPhysiology`](@ref)
 
 # Returns
-- Tuple of (time_vector, respiratory_signal_liters)
+- `t`: Vector of the time points in seconds, from 0 to `duration - 1/fs`
+- `volume`: Vector of the lung volumes in liters, which [`create_torso_phantom`](@ref) and [`torso_spins`](@ref) accept as
+  `respiratory_signal`
 
 # Description
-Generates a synthetic respiratory signal with:
-- Sinusoidal breathing pattern
-- Asymmetric inspiration/expiration
-- Amplitude modulation (breathing depth variation)
+The signal is a sinusoid with a harmonic that makes inspiration and expiration different. The breathing depth and the
+respiratory rate vary slowly. The signal starts at the middle of the volume range. The value at a time point does not
+depend on `duration`, and only the deepest breaths reach `min_volume` and `max_volume`.
 
-The signal starts at the middle of the volume range. The value at a time point does not depend on `duration`, and only
-the deepest breaths reach `min_volume` and `max_volume`.
+An `ArgumentError` is thrown if `duration`, `fs` or `respiratory_rate` is not positive, or if `duration` is shorter than
+one sample.
 
 # Example
-```julia
-t, resp_L = generate_respiratory_signal(60.0, 50.0; respiratory_rate = 15.0)
-# resp_L is in liters
+```jldoctest
+julia> using GeometricMedicalPhantoms
+
+julia> t, volume = generate_respiratory_signal(60.0, 50.0; respiratory_rate = 12.0);
+
+julia> length(volume), last(t)
+(3000, 59.98)
 ```
 """
 function generate_respiratory_signal(duration = 10.0, fs = 50.0; respiratory_rate::Real = 15.0, physiology::RespiratoryPhysiology = RespiratoryPhysiology())

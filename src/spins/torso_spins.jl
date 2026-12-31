@@ -3,21 +3,22 @@ const TORSO_SCALE_CM = TORSO_REFERENCE_FOV_CM / 2
 """
     torso_spins(nx::Int, ny::Int, nz::Int; fov=(30, 30, 30), center=(0, 0, 0), respiratory_signal=nothing, cardiac_volumes=nothing, time=nothing, respiratory_states=9, blood_inflow=true, eltype=Float32) -> SpinPhantom
 
-Place one spin in every voxel of the torso phantom and compute the trajectories the spins follow
-during breathing and heartbeat.
+Place one spin at the center of every voxel inside the torso phantom, and compute the trajectories the spins
+follow during breathing and heartbeat. Voxels outside the body have no spins.
 
 # Keywords
 - `fov`: Size of the spin grid in cm
 - `center`: Center of the spin grid in cm. Together with `fov` it selects a slab; make the slab thick
   enough that the tissue passing through the imaged slice during the motion is included.
 - `respiratory_signal`: Lung volume over time, between 1.2 and 6 L, see [`generate_respiratory_signal`](@ref)
-- `cardiac_volumes`: Chamber volumes over time, between 30 and 250 mL for the ventricles
-  and between 10 and 100 mL for the atria, see [`generate_cardiac_signals`](@ref)
+- `cardiac_volumes`: Named tuple of the chamber volumes `lv`, `rv`, `la` and `ra` over time, between 30 and 250 mL for the
+  ventricles and between 10 and 100 mL for the atria, see [`generate_cardiac_signals`](@ref). It must have as many
+  samples as `respiratory_signal`. If only one of the two is given, the other volumes are constant.
 - `time`: Time points of the signals in seconds, strictly increasing. Required for signals with more
   than one sample. Before the first and after the last time point the phantom stands still, so the
   signals should cover the whole pulse sequence.
 - `respiratory_states`: Number of lung volumes between which the respiratory displacement is
-  interpolated linearly
+  interpolated linearly, at least 2
 - `blood_inflow`: If `true`, blood spins enter and leave the beating chambers and the spin density of
   blood stays constant. If `false`, it rises when a chamber contracts and falls when it fills.
 - `eltype`: Floating-point type of the positions and displacements

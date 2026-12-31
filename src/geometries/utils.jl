@@ -99,8 +99,8 @@ common_type(args...) = promote_type(map(typeof, args)...)
     idx_range(ax::AbstractVector, c::Real, r::Real) -> UnitRange{Int}
 
 Range of the indices of the axis `ax` that covers the interval from `c - r` to `c + r`. The axis must be evenly
-spaced and increasing. The range is empty if the interval is outside the axis. It is rounded outwards, so it can
-include points just outside the interval. A [`draw!`](@ref) method uses it to visit only the voxels near the shape.
+spaced and increasing. The range is empty if the interval is far outside the axis. It is rounded outwards, so it can
+include points just outside the interval, also when the interval itself contains none. A [`draw!`](@ref) method uses it to visit only the voxels near the shape.
 """
 @inline function idx_range(ax::AbstractVector, c::Real, r::Real)
     n = length(ax)

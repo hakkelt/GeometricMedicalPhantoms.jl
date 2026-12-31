@@ -1,17 +1,19 @@
 @doc raw"""
-    RotatedEllipsoid
+    RotatedEllipsoid(cx, cy, cz, rx, ry, rz, phi, theta, psi, intensity)
 
-Struct to store the parameters of a rotated ellipsoid.
-
-The points (x, y, z) inside the ellipsoid satisfy the equation:
+Ellipsoid rotated around its center. The points P = (x, y, z) inside it satisfy
     ``(R^{-1} (P - C))^T D (R^{-1} (P - C)) \leq 1``
-where R is the rotation matrix (Z-Y-X order), C is the center, and D is the diagonal matrix of inverse radii squared.
+where C is the center, D is the diagonal matrix of the inverse squared radii, and
+``R = R_z(\phi) R_y(\theta) R_x(\psi)`` is the rotation matrix. The ellipsoid is turned around the x axis first, then
+around the y axis and the z axis. The axes of rotation are fixed, and positive angles are counterclockwise when looking
+against the direction of the axis.
 
-Fields:
-- `cx, cy, cz::Real`: Center coordinates
-- `rx, ry, rz::Real`: Radii
-- `phi, theta, psi::Real`: Rotation angles in radians (Z-Y-X order)
-- `intensity`: Intensity value. A number replaces the voxels inside the shape, see [`draw!`](@ref) for other modes.
+# Fields
+- `cx`, `cy`, `cz`: Coordinates of the center
+- `rx`, `ry`, `rz`: Radii along the x, y and z axis before the rotation
+- `phi`, `theta`, `psi`: Rotation angles around the z, y and x axis, in radians
+- `intensity`: Intensity of the shape. A number replaces the voxels inside the shape, see [`draw!`](@ref) for
+  other modes.
 """
 struct RotatedEllipsoid{T, T2} <: Shape
     cx::T

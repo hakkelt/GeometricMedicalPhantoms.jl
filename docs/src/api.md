@@ -2,6 +2,10 @@
 
 Complete reference for all public functions and types in GeometricMedicalPhantoms.
 
+```@docs
+GeometricMedicalPhantoms
+```
+
 ## Shepp-Logan Phantom
 
 Everything related to the Shepp-Logan phantom.

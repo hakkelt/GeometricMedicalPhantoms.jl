@@ -1,44 +1,27 @@
 """
-    count_voxels(frame::AbstractArray, intensity::Real; atol=1f-6) -> Int
+    count_voxels(phantom::AbstractArray, intensity::Real; atol=1f-6) -> Int
+    count_voxels(phantom::AbstractArray, (low, high)) -> Int
 
-Count the number of voxels in a frame with a specific intensity value.
-
-# Arguments
-- `frame::AbstractArray`: The phantom frame to analyze
-- `intensity::Real`: The target intensity value to count
-- `atol::Real=1f-6`: Tolerance for intensity matching
-
-# Returns
-- `Int`: Number of voxels matching the intensity
+Count the voxels with the given intensity, or with an intensity from `low` to `high`, including both. The difference to a
+single intensity can be up to `atol`. For complex phantoms, only the real part is compared.
 
 # Example
-```julia
-frame = phantom[:, :, :, 1]
-lung_count = count_voxels(frame, 0.08f0)
+```jldoctest
+julia> using GeometricMedicalPhantoms: count_voxels
+
+julia> image = [0.25 0.08; 0.08 0.1];
+
+julia> count_voxels(image, 0.08)
+2
+
+julia> count_voxels(image, (0.08, 0.11))
+3
 ```
 """
 function count_voxels(frame::AbstractArray, intensity::Real; atol = 1.0f-6)
     return count(x -> abs(real(x) - intensity) <= atol, frame)
 end
 
-"""
-    count_voxels(frame::AbstractArray, intensity_range::Tuple{Real, Real}) -> Int
-
-Count the number of voxels in a frame within a specific intensity range.
-
-# Arguments
-- `frame::AbstractArray`: The phantom frame to analyze
-- `intensity_range::Tuple{Real, Real}`: Min and max intensity values (inclusive)
-
-# Returns
-- `Int`: Number of voxels within the intensity range
-
-# Example
-```julia
-frame = phantom[:, :, :, 1]
-lung_count = count_voxels(frame, (0.075f0, 0.11f0))
-```
-"""
 function count_voxels(frame::AbstractArray, intensity_range::Tuple{Real, Real})
     min_int, max_int = intensity_range
     return count(x -> (real(x) >= min_int && real(x) <= max_int), frame)
@@ -47,25 +30,34 @@ end
 """
     calculate_volume(phantom::AbstractArray, intensity, fov; atol=1f-6)
 
-Calculate the volume in liters of voxels with a specific intensity or intensity range. The result is a number for a
-volume or a slice, and a vector with one volume per time frame for a 4D array.
+Volume in liters of the voxels that [`count_voxels`](@ref GeometricMedicalPhantoms.count_voxels) finds.
 
 # Arguments
-- `phantom::AbstractArray`: Phantom of size `(nx, ny, nz)`, slice of size `(nx, ny)`, or volumes over time of size `(nx, ny, nz, nt)`
-- `intensity`: Either a single intensity value or a tuple (min, max) for range
-- `fov`: Field of view in cm along x, y and z, a tuple or a vector; for a 2D slice, the third element is the slice thickness
+- `phantom`: Volume of size `(nx, ny, nz)`, slice of size `(nx, ny)`, or volumes over time of size `(nx, ny, nz, nt)`. An
+  array with three dimensions is always a volume. For slices over time, call the function for each slice.
+- `intensity`: Intensity of the voxels, or a tuple with the lowest and highest intensity
+- `fov`: Field of view in cm along x, y and z, a tuple or a vector. For a slice, the third element is the slice thickness.
 
 # Keywords
-- `atol::Real=1f-6`: Tolerance for intensity matching (only for single intensity)
+- `atol::Real`: Largest difference to a single intensity
+
+# Returns
+A number for a volume or a slice, and a vector with one number per time frame for volumes over time.
 
 # Example
 ```julia
-phantom = create_torso_phantom(128, 128, 128)
-lung_volume = calculate_volume(phantom, (0.075f0, 0.11f0), (30, 30, 30))
+using GeometricMedicalPhantoms
+using GeometricMedicalPhantoms: calculate_volume
 
-_, signal = generate_respiratory_signal(4.0, 5.0)
-frames = create_torso_phantom(64, 64, 64; respiratory_signal = signal)
-lung_volumes = calculate_volume(frames, (0.075f0, 0.11f0), (30, 30, 30))
+phantom = create_torso_phantom(128, 128, 128)
+lung_volume = calculate_volume(phantom, 0.08, (30, 30, 30))
+
+_, breathing = generate_respiratory_signal(4.0, 5.0)
+frames = create_torso_phantom(64, 64, 64; respiratory_signal = breathing)
+lung_volumes = calculate_volume(frames, 0.08, (30, 30, 30))
+
+slices = create_torso_phantom(64, 64, :axial; respiratory_signal = breathing)
+lung_volumes_in_slice = [calculate_volume(slice, 0.08, (30, 30, 0.5)) for slice in eachslice(slices; dims = 3)]
 ```
 """
 calculate_volume(frames::AbstractArray{<:Any, 4}, intensity, fov; atol = 1.0f-6) =

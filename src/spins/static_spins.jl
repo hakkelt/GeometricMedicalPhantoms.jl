@@ -1,9 +1,9 @@
 """
     shepp_logan_spins(nx::Int, ny::Int, nz::Int; fov=(20, 20, 20), center=(0, 0, 0), eltype=Float32) -> SpinPhantom
 
-Place one spin in every voxel of the 3D Shepp-Logan phantom. The intensities of
+Place one spin at the center of every voxel inside the 3D Shepp-Logan phantom. The intensities of
 [`create_shepp_logan_phantom`](@ref) add up where ellipsoids overlap; here a spin belongs to the last
-drawn ellipsoid that contains it.
+drawn ellipsoid that contains it. Voxels outside the phantom have no spins.
 
 # Keywords
 - `fov`: Size of the spin grid in cm
@@ -22,12 +22,11 @@ end
 """
     tubes_spins(nx::Int, ny::Int, nz::Int; n_tubes=6, geometry=TubesGeometry(), fov=(10, 10, 10), center=(0, 0, 0), eltype=Float32) -> SpinPhantom
 
-Place one spin at the center of every voxel of the tubes phantom, where [`create_tubes_phantom`](@ref)
-samples it.
+Place one spin at the center of every voxel inside the tubes phantom. The other voxels have no spins.
 
 # Keywords
-- `n_tubes`: Number of tubes
-- `geometry::TubesGeometry`: Geometry parameters
+- `n_tubes`: Number of tubes, which must match the number of `tube_fillings` in the [`TubesTissueProperties`](@ref)
+- `geometry::TubesGeometry`: Size of the cylinder and the tubes
 - `fov`: Size of the spin grid in cm
 - `center`: Center of the spin grid in cm
 - `eltype`: Floating-point type of the positions

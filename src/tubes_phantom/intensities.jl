@@ -1,12 +1,15 @@
 """
-    TubesIntensities
+    TubesIntensities(; outer_cylinder=0.25, tube_wall=0.0, tube_fillings=[0.1, 0.3, 0.5, 0.7, 0.9, 1.0])
+    TubesIntensities(outer_cylinder, tube_wall, tube_fillings)
 
-Intensity parameters for the tubes phantom.
+Intensities of the tubes phantom. The length of `tube_fillings` determines the number of tubes. With values of type `Bool`,
+the object is a mask, see [`TubesMask`](@ref).
 
 # Fields
-- `outer_cylinder`: Intensity of the outer cylinder (default: 0.25)
-- `tube_wall`: Intensity of tube walls (default: 0.0)
-- `tube_fillings`: Intensities for tube fillings (default: [0.1, 0.3, 0.5, 0.7, 0.9, 1.0])
+- `outer_cylinder`: Intensity of the outer cylinder around the tubes
+- `tube_wall`: Intensity of the tube walls
+- `tube_fillings`: Vector with the intensity of the filling of every tube, at least one. The center of the first tube is on
+  the positive x axis, and the others follow from there toward the positive y axis.
 """
 Base.@kwdef struct TubesIntensities{T <: Number}
     outer_cylinder::T = 0.25
@@ -35,16 +38,18 @@ TubesIntensities{Bool}(; outer_cylinder = false, tube_wall = false, tube_filling
     TubesIntensities{Bool}(outer_cylinder, tube_wall, tube_fillings)
 
 """
-    TubesMask(; kwargs...)
+    TubesMask(; outer_cylinder=false, tube_wall=false, tube_fillings=fill(false, 6))
 
-Create a boolean mask for the tubes phantom. No part is selected by default.
+Select parts of the tubes phantom. No part is selected by default. With the result in place of the intensities,
+[`create_tubes_phantom`](@ref) returns a mask that is `true` in the selected parts.
 
 The number of tubes is the length of `tube_fillings`. A mask matches a phantom only if both have the same number of
 tubes.
 
 # Example
 ```julia
-mask = TubesMask(tube_fillings=[false, true, false, false, false, false])  # the second of six tubes
+second_tube = TubesMask(tube_fillings = [false, true, false, false, false, false])
+mask = create_tubes_phantom(128, 128, 128; intensities = second_tube)
 ```
 """
 function TubesMask(; kwargs...)

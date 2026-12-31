@@ -1,5 +1,5 @@
 """
-    SpinMotion{T}
+    SpinMotion(dx, dy, dz, t, t_unit)
 
 One component of the motion of a [`SpinPhantom`](@ref).
 
@@ -8,6 +8,8 @@ One component of the motion of a [`SpinPhantom`](@ref).
   states are spread evenly over `[0, 1]`.
 - `t`: Time points in seconds
 - `t_unit`: Motion state in `[0, 1]` at each time point
+
+An `ArgumentError` is thrown if the sizes of the displacements, or the lengths of `t` and `t_unit`, differ.
 """
 struct SpinMotion{T <: AbstractFloat}
     dx::Matrix{T}
@@ -31,7 +33,7 @@ function Base.show(io::IO, motion::SpinMotion{T}) where {T}
 end
 
 """
-    SpinPhantom{T}
+    SpinPhantom(x, y, z, tissue, tissue_names, motion)
 
 Phantom described by spins instead of voxels: a position and a tissue for every spin, and the
 trajectories the spins follow. Created by [`torso_spins`](@ref), [`shepp_logan_spins`](@ref) and
@@ -39,10 +41,13 @@ trajectories the spins follow. Created by [`torso_spins`](@ref), [`shepp_logan_s
 
 # Fields
 - `x`, `y`, `z`: Reference positions in meters
-- `tissue`: Index of the tissue of each spin in `tissue_names`
+- `tissue`: Index of the tissue of each spin in `tissue_names`, starting from 1
 - `tissue_names::Vector{Symbol}`: Tissues of the phantom
 - `motion::Vector{SpinMotion{T}}`: Motion components, whose displacements add up; empty for a static
   phantom
+
+`length` returns the number of spins. An `ArgumentError` is thrown if the number of positions, tissue indices or
+displacements differs from the number of spins.
 """
 struct SpinPhantom{T <: AbstractFloat}
     x::Vector{T}
@@ -88,8 +93,12 @@ Convert a [`SpinPhantom`](@ref) to a KomaMRI `Phantom`. Available after loading 
 - `name`: Name of the KomaMRI phantom
 
 Positions and motion do not depend on the tissue properties, so one `SpinPhantom` can be converted
-repeatedly with different `props`. The proton density of a spin is constant in KomaMRI: where the
-motion compresses or expands a tissue, its signal per volume changes.
+repeatedly with different `props`. Spins of tissues with a proton density of zero are left out. The
+proton density of a spin is constant in KomaMRI: where the motion compresses or expands a tissue, its
+signal per volume changes.
+
+An `ArgumentError` is thrown if `props` does not describe the tissues of `spins`, for example because the number of tubes
+differs, or if no spin has a proton density above zero.
 
 # Example
 ```julia

@@ -14,6 +14,10 @@ radius of 4 cm and a height of 8 cm. The lengths do not depend on the field of v
 The tubes are as large as the outer cylinder and the gaps allow. The walls take their space from the inside of the
 tubes. A single tube is in the center of the outer cylinder, and `gap_fraction / 2` of the radius separates it from
 the surface.
+
+An `ArgumentError` is thrown if `outer_radius` or `outer_height` is not positive, `tubes_height_fraction` is not in the range
+from 0 (exclusive) to 1, or the wall thickness or the gap is negative. Walls that leave no room inside the tubes are an
+error when the phantom is created, because this depends on the number of tubes.
 """
 Base.@kwdef struct TubesGeometry
     outer_radius::Float64 = 0.4

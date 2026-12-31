@@ -1,21 +1,15 @@
 @doc raw"""
-    CylinderZ
+    CylinderZ(cx, cy, cz, r, height, intensity)
 
-Struct to store the parameters of a cylinder aligned along the z-axis.
-
-A cylinder is defined by its center (cx, cy, cz), radius, and height. The cylinder is aligned
-along the z-axis and extends from cz - height/2 to cz + height/2.
-
-The points (x, y, z) inside the cylinder satisfy the inequalities:
+Cylinder with its axis parallel to the z axis. The points (x, y, z) inside it satisfy
     ``\sqrt{(x - cx)^2 + (y - cy)^2} \leq r`` and ``|z - cz| \leq \text{height}/2``
 
-Fields:
-- `cx::Real`: X-coordinate of the center
-- `cy::Real`: Y-coordinate of the center
-- `cz::Real`: Z-coordinate of the center
-- `r::Real`: Radius of the cylinder
-- `height::Real`: Height of the cylinder along the z-axis
-- `intensity`: Intensity value for the cylinder. A number replaces the voxels inside the shape, see [`draw!`](@ref) for other modes.
+# Fields
+- `cx`, `cy`, `cz`: Coordinates of the center
+- `r`: Radius
+- `height`: Length along the z axis
+- `intensity`: Intensity of the shape. A number replaces the voxels inside the shape, see [`draw!`](@ref) for
+  other modes.
 """
 struct CylinderZ{T, T2} <: Shape
     cx::T
@@ -31,23 +25,17 @@ CylinderZ(cx, cy, cz, r, height, intensity) =
     CylinderZ{common_type(cx, cy, cz, r, height), typeof(intensity)}(cx, cy, cz, r, height, intensity)
 
 @doc raw"""
-    CylinderY
+    CylinderY(cx, cy, cz, r, height, intensity)
 
-Struct to store the parameters of a cylinder aligned along the y-axis.
-
-A cylinder is defined by its center (cx, cy, cz), radius, and height. The cylinder is aligned
-along the y-axis and extends from cy - height/2 to cy + height/2.
-
-The points (x, y, z) inside the cylinder satisfy the inequalities:
+Cylinder with its axis parallel to the y axis. The points (x, y, z) inside it satisfy
     ``\sqrt{(x - cx)^2 + (z - cz)^2} \leq r`` and ``|y - cy| \leq \text{height}/2``
 
-Fields:
-- `cx::Real`: X-coordinate of the center
-- `cy::Real`: Y-coordinate of the center
-- `cz::Real`: Z-coordinate of the center
-- `r::Real`: Radius of the cylinder
-- `height::Real`: Height of the cylinder along the y-axis
-- `intensity`: Intensity value for the cylinder. A number replaces the voxels inside the shape, see [`draw!`](@ref) for other modes.
+# Fields
+- `cx`, `cy`, `cz`: Coordinates of the center
+- `r`: Radius
+- `height`: Length along the y axis
+- `intensity`: Intensity of the shape. A number replaces the voxels inside the shape, see [`draw!`](@ref) for
+  other modes.
 """
 struct CylinderY{T, T2} <: Shape
     cx::T
@@ -63,23 +51,17 @@ CylinderY(cx, cy, cz, r, height, intensity) =
     CylinderY{common_type(cx, cy, cz, r, height), typeof(intensity)}(cx, cy, cz, r, height, intensity)
 
 @doc raw"""
-    CylinderX
+    CylinderX(cx, cy, cz, r, height, intensity)
 
-Struct to store the parameters of a cylinder aligned along the x-axis.
-
-A cylinder is defined by its center (cx, cy, cz), radius, and height. The cylinder is aligned
-along the x-axis and extends from cx - height/2 to cx + height/2.
-
-The points (x, y, z) inside the cylinder satisfy the inequalities:
+Cylinder with its axis parallel to the x axis. The points (x, y, z) inside it satisfy
     ``\sqrt{(y - cy)^2 + (z - cz)^2} \leq r`` and ``|x - cx| \leq \text{height}/2``
 
-Fields:
-- `cx::Real`: X-coordinate of the center
-- `cy::Real`: Y-coordinate of the center
-- `cz::Real`: Z-coordinate of the center
-- `r::Real`: Radius of the cylinder
-- `height::Real`: Height of the cylinder along the x-axis
-- `intensity`: Intensity value for the cylinder. A number replaces the voxels inside the shape, see [`draw!`](@ref) for other modes.
+# Fields
+- `cx`, `cy`, `cz`: Coordinates of the center
+- `r`: Radius
+- `height`: Length along the x axis
+- `intensity`: Intensity of the shape. A number replaces the voxels inside the shape, see [`draw!`](@ref) for
+  other modes.
 """
 struct CylinderX{T, T2} <: Shape
     cx::T

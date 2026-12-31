@@ -13,8 +13,8 @@ MR properties of one tissue. The package has no default values, because relaxati
 the field strength.
 
 # Keywords
-- `ρ::Real`: Proton density (relative, non-negative). Tissues with `ρ = 0` produce no spins.
-- `T1::Real`, `T2::Real`, `T2s::Real`: Relaxation times in seconds
+- `ρ::Real`: Proton density (relative, non-negative). [`koma_phantom`](@ref) leaves out the spins of tissues with `ρ = 0`.
+- `T1::Real`, `T2::Real`, `T2s::Real`: Relaxation times in seconds, positive
 - `shift_ppm::Real`: Chemical shift relative to water in ppm (about -3.5 for fat)
 
 # Example

@@ -1,7 +1,10 @@
 """
     TorsoIntensities(; lung=0.08, heart=0.65, ...)
+    TorsoIntensities(values...)
 
-Intensities of the tissues in the torso phantom.
+Intensities of the tissues in the torso phantom, as keywords or as 11 values in the order of the fields. The defaults give
+a good contrast and do not represent physical quantities. With values of type `Bool`, the object is a mask, see
+[`TorsoMask`](@ref).
 
 # Fields
 - `lung`: Lung tissue (default: 0.08)

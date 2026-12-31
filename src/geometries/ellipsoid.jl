@@ -1,19 +1,14 @@
 @doc raw"""
-    Ellipsoid
+    Ellipsoid(cx, cy, cz, rx, ry, rz, intensity)
 
-Struct to store the parameters of an ellipsoid.
+Ellipsoid with axes parallel to the coordinate axes. The points (x, y, z) inside it satisfy
+    ``\left(\frac{x - cx}{rx}\right)^2 + \left(\frac{y - cy}{ry}\right)^2 + \left(\frac{z - cz}{rz}\right)^2 \leq 1``
 
-The points (x, y, z) inside the ellipsoid satisfy the equation:
-    ``(\frac{|x - cx|}{rx})^2 + (\frac{|y - cy|}{ry})^2 + (\frac{|z - cz|}{rz})^2 \leq 1``
-
-Fields:
-- `cx::Real`: X-coordinate of the center
-- `cy::Real`: Y-coordinate of the center
-- `cz::Real`: Z-coordinate of the center
-- `rx::Real`: Radius in x-direction
-- `ry::Real`: Radius in y-direction
-- `rz::Real`: Radius in z-direction
-- `intensity`: Intensity value for the ellipsoid. A number replaces the voxels inside the shape, see [`draw!`](@ref) for other modes.
+# Fields
+- `cx`, `cy`, `cz`: Coordinates of the center
+- `rx`, `ry`, `rz`: Radii along the x, y and z axis
+- `intensity`: Intensity of the shape. A number replaces the voxels inside the shape, see [`draw!`](@ref) for
+  other modes.
 """
 struct Ellipsoid{T, T2} <: Shape
     cx::T

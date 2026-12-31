@@ -1,20 +1,16 @@
 @doc raw"""
-    SuperEllipsoid
+    SuperEllipsoid(cx, cy, cz, rx, ry, rz, ex, intensity)
 
-Struct to store the parameters of a superellipsoid.
+Superellipsoid with axes parallel to the coordinate axes. The points (x, y, z) inside it satisfy
+    ``\left(\frac{|x - cx|}{rx}\right)^{ex[1]} + \left(\frac{|y - cy|}{ry}\right)^{ex[2]} + \left(\frac{|z - cz|}{rz}\right)^{ex[3]} \leq 1``
 
-The points (x, y, z) inside the superellipsoid satisfy the equation:
-    ``(\frac{|x - cx|}{rx})^{ex[1]} + (\frac{|y - cy|}{ry})^{ex[2]} + (\frac{|z - cz|}{rz})^{ex[3]} \leq 1``
-
-Fields:
-- `cx::Real`: X-coordinate of the center
-- `cy::Real`: Y-coordinate of the center
-- `cz::Real`: Z-coordinate of the center
-- `rx::Real`: Radius in x-direction
-- `ry::Real`: Radius in y-direction
-- `rz::Real`: Radius in z-direction
-- `ex::NTuple{3,Real}`: Exponents for (x, y, z) directions
-- `intensity`: Intensity value for the superellipsoid. A number replaces the voxels inside the shape, see [`draw!`](@ref) for other modes.
+# Fields
+- `cx`, `cy`, `cz`: Coordinates of the center
+- `rx`, `ry`, `rz`: Radii along the x, y and z axis
+- `ex`: Tuple of the three positive exponents. With `(2, 2, 2)` the shape is an ellipsoid, and larger exponents make it
+  more similar to a box.
+- `intensity`: Intensity of the shape. A number replaces the voxels inside the shape, see [`draw!`](@ref) for
+  other modes.
 """
 struct SuperEllipsoid{T, T2} <: Shape
     cx::T
