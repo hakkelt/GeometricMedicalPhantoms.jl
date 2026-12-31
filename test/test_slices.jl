@@ -20,4 +20,20 @@ include("shapes.jl")
     end
 end
 
+@testset "Shapes beside the slice draw nothing" begin
+    near, far = range(-1, 1, 21), range(5, 6, 21)
+    # The slices are at the centers of the shapes.
+    centers = (axial = 0.05, coronal = -0.15, sagittal = 0.1)
+    @testset "$(nameof(typeof(shape))), $plane" for shape in SHAPES, (plane, center) in pairs(centers)
+        function drawn(ax_1, ax_2)
+            image = zeros(length(ax_1), length(ax_2))
+            draw_shape!(DrawContext2D{plane}(image, ax_1, ax_2, center), shape)
+            return any(!iszero, image)
+        end
+        @test drawn(near, near)
+        @test !drawn(far, near)
+        @test !drawn(near, far)
+    end
+end
+
 end
