@@ -14,8 +14,8 @@
     fov = optional(option("--fov", str("FOV")))
     "Slice plane of 2D output and frame orientation of TIFF stacks"
     plane = optional(option("--plane", choice("PLANE", ["axial", "coronal", "sagittal"])))
-    "Slice position in cm for 2D output"
-    slice_position = default(option("--slice-position", flt("CM")), 0.0)
+    "Slice position in cm for 2D output (default: 0.0)"
+    slice_position = optional(option("--slice-position", flt("CM")))
     "Output format (default: from the extension of the output path)"
     format = optional(option("--format", choice("FORMAT", sort!(collect(keys(FORMAT_ALIASES))))))
     "Path of the JSON metadata (default: <out>.json)"

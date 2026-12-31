@@ -104,6 +104,8 @@ Supported outputs:
 
 Masks are stored as logical arrays in `npy` and `mat` files, and as 8-bit integers (0 or 1) in `nifti` files.
 
+NIfTI files contain the voxel size in mm. The thickness of a slice is not defined and is given as 1 mm.
+
 If `--format` is omitted, it is inferred from the `--out` extension. For BART output, always pass the base path and set `--format cfl`.
 
 ## Signals
@@ -174,7 +176,7 @@ geomphantoms phantom <type> --size <dimensions> --out <path> [options]
 |--------|-------------|------|---------|-------|
 | `--fov` | Field of view in cm | String | Phantom-specific default | Comma-separated numbers: `fx,fy` (2D) or `fx,fy,fz` (3D). Dimensionality must match `--size`. |
 | `--plane` | Slice plane for 2D output and TIFF frame orientation for 3D/4D output | String | `axial` for 2D; `axial` for TIFF if omitted | One of: `axial`, `coronal`, `sagittal` |
-| `--slice-position` | Slice position in cm | Float | `0.0` | Position along the slice axis |
+| `--slice-position` | Slice position in cm | Float | `0.0` | Position along the slice axis. Only for 2D output |
 | `--format` | Output format | String | Inferred from extension | One of: `npy`, `mat`, `cfl`, `nifti`, `png`, `tiff`, `gif` |
 | `--meta` | Metadata JSON path | String | `<out>.json` | Custom location for metadata |
 | `--no-meta` | Disable metadata output | Flag | `false` | Skips JSON sidecar creation |
@@ -393,8 +395,15 @@ When metadata is enabled (default), a JSON sidecar file is created with the foll
   "command": "phantom",
   "type": "torso",
   "size": [128, 128, 128],
+  "fov": [30.0, 30.0, 30.0],
   "plane": null,
-  "slice_position": 0.0,
+  "slice_position": null,
+  "intensity": "{\"lung\": 0.1}",
+  "mask": null,
+  "geometry": null,
+  "stack": null,
+  "resp_signal": "resp.csv",
+  "cardiac_signal": null,
   "format": "nifti",
   "output": "/path/to/output.nii.gz",
   "timestamp": "2026-02-10T15:30:45",
@@ -404,11 +413,13 @@ When metadata is enabled (default), a JSON sidecar file is created with the foll
 ```
 
 **Fields:**
-- `command` - CLI command used (`phantom` or `signals`)
-- `type` - Phantom or signal type
-- `size` - Array dimensions (phantom command only)
+- `command` - CLI command used, always `phantom`
+- `type` - Phantom type
+- `size` - Array dimensions
+- `fov` - Field of view in cm
 - `plane` - Selected plane; used for 2D slicing and TIFF frame orientation
-- `slice_position` - Slice position in cm
+- `slice_position` - Slice position in cm, `null` for volumes
+- `intensity`, `mask`, `geometry`, `stack`, `resp_signal`, `cardiac_signal` - Values of the options as given on the command line, or `null`
 - `format` - Output format
 - `output` - Output file path
 - `timestamp` - ISO 8601 timestamp

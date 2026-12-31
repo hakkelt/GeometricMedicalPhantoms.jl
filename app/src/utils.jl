@@ -12,13 +12,17 @@ const QUIET = Ref(false)
 # `Base.stdout` has an abstract type, which trimming does not support.
 say(message::String = "") = QUIET[] ? nothing : println(Core.stdout, message)
 
-# Unlike `open(f, path, "w")`, this has no variable number of arguments, which trimming cannot resolve.
+# Leaves no incomplete file behind after an error. Unlike `open(f, path, "w")`, this has no variable number of
+# arguments, which trimming cannot resolve.
 function write_file(f::F, path::String) where {F}
     io = open(path, "w")
     try
         f(io)
-    finally
         close(io)
+    catch
+        close(io)
+        isfile(path) && rm(path)
+        rethrow()
     end
     return nothing
 end
@@ -33,7 +37,7 @@ function parse_dimensions(::Type{T}, value::String, name::String) where {T}
     for part in eachsplit(value, ',')
         isempty(strip(part)) && continue
         d = tryparse(T, strip(part))
-        d === nothing && fail("$name must be a comma-separated list of numbers, got '$value'")
+        d === nothing && fail("$name must be a comma-separated list of $(T <: Integer ? "whole numbers" : "numbers"), got '$value'")
         d > 0 || fail("$name values must be positive")
         push!(dims, d)
     end

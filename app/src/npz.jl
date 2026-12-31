@@ -11,7 +11,7 @@ const ZIP_DEFLATED = 0x0008
 const ZIP_SIZES_FOLLOW_DATA = 0x0008 # flag
 const ZIP_TIME = 0x0000 # 00:00
 const ZIP_DATE = 0x0021 # 1980-01-01, the earliest date
-const ZIP_SIZE_LIMIT = typemax(UInt32) - 1024 # leaves space for the headers and the directory
+const ZIP_SIZE_LIMIT = typemax(UInt32) - 4096 # leaves space for the headers and the directory
 
 const NPY_MAGIC = UInt8[0x93, 0x4e, 0x55, 0x4d, 0x50, 0x59] # "\x93NUMPY"
 const NPY_PREAMBLE_SIZE = 10 # magic string, version and header length of version 1.0
@@ -37,6 +37,8 @@ end
 
 # All arrays must have the same type.
 function save_npz(path::String, arrays::NamedTuple)
+    sum(sizeof, values(arrays)) < ZIP_SIZE_LIMIT ||
+        fail("NPY output is limited to 4 GB. Use the mat, cfl or nifti format instead.")
     write_file(path) do io
         directory = IOBuffer()
         for (name, data) in zip(keys(arrays), values(arrays))
@@ -44,8 +46,6 @@ function save_npz(path::String, arrays::NamedTuple)
             header = npy_header(data)
             bytes = length(header) + sizeof(data)
             offset = position(io)
-            offset + bytes < ZIP_SIZE_LIMIT ||
-                fail("NPY output is limited to 4 GB. Use the mat, cfl or nifti format instead.")
             crc = crc32(as_bytes(data), crc32(header))
             write_le(io, ZIP_LOCAL_HEADER, ZIP_VERSION)
             for target in (io, directory)

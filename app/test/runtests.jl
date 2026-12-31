@@ -50,6 +50,16 @@ end
             @test size(img_sagittal) == (ny, nz, nx * nt)
         end
 
+        @testset "no incomplete file after an error" begin
+            incomplete = joinpath(dir, "incomplete.npy")
+            @test_throws "no space" GeometricMedicalPhantomsApp.write_file(io -> (write(io, "data"); error("no space")), incomplete)
+            @test !isfile(incomplete)
+            # Too large data do not touch an existing file.
+            write(incomplete, "data")
+            @test_throws "limited to 4 GB" GeometricMedicalPhantomsApp.save_output(incomplete, "npy", Array{Float32}(undef, 2^10, 2^10, 2^10))
+            @test read(incomplete, String) == "data"
+        end
+
         @testset "format inference" begin
             fmt = GeometricMedicalPhantomsApp.resolve_format(nothing, joinpath(dir, "image.nii.gz"))
             @test fmt == "nifti"

@@ -47,16 +47,13 @@ end
 function run_command(options::PhantomOptions)
     check_supported(options)
     request = PhantomRequest(options)
-    fov = request.fov
-    fov === nothing || length(fov) == length(request.size) ||
-        fail("--fov dimensionality must match --size dimensionality")
     out_path = options.out
     format = resolve_format(options.format, out_path)
     format != "gif" || length(request.size) == 2 || fail("GIF output requires a slice, so --size must have 2 elements")
 
     # The plane orders the slices of a volume. The third dimension of a slice with motion is the time.
     plane = length(request.size) == 3 ? request.plane : nothing
-    save(data) = save_output(out_path, format, data; plane)
+    save(data) = save_output(out_path, format, data; plane, voxel_size = voxel_size(request))
     if options.type == "shepp-logan"
         render_shepp_logan(save, request)
     elseif options.type == "torso"
@@ -68,7 +65,7 @@ function run_command(options::PhantomOptions)
 
     if !options.no_meta
         meta_path = something(options.meta, out_path * ".json")
-        write_metadata(meta_path, options.type, request, format, out_path)
+        write_metadata(meta_path, options, request, format)
         say("Saved metadata to $meta_path")
     end
     return nothing
@@ -87,9 +84,15 @@ struct Metadata
     command::String
     type::String
     size::Vector{Int}
-    fov::Union{Nothing, Vector{Float64}}
+    fov::Vector{Float64}
     plane::Union{Nothing, String}
-    slice_position::Float64
+    slice_position::Union{Nothing, Float64}
+    intensity::Union{Nothing, String}
+    mask::Union{Nothing, String}
+    geometry::Union{Nothing, String}
+    stack::Union{Nothing, String}
+    resp_signal::Union{Nothing, String}
+    cardiac_signal::Union{Nothing, String}
     format::String
     output::String
     timestamp::String
@@ -97,11 +100,13 @@ struct Metadata
     julia_version::String
 end
 
-function write_metadata(path::String, type::String, request::PhantomRequest, format::String, out_path::String)
-    plane = request.plane
+function write_metadata(path::String, options::PhantomOptions, request::PhantomRequest, format::String)
+    is_slice = length(request.size) == 2
+    plane = is_slice ? slice_plane(request) : request.plane
     metadata = Metadata(
-        "phantom", type, request.size, request.fov, plane === nothing ? nothing : String(plane),
-        request.slice_position, format, out_path, timestamp(), PACKAGE_VERSION, JULIA_VERSION
+        "phantom", options.type, request.size, request.fov, plane === nothing ? nothing : String(plane),
+        is_slice ? request.slice_position : nothing, options.intensity, options.mask, options.geometry, options.stack,
+        options.resp_signal, options.cardiac_signal, format, options.out, timestamp(), PACKAGE_VERSION, JULIA_VERSION
     )
     write_file(io -> print(io, JSON.json(metadata)), path)
     return nothing

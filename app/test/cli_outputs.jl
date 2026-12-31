@@ -94,10 +94,11 @@ function test_outputs(run_cli)
             volume = create_torso_phantom(12, 10, 8)
             mask = create_torso_phantom(12, 10, 8; intensities = TorsoMask(heart = true))
             mask_args = ["--mask", """{"heart": true}"""]
-            for (name, size, data, extra) in (
-                    ("slice", "12,10", slice, ["--plane", "coronal"]),
-                    ("volume", "12,10,8", volume, String[]),
-                    ("mask", "12,10,8", mask, mask_args),
+            # The default field of view is 30 cm.
+            for (name, size, data, extra, voxel_size) in (
+                    ("slice", "12,10", slice, ["--plane", "coronal"], [25, 30]),
+                    ("volume", "12,10,8", volume, String[], [25, 30, 37.5]),
+                    ("mask", "12,10,8", mask, mask_args, [25, 30, 37.5]),
                 )
                 run(ext, args...) = phantom("torso", "--size", size, "--out", path(name * ext), extra..., args...)
 
@@ -110,7 +111,9 @@ function test_outputs(run_cli)
 
                 for ext in (".nii", ".nii.gz")
                     @test run(ext) == 0
-                    @test NIfTI.niread(path(name * ext)).raw == data
+                    volume = NIfTI.niread(path(name * ext))
+                    @test volume.raw == data
+                    @test collect(NIfTI.voxel_size(volume.header)) ≈ voxel_size
                 end
 
                 @test run("", "--format", "cfl") == 0
@@ -253,6 +256,16 @@ function test_outputs(run_cli)
             @test meta.size == [12, 10]
             @test occursin(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$", meta.timestamp)
             @test meta.slice_position == -2.5
+            @test meta.fov == [20, 20]
+            @test meta.plane == "axial"
+            @test meta.intensity === nothing
+            intensity = """{"tube_wall": 0.5}"""
+            @test run_cli(["phantom", "tubes", "--size", "8,6,4", "--fov", "4,3,2", "--intensity", intensity, "--out", path("t.nii")]) == 0
+            @test NIfTI.voxel_size(NIfTI.niread(path("t.nii")).header) == (5, 5, 5)
+            volume_meta = JSON3.read(read(path("t.nii.json"), String))
+            @test volume_meta.fov == [4, 3, 2]
+            @test volume_meta.intensity == intensity
+            @test volume_meta.plane === volume_meta.slice_position === volume_meta.mask === volume_meta.resp_signal === nothing
             @test meta.output == out
             @test meta.package_version == string(pkgversion(GeometricMedicalPhantoms))
 
@@ -276,6 +289,8 @@ function test_outputs(run_cli)
             # The options have values that do not work.
             for args in (
                     ["phantom", "torso", "--size", "12", "--out", path("bad.npy")],
+                    ["phantom", "torso", "--size", "12.5,10", "--out", path("bad.npy")],
+                    ["phantom", "torso", "--size", "12,10,8", "--slice-position", "1", "--out", path("bad.npy")],
                     ["phantom", "torso", "--size", "12,10", "--out", path("bad.xyz")],
                     ["phantom", "torso", "--size", "12,10,8", "--out", path("bad.gif")],
                     ["phantom", "tubes", "--size", "12,10,8", "--out", path("bad.gif")],
