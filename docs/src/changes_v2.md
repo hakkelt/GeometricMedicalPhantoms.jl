@@ -80,6 +80,7 @@ See [MRI Simulation with KomaMRI](komamri.md) for a guide and the limitations.
 - An invalid command line exits with code 2 instead of 1, the names of options cannot be shortened, and an option cannot be repeated. Errors and help are written to stderr. Without arguments, the app shows the help and exits with code 0.
 - Masks are stored as 8-bit integers in NIfTI files instead of single bits, which few programs can read.
 - NIfTI files contain the voxel size. It was always 1 mm in 1.x.
+- NIfTI files of slices with motion have the size `(nx, ny, 1, nt)`, since the fourth dimension is the time in this format. It was `(nx, ny, nt)` in 1.x.
 - The metadata contain the field of view also if it is the default, the plane of slices, and the values of `--intensity`, `--mask`, `--geometry`, `--stack`, `--resp-signal` and `--cardiac-signal`.
 - No incomplete output file remains after an error.
 - `--mask` works for the tubes phantom too. It was ignored in 1.x.

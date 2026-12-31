@@ -31,6 +31,8 @@ end
 # Default fields of view in cm, the same as those of the `create_*_phantom` functions
 default_fov(type::String) = type == "shepp-logan" ? 20.0 : type == "torso" ? 30.0 : 10.0
 
+is_slice(request::PhantomRequest) = length(request.size) == 2
+
 slice_plane(request::PhantomRequest) = something(request.plane, :axial)
 
 fov_tuple(request::PhantomRequest, ::Val{N}) where {N} = ntuple(i -> request.fov[i], Val(N))

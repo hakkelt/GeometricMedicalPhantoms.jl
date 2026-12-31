@@ -104,7 +104,7 @@ Supported outputs:
 
 Masks are stored as logical arrays in `npy` and `mat` files, and as 8-bit integers (0 or 1) in `nifti` files.
 
-NIfTI files contain the voxel size in mm. The thickness of a slice is not defined and is given as 1 mm.
+NIfTI files contain the voxel size in mm. The thickness of a slice is not defined and is given as 1 mm. The time is always the fourth dimension, so a slice with motion has the size `(nx, ny, 1, nt)`.
 
 If `--format` is omitted, it is inferred from the `--out` extension. For BART output, always pass the base path and set `--format cfl`.
 

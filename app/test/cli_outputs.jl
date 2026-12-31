@@ -169,6 +169,12 @@ function test_outputs(run_cli)
             @test same_image(read_gif(path("motion.gif")), expected)
             @test phantom("torso", "--size", "64,48", "--plane", "coronal", "--out", path("motion.tif"), args...) == 0
             @test same_image(gray_levels(TiffImages.load(path("motion.tif"))), expected)
+            # The time is the fourth dimension of NIfTI files, also for slices.
+            @test phantom("torso", "--size", "64,48", "--plane", "coronal", "--out", path("motion.nii"), args...) == 0
+            @test NIfTI.niread(path("motion.nii")).raw == reshape(expected, 64, 48, 1, :)
+            @test phantom("torso", "--size", "12,10,8", "--out", path("motion_3d.nii"), args...) == 0
+            volume = create_torso_phantom(12, 10, 8; respiratory_signal = respiratory, cardiac_volumes = volumes)
+            @test NIfTI.niread(path("motion_3d.nii")).raw == volume
         end
 
         @testset "signal files of other programs" begin

@@ -53,7 +53,7 @@ function run_command(options::PhantomOptions)
 
     # The plane orders the slices of a volume. The third dimension of a slice with motion is the time.
     plane = length(request.size) == 3 ? request.plane : nothing
-    save(data) = save_output(out_path, format, data; plane, voxel_size = voxel_size(request))
+    save(data) = save_output(out_path, format, data; plane, voxel_size = voxel_size(request), is_slice = is_slice(request))
     if options.type == "shepp-logan"
         render_shepp_logan(save, request)
     elseif options.type == "torso"
@@ -101,11 +101,10 @@ struct Metadata
 end
 
 function write_metadata(path::String, options::PhantomOptions, request::PhantomRequest, format::String)
-    is_slice = length(request.size) == 2
-    plane = is_slice ? slice_plane(request) : request.plane
+    plane = is_slice(request) ? slice_plane(request) : request.plane
     metadata = Metadata(
         "phantom", options.type, request.size, request.fov, plane === nothing ? nothing : String(plane),
-        is_slice ? request.slice_position : nothing, options.intensity, options.mask, options.geometry, options.stack,
+        is_slice(request) ? request.slice_position : nothing, options.intensity, options.mask, options.geometry, options.stack,
         options.resp_signal, options.cardiac_signal, format, options.out, timestamp(), PACKAGE_VERSION, JULIA_VERSION
     )
     write_file(io -> print(io, JSON.json(metadata)), path)
