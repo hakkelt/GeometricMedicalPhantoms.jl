@@ -277,15 +277,6 @@ function draw_ribs!(ctx, rib_width_scale::Real, rib_depth_scale::Real, y_offset:
     bone_val = get_intensity(ti, :bones)
     # Inner helper: draw one curved rib level directly onto ctx
     function _draw_rib_curve!(z_pos, num_segments, torso_width, torso_depth, arc_coverage)
-        function spine_curve_local(z)
-            if z > 0.5
-                return 0.45 - 0.18 * (z - 0.5)^2.2
-            elseif z > -0.3
-                return 0.5 + 0.06 * sin((z + 0.3) / 0.8 * π)
-            else
-                return 0.48 - 0.04 * ((z + 0.3) / 0.5)^2
-            end
-        end
         spine_y = spine_curve(z_pos)
 
         # arc_coverage: 1.0 = full 360° (complete circle), 0.5 = 180° (posterior only)

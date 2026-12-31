@@ -32,7 +32,7 @@ Creates a simplified anatomical torso phantom with the following structures:
 - Lungs: Multiple ellipsoids representing left/right lung lobes
 - Heart: Multiple ellipsoids for ventricles and atria
 - Vessels: Aorta, pulmonary artery, and superior vena cava
-- Spine: Vertebral column with 12 vertebrae
+- Spine: Vertebral column with 14 vertebrae
 - Ribs: Paired rib structures arranged in 9 levels
 - Liver and Stomach: Basic ellipsoidal shapes in the abdomen
 
