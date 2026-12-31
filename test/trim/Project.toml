@@ -1,0 +1,19 @@
+[deps]
+GeometricMedicalPhantoms = "c297bd51-60f5-42e7-80e4-f985777cb71a"
+GeometricMedicalPhantomsApp = "f7355b9c-06a5-11f1-a496-717a9f746fdc"
+GeometricMedicalPhantomsLib = "4a8e5c12-3b7d-4e2f-a1c9-8d6b0f5e3a17"
+OptParse = "1244ff17-1aa7-4121-9347-f4ead108e58f"
+TrimTrace = "d24e2464-b5b5-49d2-822d-39a9dd59af15"
+
+[sources]
+GeometricMedicalPhantoms = {path = "../.."}
+GeometricMedicalPhantomsApp = {path = "../../app"}
+GeometricMedicalPhantomsLib = {path = "../../lib"}
+
+[compat]
+TrimTrace = "1"
+julia = "1.13"
+
+# The same setting as in the project of the app
+[preferences.OptParse]
+juliac = true
