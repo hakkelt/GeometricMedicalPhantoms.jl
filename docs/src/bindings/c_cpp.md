@@ -112,8 +112,10 @@ All phantom and signal functions return `int`:
 | Code | Meaning |
 |---|---|
 | `0` | Success |
-| `-1` | General error (exception inside Julia) |
+| `-1` | Other error, such as an invalid argument |
 | `-2` | Invalid `axis` value |
+
+`gmp_last_error()` returns a message that describes the last error, for example `the respiratory signal must be the lung volume in liters, between 1.2 and 6 L`.
 
 ## Complete C example
 
@@ -134,7 +136,7 @@ int main(void)
     gmp_shepp_logan_ct_default(&ti);
 
     int ret = gmp_create_shepp_logan_phantom_3d(nx, ny, nz, &ti, phantom);
-    if (ret != 0) { fprintf(stderr, "error %d\n", ret); return 1; }
+    if (ret != 0) { fprintf(stderr, "error: %s\n", gmp_last_error()); return 1; }
 
     printf("Centre voxel: %f\n", (double)phantom[nx/2 + nx*(ny/2 + ny*(nz/2))]);
     free(phantom);
@@ -151,7 +153,7 @@ int main(void)
     phys.rr_var_amp = 0.05;   /* increase rate variability */
 
     ret = gmp_generate_respiratory_signal(duration, fs, rr, &phys, t, sig, n);
-    if (ret != 0) { fprintf(stderr, "signal error %d\n", ret); return 1; }
+    if (ret != 0) { fprintf(stderr, "signal error: %s\n", gmp_last_error()); return 1; }
 
     printf("Signal range: [%.3f, %.3f] L\n",
            sig[0], sig[n - 1]);   /* first and last sample */
@@ -180,7 +182,7 @@ int main(void)
         nx2, ny2, nz2, nframes,
         resp, NULL, NULL, NULL, NULL,   /* resp only, no cardiac */
         &tti, torso);
-    if (ret != 0) { fprintf(stderr, "torso error %d\n", ret); return 1; }
+    if (ret != 0) { fprintf(stderr, "torso error: %s\n", gmp_last_error()); return 1; }
 
     printf("Torso 4-D: first voxel frame 0 = %f, frame 1 = %f\n",
            (double)torso[0],
@@ -197,8 +199,9 @@ The header is C++-compatible (`extern "C"` is applied automatically).  You can
 wrap the raw API in a convenient RAII class:
 
 ```cpp
-#include <vector>
 #include <stdexcept>
+#include <string>
+#include <vector>
 #include "geometric_medical_phantoms.h"
 
 class SheppLoganPhantom3D {
@@ -211,7 +214,7 @@ public:
         int ret = gmp_create_shepp_logan_phantom_3d(nx, ny, nz, &ti, data_.data());
         if (ret != 0)
             throw std::runtime_error("gmp_create_shepp_logan_phantom_3d failed: "
-                                     + std::to_string(ret));
+                                     + std::string(gmp_last_error()));
     }
 
     float operator()(int x, int y, int z) const {
@@ -411,11 +414,12 @@ int         gmp_signal_length(double duration, double fs);
 |---|---|
 | `gmp_init()` | Starts the Julia runtime, which runs until the process ends. Optional if the library is used from a single thread. If it is used from several threads, `gmp_init()`, `gmp_set_num_threads()` or `gmp_set_max_threads()` has to be the first call, or later calls can block forever. |
 | `gmp_version()` | Returns a null-terminated string with the package version, e.g. `"2.0.0"`. |
+| `gmp_last_error()` | Returns a null-terminated string that describes the last error of a function that creates a phantom or a signal, or of `gmp_signal_length()`. It is empty if there was no error, and the next error overwrites it. |
 | `gmp_set_num_threads(n)` | Sets the number of threads, see below. Returns `0`, or `-1` if `n` is not available. |
 | `gmp_get_num_threads()` | Returns the number of threads. |
 | `gmp_set_max_threads(n)` | Starts Julia with `n` as the largest number of threads, see below. Returns `0`, or `-1` if `n` is invalid or Julia has already started with a different number. |
 | `gmp_get_max_threads()` | Returns the largest number of threads, or `0` if Julia has not started. |
-| `gmp_signal_length(duration, fs)` | Returns the number of samples of a signal: the time points `0, 1/fs, 2/fs, …` up to `duration - 1/fs`. Returns `-1` for invalid arguments. |
+| `gmp_signal_length(duration, fs)` | Returns the number of samples of a signal: the time points `0, 1/fs, 2/fs, …` below `duration`. Returns `-1` for invalid arguments. |
 
 #### Threads
 

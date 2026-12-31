@@ -165,7 +165,7 @@ Returns a struct with the following fields (all `double`):
 
 | Field | Default | Description |
 |---|---|---|
-| `min_volume` | 2.4 | Minimum lung volume (L) |
+| `min_volume` | 2.4 | Lung volume after the deepest expiration (L) |
 | `max_volume` | 3.0 | Maximum lung volume (L) |
 | `asym_amp` | 0.2 | Asymmetry harmonic amplitude (fraction) |
 | `amp_mod_amp` | 0.15 | Amplitude modulation amplitude (fraction) |
@@ -359,8 +359,8 @@ Creates a 3-D (static) or 4-D (dynamic) torso phantom.
 |---|---|---|
 | `'intensities'` | `torsoIntensitiesDefault()` | Tissue intensities struct |
 | `'mask'` | `[]` | See [Masks](#Masks) |
-| `'resp_signal'` | `[]` | Respiratory signal vector (L); sets number of frames |
-| `'cardiac_lv'` | `[]` | LV volume signal (mL) |
+| `'resp_signal'` | `[]` | Lung volumes (1.2-6 L); sets number of frames |
+| `'cardiac_lv'` | `[]` | LV volume signal (30-250 mL) |
 | `'cardiac_rv'` | `[]` | RV volume signal (mL) |
 | `'cardiac_la'` | `[]` | LA volume signal (mL) |
 | `'cardiac_ra'` | `[]` | RA volume signal (mL) |

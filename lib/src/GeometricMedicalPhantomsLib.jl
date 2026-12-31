@@ -1,7 +1,7 @@
 module GeometricMedicalPhantomsLib
 
 using GeometricMedicalPhantoms
-using GeometricMedicalPhantoms: DEFAULT_TORSO_FOV_CM, check_parameters, draw_3D_torso_phantom!, precompute_cardiac_scales,
+using GeometricMedicalPhantoms: DEFAULT_TORSO_FOV_CM, check_grid, check_parameters, draw_3D_torso_phantom!, precompute_cardiac_scales,
     setup_and_validate_motion_signals, signal_times
 using ThreadingUtilities: ThreadTask
 
@@ -85,12 +85,36 @@ end
 # Error codes
 # ---------------------------------------------------------------------------
 
+# Null-terminated message of the last error. The address of a global array does not change.
+const LAST_ERROR = zeros(UInt8, 512)
+
+function set_last_error(message::String)
+    n = min(ncodeunits(message), length(LAST_ERROR) - 1)
+    copyto!(LAST_ERROR, 1, codeunits(message), 1, n)
+    LAST_ERROR[n + 1] = 0x00
+    return nothing
+end
+
+# Trimming needs calls that can be resolved statically, so `showerror` cannot be used for all exceptions.
+function set_last_error(error)
+    message = error isa ArgumentError ? error.msg : nothing
+    if message isa String
+        set_last_error(message)
+    elseif error isa OutOfMemoryError
+        set_last_error("not enough memory")
+    else
+        set_last_error("unexpected error in the library")
+    end
+    return nothing
+end
+
 # Runs `f` and returns an error code.
 function guard(f::F)::Cint where {F}
     try
         f()
         return Cint(0)
-    catch
+    catch error
+        set_last_error(error)
         return Cint(-1)
     end
 end
@@ -103,6 +127,7 @@ function axis_from_cint(axis::Cint)
     axis == Cint(0) && return :axial
     axis == Cint(1) && return :coronal
     axis == Cint(2) && return :sagittal
+    set_last_error("axis must be 0 (axial), 1 (coronal) or 2 (sagittal)")
     return nothing
 end
 
@@ -118,6 +143,10 @@ const _VERSION_CSTR = string(pkgversion(GeometricMedicalPhantoms))
 
 Base.@ccallable function gmp_version()::Ptr{Cchar}
     return pointer(_VERSION_CSTR)
+end
+
+Base.@ccallable function gmp_last_error()::Ptr{Cchar}
+    return pointer(LAST_ERROR)
 end
 
 # threads.c defines `gmp_init` and the functions for the number of threads with these functions.
@@ -202,11 +231,13 @@ end
 # ---------------------------------------------------------------------------
 
 Base.@ccallable function gmp_signal_length(duration::Cdouble, fs::Cdouble)::Cint
-    try
-        return Cint(length(signal_times(duration, fs)))
-    catch
-        return Cint(-1)
+    n = Ref(Cint(0))
+    status = guard() do
+        samples = length(signal_times(duration, fs))
+        samples <= typemax(Cint) || throw(ArgumentError("the signal has too many samples"))
+        n[] = samples
     end
+    return status == 0 ? n[] : status
 end
 
 # ---------------------------------------------------------------------------
@@ -426,8 +457,8 @@ function with_signals(f::F, n_frames, resp, chambers) where {F}
 end
 
 function torso_3d(nx, ny, nz, n_frames, resp, chambers, ti_ptr, out::Ptr{T}) where {T}
-    min(nx, ny, nz) >= 1 || return Cint(-1)
     return guard() do
+        check_grid((nx, ny, nz), DEFAULT_TORSO_FOV_CM)
         ti = load_parts(ti_ptr)
         with_signals(n_frames, resp, chambers) do nf, r, c
             # Renders into the buffer of the caller, because a copy would take as long as rendering.

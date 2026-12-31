@@ -205,7 +205,7 @@ written as regular Python attributes.
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `min_volume` | `float` | 2.4 | Minimum lung volume (L) |
+| `min_volume` | `float` | 2.4 | Lung volume after the deepest expiration (L) |
 | `max_volume` | `float` | 3.0 | Maximum lung volume (L) |
 | `asym_amp` | `float` | 0.2 | Asymmetry harmonic amplitude |
 | `amp_mod_amp` | `float` | 0.15 | Amplitude modulation amplitude |
@@ -337,6 +337,11 @@ the wheel is used.
 On Linux, the system libstdc++ can be too old for the library. If the process has already loaded it, the constructor
 starts a script again with the bundled version in `LD_PRELOAD`. In an interactive session (REPL or Jupyter), it raises an
 `OSError` that contains the value of `LD_PRELOAD` to start Python with.
+
+#### Errors
+
+Invalid arguments raise a `ValueError` or a `RuntimeError` with the message of the library, for example
+`gmp_create_torso_phantom_3d failed: the respiratory signal must be the lung volume in liters, between 1.2 and 6 L`.
 
 #### Threads
 

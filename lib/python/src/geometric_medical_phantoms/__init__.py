@@ -559,6 +559,9 @@ class GMPLib:
         lib.gmp_version.restype  = c_char_p
         lib.gmp_version.argtypes = []
 
+        lib.gmp_last_error.restype  = c_char_p
+        lib.gmp_last_error.argtypes = []
+
         lib.gmp_init.restype  = c_int
         lib.gmp_init.argtypes = []
 
@@ -632,10 +635,12 @@ class GMPLib:
                     function.restype = c_int
                     function.argtypes = size + arguments + [POINTER(value)]
 
-    @staticmethod
-    def _check(ret: int, name: str) -> None:
+    def _last_error(self) -> str:
+        return self._lib.gmp_last_error().decode(errors="replace")
+
+    def _check(self, ret: int, name: str) -> None:
         if ret != 0:
-            raise RuntimeError(f"{name} returned error code {ret}")
+            raise RuntimeError(f"{name} failed: {self._last_error()}")
 
     def _create(self, phantom: str, dims: str, shape: tuple, parts: ctypes.Structure, *args) -> np.ndarray:
         """Call gmp_create_<phantom>_<phantom or mask>_<dims> with the intensities or the mask and a new array."""
@@ -681,7 +686,7 @@ class GMPLib:
         """Return the number of samples for a signal with given duration/fs."""
         n = self._lib.gmp_signal_length(duration, fs)
         if n < 0:
-            raise ValueError(f"invalid duration or sampling frequency: {duration}, {fs}")
+            raise ValueError(f"invalid duration {duration} or sampling frequency {fs}: {self._last_error()}")
         return n
 
     # ------------------------------------------------------------------

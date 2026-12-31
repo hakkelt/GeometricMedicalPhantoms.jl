@@ -20,10 +20,19 @@
 
 #include "geometric_medical_phantoms.h"
 
+/* Whether the last error message contains the text */
+static int error_mentions(const char *text)
+{
+    if (strstr(gmp_last_error(), text) != NULL)
+        return 1;
+    fprintf(stderr, "Wrong error message: %s\n", gmp_last_error());
+    return 0;
+}
+
 #define CHECK(ret, msg)                                          \
     do {                                                         \
         if ((ret) != 0) {                                        \
-            fprintf(stderr, "FAIL [%s]: error code %d\n", msg, ret); \
+            fprintf(stderr, "FAIL [%s]: %s\n", msg, gmp_last_error()); \
             return 1;                                            \
         }                                                        \
     } while (0)
@@ -51,6 +60,7 @@ int main(void)
     /* --- version --------------------------------------------------------- */
     const char *ver = gmp_version();
     printf("[version] %s\n", ver);
+    if (strlen(gmp_last_error()) != 0) { fputs("Error message without an error!\n", stderr); return 1; }
 
     /* --- Shepp-Logan 3-D ------------------------------------------------- */
     {
@@ -219,6 +229,16 @@ int main(void)
         ret = gmp_create_torso_phantom_2d(nx, ny, GMP_AXIS_CORONAL, 0.0, 2,
                                           resp, lv, NULL, NULL, NULL, NULL, buf);
         if (ret != -1) { fputs("Missing chamber volumes are not an error!\n", stderr); return 1; }
+        if (!error_mentions("all four chambers")) return 1;
+        const double too_large[2] = {2.4, 12.0};
+        ret = gmp_create_torso_phantom_2d(nx, ny, GMP_AXIS_CORONAL, 0.0, 2,
+                                          too_large, NULL, NULL, NULL, NULL, NULL, buf);
+        if (ret != -1 || !error_mentions("between 1.2 and 6 L")) return 1;
+        ret = gmp_create_torso_phantom_2d(nx, ny, 3, 0.0, 1, NULL, NULL, NULL, NULL, NULL, NULL, buf);
+        if (ret != -2 || !error_mentions("axis must be")) return 1;
+        ret = gmp_create_torso_phantom_3d(nx, ny, 0, 1, NULL, NULL, NULL, NULL, NULL, NULL, buf);
+        if (ret != -1 || !error_mentions("positive integers")) return 1;
+        if (gmp_signal_length(10.0, 0.0) != -1 || !error_mentions("fs must be positive")) return 1;
         ret = gmp_create_torso_phantom_2d(nx, ny, GMP_AXIS_CORONAL, 0.0, 2,
                                           NULL, NULL, NULL, NULL, NULL, NULL, buf);
         if (ret != -1) { fputs("Several frames without signals are not an error!\n", stderr); return 1; }

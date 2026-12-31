@@ -128,6 +128,19 @@ for duration, fs in ((10.0, 0.0), (1.0e9, 1.0e9)):
     except ValueError:
         check(True, f"duration {duration} and fs {fs} are rejected")
 
+for name, create, message in (
+    ("lung volume of 12 L", lambda: lib.create_torso_phantom_2d(16, 16, resp_signal=[2.4, 12.0]), "between 1.2 and 6 L"),
+    ("chamber volumes in liters", lambda: lib.create_torso_phantom_3d(8, 8, 8, **{k: v / 1000 for k, v in volumes.items()}),
+     "between 30 and 250 mL"),
+    ("heart rate of zero", lambda: lib.generate_cardiac_signals(1.0, 10.0, 0.0), "heart_rate must be"),
+    ("size of zero", lambda: lib.create_shepp_logan_phantom_3d(0, 8, 8), "positive integers"),
+):
+    try:
+        create()
+        check(False, f"{name} is rejected")
+    except RuntimeError as error:
+        check(message in str(error), f"{name} is rejected with a message", str(error))
+
 # --- Masks ---
 size = {"3d": (24, 20, 16), "2d": (24, 20)}
 fillings = [0.5, 0.75, 1.0]

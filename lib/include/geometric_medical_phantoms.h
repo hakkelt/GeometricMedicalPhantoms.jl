@@ -28,11 +28,13 @@
  *  -1   — general error (exception caught inside Julia)
  *  -2   — invalid axis value
  *
+ * gmp_last_error() returns a message that describes the last error.
+ *
  * MEMORY OWNERSHIP
  * ----------------
  * The caller is responsible for allocating (and freeing) all buffers passed
- * to these functions.  The library never allocates memory visible to the
- * caller.
+ * to these functions.  The library owns the strings that
+ * gmp_version() and gmp_last_error() return.
  *
  * THREAD SAFETY
  * -------------
@@ -83,8 +85,8 @@ extern "C" {
  * modify any field before passing to gmp_generate_respiratory_signal().
  */
 typedef struct {
-    double min_volume;    /**< Minimum lung volume (liters, default 2.4)   */
-    double max_volume;    /**< Maximum lung volume (liters, default 3.0)   */
+    double min_volume;    /**< Lung volume after the deepest expiration (liters, 2.4) */
+    double max_volume;    /**< Lung volume after the deepest inspiration (liters, 3.0) */
     double asym_amp;      /**< Asymmetry harmonic amplitude (frac, def 0.2)*/
     double amp_mod_amp;   /**< Amplitude modulation amplitude (frac, 0.15) */
     double amp_mod_freq;  /**< Amplitude modulation frequency (Hz, 0.05)   */
@@ -308,6 +310,12 @@ int gmp_get_num_threads(void);
  *  The pointer is valid for the lifetime of the loaded library. */
 const char *gmp_version(void);
 
+/** Returns a null-terminated message that describes the last error of a function
+ *  that creates a phantom or a signal, or of gmp_signal_length().  It is empty if
+ *  there was no error.  The next error overwrites the message.
+ *  The functions for the number of threads do not set a message. */
+const char *gmp_last_error(void);
+
 /* -------------------------------------------------------------------------
  * Default-filler functions
  *
@@ -489,8 +497,8 @@ int gmp_create_tubes_phantom_2d(
  * @param nx, ny, nz  Grid dimensions.
  * @param n_frames    Number of time frames.  Pass 0 or 1 with NULL signal
  *                    pointers for a static phantom (1 frame).
- * @param resp        Respiratory signal (liters), length n_frames, or NULL.
- * @param cardiac_lv  LV volume (mL), length n_frames, or NULL.
+ * @param resp        Lung volumes (1.2-6 liters), length n_frames, or NULL.
+ * @param cardiac_lv  LV volume (30-250 mL), length n_frames, or NULL.
  * @param cardiac_rv  RV volume (mL), length n_frames, or NULL.
  * @param cardiac_la  LA volume (mL), length n_frames, or NULL.
  * @param cardiac_ra  RA volume (mL), length n_frames, or NULL.
