@@ -177,6 +177,30 @@ const TORSO_IDS = TorsoIntensities((1.0:11.0)...)
         @test count(==(8), spins.tissue) ≈ count(==(8), ids) rtol = 0.02
     end
 
+    @testset "Jumps halfway between the time points" begin
+        times, values = GMP.staircase(Float32[0, 1, 3, 4], [0.5, 0.5, 1.0, 0.5])
+        @test times ≈ [0, 2, 2, 3.5, 3.5, 4] atol = 2.0e-5
+        @test values == [0, 0, 1, 1, 0, 0]
+    end
+
+    @testset "Interpolation between voxels of different sizes" begin
+        # x^2 + y^2 - 2z^2 solves the discrete Laplace equation exactly for every voxel size.
+        dims, fov = (16, 14, 12), (16, 28, 36)
+        axes_cm = GMP.spin_axes(dims, fov, (0, 0, 0))
+        ball = Ellipsoid(0.0, 0.0, 0.0, 7.0, 12.0, 16.0, GMP.MaskingIntensityValue(1.0))
+        owner, tissue = GMP.shape_owners(ctx -> GMP.draw_shape!(ctx, ball), axes_cm, 1)
+        solver = GMP.DisplacementSolver(owner, tissue, axes_cm, fov, 1)
+        exact = [p[1]^2 + p[2]^2 - 2 * p[3]^2 for _ in 1:3, p in solver.points]
+        u = copy(exact)
+        foreach(color -> u[:, color] .= 0, solver.free)
+        @test maximum(abs, u .- exact) > 10
+        changes = zeros(4)
+        for _ in 1:500, color in solver.free
+            GMP.relax_color!(u, solver, color, changes)
+        end
+        @test u ≈ exact
+    end
+
     @testset "Independent motion components" begin
         breathing = torso_spins(32, 32, 32; respiratory_signal = resp, time = t, respiratory_states = 5)
         @test length(breathing.motion) == 1

@@ -235,6 +235,10 @@ using GeometricMedicalPhantoms
             @test slice(:coronal) == volume[:, i, :]
             @test slice(:sagittal) == volume[i, :, :]
         end
+        # Voxels of 2, 2.5 and 3 mm
+        volume = create_tubes_phantom(45, 41, 35; fov = (9, 10.25, 10.5), geometry = tg)
+        @test volume[:, 21, :] == create_tubes_phantom(45, 35, :coronal; fov = (9, 10.5), geometry = tg)
+        @test volume[23, :, :] == create_tubes_phantom(41, 35, :sagittal; fov = (10.25, 10.5), geometry = tg)
     end
 
     @testset "Parameter ranges" begin
