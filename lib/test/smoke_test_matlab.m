@@ -85,19 +85,12 @@ function smoke_test_matlab(cli_location)
     chk(nonzero_t > 0, 'tubes_3d has non-zero voxels');
 
     % ----------------------------------------------------------------
-    % Signal length
-    % ----------------------------------------------------------------
-    n = lib.signalLength(10.0, 50.0);
-    fprintf('[signal_length] 10 s @ 50 Hz -> %d samples\n', n);
-    chk(n == 500, 'signal_length', sprintf('expected 500, got %d', n));
-
-    % ----------------------------------------------------------------
     % Respiratory signal
     % ----------------------------------------------------------------
     [t_resp, sig] = lib.generateRespiratorySignal(10.0, 50.0, 15.0);
     sig_min = min(sig);  sig_max = max(sig);
     fprintf('[respiratory] range [%.3f, %.3f] L\n', sig_min, sig_max);
-    chk(numel(t_resp) == n && numel(sig) == n, 'respiratory signal length');
+    chk(numel(t_resp) == 500 && numel(sig) == 500, 'respiratory signal length');
     chk(sig_min >= 1.0 && sig_max <= 5.0, 'respiratory signal in expected range [1,5] L', ...
         sprintf('got [%.3f, %.3f]', sig_min, sig_max));
 
@@ -113,8 +106,8 @@ function smoke_test_matlab(cli_location)
     % ----------------------------------------------------------------
     % Static torso 3-D
     % ----------------------------------------------------------------
-    tissue = lib.tissueIntensitiesDefault();
-    torso  = lib.createTorsoPhantom3D(16, 16, 16, 'tissue', tissue);
+    tissue = lib.torsoIntensitiesDefault();
+    torso  = lib.createTorsoPhantom3D(16, 16, 16, 'intensities', tissue);
     nonzero_tor = nnz(torso);
     fprintf('[torso_3d] %d / %d non-zero voxels (1 frame)\n', nonzero_tor, 16*16*16);
     chk(size(torso, 1) == 16 && size(torso, 2) == 16 && size(torso, 3) == 16, ...
@@ -150,12 +143,39 @@ function smoke_test_matlab(cli_location)
     image = lib.createSheppLoganPhantom2D(n(1), n(2), lib.AXIS_AXIAL, 0.0);
     chk(islogical(skull) && any(skull(:)) && isequal(skull, image == 2), 'shepp_logan_2d mask');
 
-    try
-        lib.createTorsoPhantom2D(16, 16, [], [], 'tissue', tissue, 'mask', struct('lung', true));
-        chk(false, 'a mask together with intensities is rejected');
-    catch
-        chk(true, 'a mask together with intensities is rejected');
+    % ----------------------------------------------------------------
+    % Structs with some of the fields
+    % ----------------------------------------------------------------
+    changed = tissue;
+    changed.lung = 0.3;
+    chk(isequal(lib.createTorsoPhantom2D(32, 32, [], [], 'intensities', struct('lung', 0.3)), ...
+        lib.createTorsoPhantom2D(32, 32, [], [], 'intensities', changed)), 'intensities with a single field');
+    [~, sig] = lib.generateRespiratorySignal(10.0, 50.0, 15.0, struct('min_volume', 2.0));
+    chk(min(sig) < 2.1 && max(sig) > 2.9, 'physiology with a single field');
+
+    fillings = struct('outer_cylinder', true, 'tube_fillings', [1 0 0; 0 1 0]);
+    converted = struct('outer_cylinder', 1, 'tube_fillings', [1 0 0 1 0 0]);
+    chk(isequal(lib.createTubesPhantom3D(16, 16, 8, [], fillings), lib.createTubesPhantom3D(16, 16, 8, [], converted)), ...
+        'logical values and a matrix of fillings');
+
+    % ----------------------------------------------------------------
+    % Errors
+    % ----------------------------------------------------------------
+    function rejects(call, message, name)
+        try
+            call();
+            chk(false, [name, ' is rejected']);
+        catch ME
+            chk(contains(ME.message, message), [name, ' is rejected'], ME.message);
+        end
     end
+    misspelled = tissue;
+    misspelled.lungs = 0.3;
+    rejects(@() lib.createTorsoPhantom2D(16, 16, [], [], 'intensities', tissue, 'mask', struct('lung', true)), ...
+        'cannot be combined', 'a mask together with intensities');
+    rejects(@() lib.createTorsoPhantom2D(16, 16, [], [], 'intensities', misspelled), 'Unknown field ''lungs''', 'an unknown field');
+    rejects(@() lib.createTorsoPhantom2D(16.6, 16), 'whole numbers', 'a fractional size');
+    rejects(@() GeometricMedicalPhantoms('/nonexistent/geomphantoms'), 'No geomphantoms CLI executable', 'a wrong path of the CLI');
 
     % ----------------------------------------------------------------
     % Result

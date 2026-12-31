@@ -2,7 +2,11 @@
 to_array(data::BitArray) = Array{Bool}(data)
 to_array(data::Array) = data
 
-function save_output(path::String, format::String, data::AbstractArray; plane::Union{Nothing, Symbol} = nothing)
+# `plane` applies to TIFF files, and `voxel_size` in mm and `is_slice` to NIfTI files.
+function save_output(
+        path::String, format::String, data::AbstractArray;
+        plane::Union{Nothing, Symbol} = nothing, voxel_size::NTuple{3, Float64}, is_slice::Bool
+    )
     if format == "npy"
         save_npz(path, (; phantom = to_array(data)))
     elseif format == "mat"
@@ -10,7 +14,7 @@ function save_output(path::String, format::String, data::AbstractArray; plane::U
     elseif format == "cfl"
         save_cfl(path, data)
     elseif format == "nifti"
-        save_nifti(path, to_array(data))
+        save_nifti(path, to_array(data), voxel_size, is_slice)
     elseif format == "png"
         save_png(path, data)
     elseif format == "tiff"

@@ -120,14 +120,9 @@ const GIF_COLOR_BITS = 8
 const GIF_MAX_CODES = 4096 # LZW codes have at most 12 bits
 
 save_gif(::String, data::AbstractArray) =
-    fail("GIF output requires a 3D array (x, y, time) or a 4D array (x, y, 1, time). Got a $(ndims(data))D array.")
+    fail("GIF output requires a 2D array (x, y) or a 3D array (x, y, time). Got a $(ndims(data))D array.")
 
-function save_gif(path::String, data::AbstractArray{<:Real, 4})
-    size(data, 3) == 1 ||
-        fail("GIF output requires a single slice per frame. Got z-dimension of size $(size(data, 3)).")
-    save_gif(path, reshape(data, size(data, 1), size(data, 2), size(data, 4)))
-    return nothing
-end
+save_gif(path::String, data::AbstractMatrix{<:Real}) = save_gif(path, reshape(data, size(data)..., 1))
 
 function save_gif(path::String, data::AbstractArray{<:Real, 3})
     frames = to_gray(data)

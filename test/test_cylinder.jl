@@ -317,7 +317,7 @@ end
         cylinder = CylinderX(0.0, 0.0, 0.0, 0.4, 1.8, 1.0)
         cylinder_x = GeometricMedicalPhantoms.rotate_sagittal(cylinder)
         draw!(phantom, ax_y, ax_z, 0.0, cylinder_x)
-        @test test_slice_for_rectangle(phantom, ax_y, ax_z, 0.0, 0.0, 2 * 0.4, 1.8, 1.0) == "ok"
+        @test test_slice_for_circle(phantom, ax_y, ax_z, 0.0, 0.0, 0.4, 1.0) == "ok"
     end
 
     @testset "2D draw! - CylinderY sagittal view" begin
@@ -355,7 +355,7 @@ end
 
         # Check if rectangle drawn correctly
         chord_length = 2 * sqrt(r^2 - 0.3^2)
-        @test test_slice_for_rectangle(phantom, ax_y, ax_z, 0.0, 0.0, height, chord_length, intensity) == "ok"
+        @test test_slice_for_rectangle(phantom, ax_y, ax_z, 0.0, 0.0, chord_length, height, intensity) == "ok"
 
         # Draw at x = 0.6 (outside height bounds)
         phantom_outside = zeros(Float32, 21, 21)
@@ -370,6 +370,27 @@ end
 
         # Check that nothing was drawn
         @test all(phantom_far_outside .== 0.0f0)
+    end
+
+    @testset "Slices match the volume" begin
+        ax = range(-1.0, 1.0, length = 41)
+        for C in (CylinderZ, CylinderY, CylinderX)
+            cylinder = C(0.12, 0.21, -0.13, 0.33, 1.03, 1.0)
+            volume = zeros(41, 41, 41)
+            draw!(volume, ax, ax, ax, cylinder)
+            for i in (20, 23, 24)
+                for (rotated, slice) in (
+                        (cylinder, volume[:, :, i]),
+                        (GeometricMedicalPhantoms.rotate_coronal(cylinder), volume[:, i, :]),
+                        (GeometricMedicalPhantoms.rotate_sagittal(cylinder), volume[i, :, :]),
+                    )
+                    @test any(!iszero, slice)
+                    image = zeros(41, 41)
+                    draw!(image, ax, ax, ax[i], rotated)
+                    @test image == slice
+                end
+            end
+        end
     end
 
     @testset "Cylinder volume check" begin

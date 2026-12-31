@@ -1,19 +1,14 @@
 @doc raw"""
-    Ellipsoid
+    Ellipsoid(cx, cy, cz, rx, ry, rz, intensity)
 
-Struct to store the parameters of an ellipsoid.
+Ellipsoid with axes parallel to the coordinate axes. The points (x, y, z) inside it satisfy
+    ``\left(\frac{x - cx}{rx}\right)^2 + \left(\frac{y - cy}{ry}\right)^2 + \left(\frac{z - cz}{rz}\right)^2 \leq 1``
 
-The points (x, y, z) inside the ellipsoid satisfy the equation:
-    ``(\frac{|x - cx|}{rx})^2 + (\frac{|y - cy|}{ry})^2 + (\frac{|z - cz|}{rz})^2 \leq 1``
-
-Fields:
-- `cx::Real`: X-coordinate of the center
-- `cy::Real`: Y-coordinate of the center
-- `cz::Real`: Z-coordinate of the center
-- `rx::Real`: Radius in x-direction
-- `ry::Real`: Radius in y-direction
-- `rz::Real`: Radius in z-direction
-- `intensity::Real`: Intensity value for the ellipsoid
+# Fields
+- `cx`, `cy`, `cz`: Coordinates of the center
+- `rx`, `ry`, `rz`: Radii along the x, y and z axis
+- `intensity`: Intensity of the shape. A number replaces the voxels inside the shape, see [`draw!`](@ref) for
+  other modes.
 """
 struct Ellipsoid{T, T2} <: Shape
     cx::T
@@ -23,7 +18,11 @@ struct Ellipsoid{T, T2} <: Shape
     ry::T
     rz::T
     intensity::T2
+    Ellipsoid{T, T2}(cx, cy, cz, rx, ry, rz, intensity) where {T, T2} = new{T, T2}(cx, cy, cz, rx, ry, rz, intensity)
 end
+
+Ellipsoid(cx, cy, cz, rx, ry, rz, intensity) =
+    Ellipsoid{common_type(cx, cy, cz, rx, ry, rz), typeof(intensity)}(cx, cy, cz, rx, ry, rz, intensity)
 
 rotate_coronal(shape::Ellipsoid) = Ellipsoid(shape.cx, shape.cz, shape.cy, shape.rx, shape.rz, shape.ry, shape.intensity)
 rotate_sagittal(shape::Ellipsoid) = Ellipsoid(shape.cy, shape.cz, shape.cx, shape.ry, shape.rz, shape.rx, shape.intensity)
@@ -34,17 +33,18 @@ function draw!(
         phantom::AbstractArray{T, 3}, ax_x::AbstractVector, ax_y::AbstractVector, ax_z::AbstractVector,
         se::Ellipsoid
     ) where {T}
+    check_axes(phantom, ax_x, ax_y, ax_z)
     # Extract parameters from Ellipsoid struct
     cx, cy, cz = se.cx, se.cy, se.cz
     rx, ry, rz = se.rx, se.ry, se.rz
     intensity = se.intensity
 
-    ix_min, ix_max = idx_bounds(ax_x, cx, rx)
-    iy_min, iy_max = idx_bounds(ax_y, cy, ry)
-    iz_min, iz_max = idx_bounds(ax_z, cz, rz)
+    is = idx_range(ax_x, cx, rx)
+    js = idx_range(ax_y, cy, ry)
+    ks = idx_range(ax_z, cz, rz)
 
     # Check if ellipsoid is fully outside the canvas
-    if ix_min == -1 || iy_min == -1 || iz_min == -1
+    if isempty(is) || isempty(js) || isempty(ks)
         return
     end
 
@@ -52,16 +52,16 @@ function draw!(
     inv_ry = 1.0 / ry
     inv_rz = 1.0 / rz
 
-    _dx = @. (ax_x[ix_min:ix_max] - cx) * inv_rx
+    _dx = @. (ax_x[is] - cx) * inv_rx
     dx = _dx .* _dx
-    _dy = @. (ax_y[iy_min:iy_max] - cy) * inv_ry
+    _dy = @. (ax_y[js] - cy) * inv_ry
     dy = _dy .* _dy
-    _dz = @. (ax_z[iz_min:iz_max] - cz) * inv_rz
+    _dz = @. (ax_z[ks] - cz) * inv_rz
     dz = _dz .* _dz
-    @inbounds for k in iz_min:iz_max
-        for j in iy_min:iy_max
-            for i in ix_min:ix_max
-                if dx[i - ix_min + 1] + dy[j - iy_min + 1] + dz[k - iz_min + 1] <= 1.0
+    @inbounds for k in ks
+        for j in js
+            for i in is
+                if dx[i - first(is) + 1] + dy[j - first(js) + 1] + dz[k - first(ks) + 1] <= 1.0
                     draw_pixel!(phantom, intensity, i, j, k)
                 end
             end
@@ -76,6 +76,7 @@ function draw!(
         phantom::AbstractArray{T, 2}, ax_x::AbstractVector, ax_y::AbstractVector, ax_z::Real,
         se::Ellipsoid
     ) where {T}
+    check_axes(phantom, ax_x, ax_y)
     # Extract parameters from Ellipsoid struct
     cx, cy, cz = se.cx, se.cy, se.cz
     rx, ry, rz = se.rx, se.ry, se.rz
@@ -86,11 +87,11 @@ function draw!(
         return
     end
 
-    ix_min, ix_max = idx_bounds(ax_x, cx, rx)
-    iy_min, iy_max = idx_bounds(ax_y, cy, ry)
+    is = idx_range(ax_x, cx, rx)
+    js = idx_range(ax_y, cy, ry)
 
     # Check if ellipsoid is fully outside the canvas
-    if ix_min == -1 || iy_min == -1
+    if isempty(is) || isempty(js)
         return
     end
 
@@ -99,15 +100,15 @@ function draw!(
     inv_rz = 1.0 / rz
 
     # Precompute directions
-    _dx = @. (ax_x[ix_min:ix_max] - cx) * inv_rx
+    _dx = @. (ax_x[is] - cx) * inv_rx
     dx = _dx .* _dx
-    _dy = @. (ax_y[iy_min:iy_max] - cy) * inv_ry
+    _dy = @. (ax_y[js] - cy) * inv_ry
     dy = _dy .* _dy
     _dz = (ax_z - cz) * inv_rz
     dz = _dz * _dz
-    @inbounds for j in iy_min:iy_max
-        for i in ix_min:ix_max
-            if dx[i - ix_min + 1] + dy[j - iy_min + 1] + dz <= 1.0
+    @inbounds for j in js
+        for i in is
+            if dx[i - first(is) + 1] + dy[j - first(js) + 1] + dz <= 1.0
                 draw_pixel!(phantom, intensity, i, j)
             end
         end

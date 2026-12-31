@@ -3,7 +3,7 @@
 
 struct PhantomRequest
     size::Vector{Int}
-    fov::Union{Nothing, Vector{Float64}}
+    fov::Vector{Float64}
     plane::Union{Nothing, Symbol}
     slice_position::Float64
     intensity::Union{Nothing, String}
@@ -15,25 +15,31 @@ struct PhantomRequest
 end
 
 function PhantomRequest(options::PhantomOptions)
+    n = parse_size(options.size)
+    fov = something(parse_fov(options.fov), fill(default_fov(options.type), length(n)))
+    length(fov) == length(n) || fail("--fov dimensionality must match --size dimensionality")
+    options.slice_position === nothing || length(n) == 2 ||
+        fail("--slice-position applies to slices only, so --size must have 2 elements")
     plane = options.plane
     return PhantomRequest(
-        parse_size(options.size), parse_fov(options.fov), plane === nothing ? nothing : Symbol(plane),
-        options.slice_position, options.intensity, options.mask, options.geometry, options.stack,
+        n, fov, plane === nothing ? nothing : Symbol(plane),
+        something(options.slice_position, 0.0), options.intensity, options.mask, options.geometry, options.stack,
         load_signal_vector(options.resp_signal), load_cardiac_volumes(options.cardiac_signal)
     )
 end
 
 # Default fields of view in cm, the same as those of the `create_*_phantom` functions
-const SHEPP_LOGAN_FOV = 20.0
-const TORSO_FOV = 30.0
-const TUBES_FOV = 10.0
+default_fov(type::String) = type == "shepp-logan" ? 20.0 : type == "torso" ? 30.0 : 10.0
+
+is_slice(request::PhantomRequest) = length(request.size) == 2
 
 slice_plane(request::PhantomRequest) = something(request.plane, :axial)
 
-function fov_tuple(request::PhantomRequest, default::Float64, ::Val{N}) where {N}
-    fov = request.fov
-    return ntuple(i -> fov === nothing ? default : fov[i], Val(N))
-end
+fov_tuple(request::PhantomRequest, ::Val{N}) where {N} = ntuple(i -> request.fov[i], Val(N))
+
+# Voxel size in mm. The thickness of a slice is not defined, and 1 mm stands for it.
+voxel_size(request::PhantomRequest) =
+    ntuple(d -> d <= length(request.size) ? 10 * request.fov[d] / request.size[d] : 1.0, Val(3))
 
 function render_shepp_logan(save::F, request::PhantomRequest) where {F}
     intensity = request.intensity
@@ -42,12 +48,10 @@ function render_shepp_logan(save::F, request::PhantomRequest) where {F}
         return render_shepp_logan(save, request, replace_fields(SheppLoganMask(), read_json_option(mask)))
     end
     preset = intensity === nothing ? "ct" : lowercase(strip(intensity))
-    ti = if preset == "ct"
+    ti = if preset in ("ct", "default") || intensity === nothing
         CTSheppLoganIntensities()
     elseif preset == "mri"
         MRISheppLoganIntensities()
-    elseif preset == "default" || intensity === nothing
-        SheppLoganIntensities()
     else
         replace_fields(SheppLoganIntensities(), read_json_option(intensity))
     end
@@ -56,12 +60,12 @@ end
 
 function render_shepp_logan(save::F, request::PhantomRequest, ti::SheppLoganIntensities) where {F}
     n = request.size
-    if length(n) == 2
-        fov = fov_tuple(request, SHEPP_LOGAN_FOV, Val(2))
-        save(create_shepp_logan_phantom(n[1], n[2], slice_plane(request); fov, request.slice_position, ti))
+    if is_slice(request)
+        fov = fov_tuple(request, Val(2))
+        save(create_shepp_logan_phantom(n[1], n[2], slice_plane(request); fov, request.slice_position, intensities = ti))
     else
-        fov = fov_tuple(request, SHEPP_LOGAN_FOV, Val(3))
-        save(create_shepp_logan_phantom(n[1], n[2], n[3]; fov, ti))
+        fov = fov_tuple(request, Val(3))
+        save(create_shepp_logan_phantom(n[1], n[2], n[3]; fov, intensities = ti))
     end
     return nothing
 end
@@ -70,11 +74,11 @@ function render_torso(save::F, request::PhantomRequest) where {F}
     intensity = request.intensity
     mask = request.mask
     if mask !== nothing
-        split_signals(save, request, replace_fields(TissueMask(), read_json_option(mask)))
+        split_signals(save, request, replace_fields(TorsoMask(), read_json_option(mask)))
     elseif intensity !== nothing
-        split_signals(save, request, replace_fields(TissueIntensities(), read_json_option(intensity)))
+        split_signals(save, request, replace_fields(TorsoIntensities(), read_json_option(intensity)))
     else
-        split_signals(save, request, TissueIntensities())
+        split_signals(save, request, TorsoIntensities())
     end
     return nothing
 end
@@ -92,16 +96,16 @@ function split_signals(save::F, request::PhantomRequest, ti::T) where {F, T}
 end
 
 function render_torso(
-        save::F, request::PhantomRequest, ti::Union{TissueIntensities, TissueMask},
+        save::F, request::PhantomRequest, ti::TorsoIntensities,
         respiratory_signal::R, cardiac_volumes::C
     ) where {F, R <: Union{Nothing, Vector{Float64}}, C <: Union{Nothing, CardiacVolumes}}
     n = request.size
-    if length(n) == 2
-        fov = fov_tuple(request, TORSO_FOV, Val(2))
-        save(create_torso_phantom(n[1], n[2], slice_plane(request); fov, request.slice_position, respiratory_signal, cardiac_volumes, ti))
+    if is_slice(request)
+        fov = fov_tuple(request, Val(2))
+        save(create_torso_phantom(n[1], n[2], slice_plane(request); fov, request.slice_position, respiratory_signal, cardiac_volumes, intensities = ti))
     else
-        fov = fov_tuple(request, TORSO_FOV, Val(3))
-        save(create_torso_phantom(n[1], n[2], n[3]; fov, respiratory_signal, cardiac_volumes, ti))
+        fov = fov_tuple(request, Val(3))
+        save(create_torso_phantom(n[1], n[2], n[3]; fov, respiratory_signal, cardiac_volumes, intensities = ti))
     end
     return nothing
 end
@@ -132,12 +136,12 @@ function render_tubes(
         ti::Union{TubesIntensities{Float64}, TubesIntensities{Bool}, Vector{TubesIntensities{Float64}}}
     ) where {F}
     n = request.size
-    if length(n) == 2
-        fov = fov_tuple(request, TUBES_FOV, Val(2))
-        save(create_tubes_phantom(n[1], n[2], slice_plane(request); fov, request.slice_position, tg, ti))
+    if is_slice(request)
+        fov = fov_tuple(request, Val(2))
+        save(create_tubes_phantom(n[1], n[2], slice_plane(request); fov, request.slice_position, geometry = tg, intensities = ti))
     else
-        fov = fov_tuple(request, TUBES_FOV, Val(3))
-        save(create_tubes_phantom(n[1], n[2], n[3]; fov, tg, ti))
+        fov = fov_tuple(request, Val(3))
+        save(create_tubes_phantom(n[1], n[2], n[3]; fov, geometry = tg, intensities = ti))
     end
     return nothing
 end

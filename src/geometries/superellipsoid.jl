@@ -1,20 +1,16 @@
 @doc raw"""
-    SuperEllipsoid
+    SuperEllipsoid(cx, cy, cz, rx, ry, rz, ex, intensity)
 
-Struct to store the parameters of a superellipsoid.
+Superellipsoid with axes parallel to the coordinate axes. The points (x, y, z) inside it satisfy
+    ``\left(\frac{|x - cx|}{rx}\right)^{ex[1]} + \left(\frac{|y - cy|}{ry}\right)^{ex[2]} + \left(\frac{|z - cz|}{rz}\right)^{ex[3]} \leq 1``
 
-The points (x, y, z) inside the superellipsoid satisfy the equation:
-    ``(\frac{|x - cx|}{rx})^{ex[1]} + (\frac{|y - cy|}{ry})^{ex[2]} + (\frac{|z - cz|}{rz})^{ex[3]} \leq 1``
-
-Fields:
-- `cx::Real`: X-coordinate of the center
-- `cy::Real`: Y-coordinate of the center
-- `cz::Real`: Z-coordinate of the center
-- `rx::Real`: Radius in x-direction
-- `ry::Real`: Radius in y-direction
-- `rz::Real`: Radius in z-direction
-- `ex::NTuple{3,Real}`: Exponents for (x, y, z) directions
-- `intensity::Real`: Intensity value for the superellipsoid
+# Fields
+- `cx`, `cy`, `cz`: Coordinates of the center
+- `rx`, `ry`, `rz`: Radii along the x, y and z axis
+- `ex`: Tuple of the three positive exponents. With `(2, 2, 2)` the shape is an ellipsoid, and larger exponents make it
+  more similar to a box.
+- `intensity`: Intensity of the shape. A number replaces the voxels inside the shape, see [`draw!`](@ref) for
+  other modes.
 """
 struct SuperEllipsoid{T, T2} <: Shape
     cx::T
@@ -25,7 +21,12 @@ struct SuperEllipsoid{T, T2} <: Shape
     rz::T
     ex::NTuple{3, T}
     intensity::T2
+    SuperEllipsoid{T, T2}(cx, cy, cz, rx, ry, rz, ex, intensity) where {T, T2} =
+        new{T, T2}(cx, cy, cz, rx, ry, rz, ex, intensity)
 end
+
+SuperEllipsoid(cx, cy, cz, rx, ry, rz, ex, intensity) =
+    SuperEllipsoid{common_type(cx, cy, cz, rx, ry, rz, ex...), typeof(intensity)}(cx, cy, cz, rx, ry, rz, ex, intensity)
 
 rotate_coronal(shape::SuperEllipsoid) = SuperEllipsoid(shape.cx, shape.cz, shape.cy, shape.rx, shape.rz, shape.ry, (shape.ex[1], shape.ex[3], shape.ex[2]), shape.intensity)
 rotate_sagittal(shape::SuperEllipsoid) = SuperEllipsoid(shape.cy, shape.cz, shape.cx, shape.ry, shape.rz, shape.rx, (shape.ex[2], shape.ex[3], shape.ex[1]), shape.intensity)
@@ -36,18 +37,19 @@ function draw!(
         phantom::AbstractArray{T, 3}, ax_x::AbstractVector, ax_y::AbstractVector, ax_z::AbstractVector,
         se::SuperEllipsoid
     ) where {T}
+    check_axes(phantom, ax_x, ax_y, ax_z)
     # Extract parameters from SuperEllipsoid struct
     cx, cy, cz = se.cx, se.cy, se.cz
     rx, ry, rz = se.rx, se.ry, se.rz
     ex = se.ex
     intensity = se.intensity
 
-    ix_min, ix_max = idx_bounds(ax_x, cx, rx)
-    iy_min, iy_max = idx_bounds(ax_y, cy, ry)
-    iz_min, iz_max = idx_bounds(ax_z, cz, rz)
+    is = idx_range(ax_x, cx, rx)
+    js = idx_range(ax_y, cy, ry)
+    ks = idx_range(ax_z, cz, rz)
 
     # Check if superellipsoid is fully outside the canvas
-    if ix_min == -1 || iy_min == -1 || iz_min == -1
+    if isempty(is) || isempty(js) || isempty(ks)
         return
     end
 
@@ -56,13 +58,13 @@ function draw!(
     inv_rz = 1.0 / rz
     exx, exy, exz = ex
 
-    dx = @. (abs(ax_x[ix_min:ix_max] - cx) * inv_rx)^exx
-    dy = @. (abs(ax_y[iy_min:iy_max] - cy) * inv_ry)^exy
-    dz = @. (abs(ax_z[iz_min:iz_max] - cz) * inv_rz)^exz
-    @inbounds for k in iz_min:iz_max
-        for j in iy_min:iy_max
-            for i in ix_min:ix_max
-                if dx[i - ix_min + 1] + dy[j - iy_min + 1] + dz[k - iz_min + 1] <= 1.0
+    dx = @. (abs(ax_x[is] - cx) * inv_rx)^exx
+    dy = @. (abs(ax_y[js] - cy) * inv_ry)^exy
+    dz = @. (abs(ax_z[ks] - cz) * inv_rz)^exz
+    @inbounds for k in ks
+        for j in js
+            for i in is
+                if dx[i - first(is) + 1] + dy[j - first(js) + 1] + dz[k - first(ks) + 1] <= 1.0
                     draw_pixel!(phantom, intensity, i, j, k)
                 end
             end
@@ -77,6 +79,7 @@ function draw!(
         phantom::AbstractArray{T, 2}, ax_x::AbstractVector, ax_y::AbstractVector, ax_z::Real,
         se::SuperEllipsoid
     ) where {T}
+    check_axes(phantom, ax_x, ax_y)
     # Extract parameters from SuperEllipsoid struct
     cx, cy, cz = se.cx, se.cy, se.cz
     rx, ry, rz = se.rx, se.ry, se.rz
@@ -88,11 +91,11 @@ function draw!(
         return
     end
 
-    ix_min, ix_max = idx_bounds(ax_x, cx, rx)
-    iy_min, iy_max = idx_bounds(ax_y, cy, ry)
+    is = idx_range(ax_x, cx, rx)
+    js = idx_range(ax_y, cy, ry)
 
     # Check if superellipsoid is fully outside the canvas
-    if ix_min == -1 || iy_min == -1
+    if isempty(is) || isempty(js)
         return
     end
 
@@ -102,12 +105,12 @@ function draw!(
     exx, exy, exz = ex
 
     # Precompute directions
-    dx = @. (abs(ax_x[ix_min:ix_max] - cx) * inv_rx)^exx
-    dy = @. (abs(ax_y[iy_min:iy_max] - cy) * inv_ry)^exy
+    dx = @. (abs(ax_x[is] - cx) * inv_rx)^exx
+    dy = @. (abs(ax_y[js] - cy) * inv_ry)^exy
     dz = (abs(ax_z - cz) * inv_rz)^exz
-    @inbounds for j in iy_min:iy_max
-        for i in ix_min:ix_max
-            if dx[i - ix_min + 1] + dy[j - iy_min + 1] + dz <= 1.0
+    @inbounds for j in js
+        for i in is
+            if dx[i - first(is) + 1] + dy[j - first(js) + 1] + dz <= 1.0
                 draw_pixel!(phantom, intensity, i, j)
             end
         end

@@ -2,109 +2,105 @@
 const DEFAULT_TORSO_FOV_CM = (30, 30, 30)
 
 """
-    create_torso_phantom(nx::Int, ny::Int, nz::Int; fov=(30, 30, 30), respiratory_signal=nothing, cardiac_volumes=nothing, ti::AbstractTissueParameters=TissueIntensities(), eltype=Float32, supersample=1, max_threads=Threads.nthreads()) -> Array{eltype, 4}
-    create_torso_phantom(nx::Int, ny::Int, axis::Symbol; fov=(30, 30), slice_position=0.0, eltype=Float32, supersample=1, max_threads=Threads.nthreads()) -> Array{eltype, 3}
+    create_torso_phantom(nx, ny, nz; fov=(30, 30, 30), respiratory_signal=nothing, cardiac_volumes=nothing, intensities=TorsoIntensities(), eltype=Float32, supersample=1, max_threads=Threads.nthreads())
+    create_torso_phantom(nx, ny, axis; fov=(30, 30), slice_position=0.0, respiratory_signal=nothing, cardiac_volumes=nothing, intensities=TorsoIntensities(), eltype=Float32, supersample=1, max_threads=Threads.nthreads())
 
-Generate a 3D torso phantom with anatomical structures including torso outline, lungs, heart, and vessels.
+Generate a 3D torso phantom, or a 2D slice of it, optionally with breathing and heartbeat.
+
+The x axis points to the left side of the body, the y axis to the back, and the z axis to the head. The size of the body
+does not depend on the field of view. The arms reach 19 cm from the center, so the default field of view cuts them off.
 
 # Arguments
-- `nx::Int=128`: Number of voxels in x-direction
-- `ny::Int=128`: Number of voxels in y-direction  
-- `nz::Int=128`: Number of voxels in z-direction (ignored for 2D slice generation)
-- `axis::Symbol`: Slice orientation for 2D phantom - `:axial`, `:coronal`, or `:sagittal` (ignored for 3D phantom)
+- `nx`, `ny`, `nz`: Numbers of voxels along x, y and z. For a slice, `nx` and `ny` are the sizes of the image.
+- `axis::Symbol`: Orientation of the slice. The dimensions of the image are (x, y) for `:axial`, (x, z) for `:coronal` and
+  (y, z) for `:sagittal`.
 
 # Keywords
-- `fov::Tuple=(30, 30, 30)`: Field of view in cm for (x, y, z) directions for 3D phantom; for 2D phantom, only first two elements are used
-- `slice_position::Real=0.0`: Position of the slice in cm (in the third dimension) for 2D phantom generation; ignored for 3D phantom
-- `respiratory_signal::Union{Nothing,AbstractVector}=nothing`: Respiratory signal in liters for 4D phantom generation
-- `cardiac_volumes::Union{Nothing,NamedTuple}=nothing`: Cardiac volumes in mL for 4D phantom generation; must have fields :lv, :rv, :la, :ra
-- `ti::AbstractTissueParameters=TissueIntensities()`: Tissue parameters (TissueIntensities or TissueMask) for different structures
-- `eltype=Float32`: Element type for the generated phantom array (Float32, Float64, ComplexF32, ComplexF64, etc.). When TissueMask is passed, returns BitArray regardless of eltype.
-- `supersample=1`: Sample points per voxel along each spatial (3D) or in-plane (2D) dimension. Each voxel holds the mean of `supersample^D` point samples spread evenly over the voxel (area sampling), which reduces the aliasing of the rasterized phantom in k-space. Rendering takes `supersample^D` times as long. Not available with `TissueMask`.
-- `max_threads=Threads.nthreads()`: Largest number of threads that render the time frames. A static phantom is rendered by one thread.
+- `fov`: Field of view in cm along each dimension of the volume or slice, a tuple or a vector
+- `slice_position::Real`: Position of the slice in cm along the axis perpendicular to it: z for `:axial`, y for `:coronal` and
+  x for `:sagittal`. Only for slices.
+- `respiratory_signal`: Vector of lung volumes in liters, one per time frame, between 1.2 and 6 L, see
+  [`generate_respiratory_signal`](@ref). If only `cardiac_volumes` is given, the lung volume is 2.7 L.
+- `cardiac_volumes`: Named tuple of vectors `lv`, `rv`, `la` and `ra` with the volumes of the heart chambers in mL, one per
+  time frame, between 30 and 250 mL for the ventricles and between 10 and 100 mL for the atria, see
+  [`generate_cardiac_signals`](@ref). If only `respiratory_signal` is given, the volumes are 77.4, 88.5, 39.3 and 39.4 mL.
+- `intensities`: [`TorsoIntensities`](@ref), or a selection of tissues created by [`TorsoMask`](@ref)
+- `eltype`: Element type of the array, such as `Float64` or `ComplexF32`. Masks always have the element type `Bool`.
+- `supersample::Integer`: Sample points per voxel along each dimension of the volume or slice. Each voxel holds the mean of the samples,
+  spread evenly over the voxel, instead of a single sample at its center. Voxels at the edges then get partial-volume
+  values, and the k-space of the phantom has less aliasing. A slice is averaged only in its plane. Rendering takes
+  `supersample^2` (slice) or `supersample^3` (volume) times as long. Not available for masks and integer element types.
+- `max_threads::Integer`: Largest number of threads that render the time frames. A static phantom is rendered by one
+  thread.
 
 # Returns
-- Array{eltype, 4}: 4D phantom array with size (nx, ny, nz, nt) where nt is the number of time frames. Returns BitArray when TissueMask is passed.
-- Array{eltype, 3}: 3D phantom array with size (nx, ny, nz) for static phantom or 2D slice array with size (nx, ny) for 2D phantom generation.
+An `Array{eltype}` of size `(nx, ny, nz)`, or `(nx, ny)` for a slice. With a respiratory or cardiac signal, the time is an
+additional last dimension, also if the signal has a single sample. With a mask, the result is a `BitArray`.
+
+An `ArgumentError` is thrown for invalid arguments, if the signals have different lengths or values outside the ranges
+above, and if `eltype` cannot hold the intensities, such as an integer type with the default values.
 
 # Description
-Creates a simplified anatomical torso phantom with the following structures:
-- Torso: Multi-segment outer boundary (upper/middle/lower) for realistic shape
-- Lungs: Multiple ellipsoids representing left/right lung lobes
-- Heart: Multiple ellipsoids for ventricles and atria
-- Vessels: Aorta, pulmonary artery, and superior vena cava
-- Spine: Vertebral column with 12 vertebrae
-- Ribs: Paired rib structures arranged in 9 levels
-- Liver and Stomach: Basic ellipsoidal shapes in the abdomen
+The phantom consists of the following simplified structures:
+- Body: outer boundary of the neck, shoulders, arms, chest and abdomen
+- Lungs: upper and lower lobes, and the domes of the diaphragm
+- Heart: walls and blood of the ventricles and atria
+- Vessels: aorta, pulmonary artery with its branches, and superior vena cava
+- Bones: spine with 14 vertebrae, 9 pairs of ribs, and arm bones
+- Liver and stomach
 
 # Example
-```julia
-phantom = create_torso_phantom(128, 128, 128)  # Float32
-phantom_f64 = create_torso_phantom(128, 128, 128; eltype=Float64)
-phantom_complex = create_torso_phantom(128, 128, 128; eltype=ComplexF32)
+```jldoctest
+julia> using GeometricMedicalPhantoms
 
-# Create binary mask for lung tissue
-lung_mask = TissueMask(lung=true)
-phantom_mask = create_torso_phantom(128, 128, 128; ti=lung_mask)  # BitArray
+julia> size(create_torso_phantom(64, 64, 64))
+(64, 64, 64)
+
+julia> _, breathing = generate_respiratory_signal(4.0, 5.0);
+
+julia> size(create_torso_phantom(64, 64, :coronal; respiratory_signal = breathing))
+(64, 64, 20)
+
+julia> typeof(create_torso_phantom(64, 64, 64; intensities = TorsoMask(lung = true)))
+BitArray{3}
 ```
 """
-function create_torso_phantom(nx::Int = 128, ny::Int = 128, nz::Int = 128; fov = DEFAULT_TORSO_FOV_CM, respiratory_signal = nothing, cardiac_volumes = nothing, ti::AbstractTissueParameters = TissueIntensities(), eltype::Type{T} = Float32, supersample::Integer = 1, max_threads::Integer = Threads.nthreads()) where {T}
+function create_torso_phantom(nx::Int, ny::Int, nz::Int; fov = DEFAULT_TORSO_FOV_CM, respiratory_signal = nothing, cardiac_volumes = nothing, intensities::TorsoIntensities = TorsoIntensities(), eltype::Type{T} = Float32, supersample::Integer = 1, max_threads::Integer = Threads.nthreads()) where {T}
     # 1) Validate inputs
-    if nx <= 0 || ny <= 0 || nz <= 0
-        throw(ArgumentError("nx, ny, nz must be positive integers"))
-    end
+    fov_cm = check_grid((nx, ny, nz), fov)
     max_threads >= 1 || throw(ArgumentError("max_threads must be at least 1"))
-    length(fov) == 3 || throw(ArgumentError("fov must have 3 elements for 3D phantom"))
+    signal, scales = torso_motion(respiratory_signal, cardiac_volumes)
+    check_intensities(intensities, supersample, T)
 
     # 2) Allocate output phantom array
-    resp_length = isnothing(respiratory_signal) ? 1 : length(respiratory_signal)
-    cardiac_length = isnothing(cardiac_volumes) ? 1 : length(cardiac_volumes.lv)
-    nt = max(resp_length, cardiac_length)
-    check_supersample_eltype(supersample, ti isa TissueMask, T)
     phantom4d = render_supersampled(supersample, Val(3)) do offset
-        frames, static_image = preallocate_phantom_array(nx, ny, nz, nt, T, ti)
-        static_bones_mask = fill(false, nx, ny, nz)
-        draw_3D_torso_phantom!(frames, static_image, static_bones_mask, fov, ti, respiratory_signal, cardiac_volumes, offset; max_threads)
+        frames = Array{phantom_eltype(intensities, T)}(undef, nx, ny, nz, length(signal))
+        draw_3D_torso_phantom!(frames, fov_cm, intensities, signal, scales, offset; max_threads)
         frames
     end
-    return to_bitarray_if_mask(phantom4d, ti)
+    is_static = isnothing(respiratory_signal) && isnothing(cardiac_volumes)
+    return to_bitarray_if_mask(is_static ? reshape(phantom4d, nx, ny, nz) : phantom4d, intensities)
 end
 
-function preallocate_phantom_array(nx, ny, nz, nt, ::Type{T}, ::TissueMask) where {T}
-    return Array{Bool, 4}(undef, nx, ny, nz, nt), fill(false, nx, ny, nz)
-end
-
-function preallocate_phantom_array(nx, ny, nz, nt, ::Type{T}, ::AbstractTissueParameters) where {T}
-    return Array{T, 4}(undef, nx, ny, nz, nt), zeros(T, nx, ny, nz)
-end
-
-function to_bitarray_if_mask(phantom, ::TissueMask)
-    return BitArray(phantom)
-end
-
-function to_bitarray_if_mask(phantom, ::AbstractTissueParameters)
-    return phantom
-end
-
-function draw_3D_torso_phantom!(phantom4d, static_image, static_bones_mask, fov, ti, respiratory_signal, cardiac_volumes, offset = (0.0, 0.0, 0.0); max_threads = Threads.nthreads())
-    # 3) Setup motion signals and parameters
+# `signal` and `scales` hold the lung volume and the scales of the heart in every frame.
+function draw_3D_torso_phantom!(phantom4d, fov, intensities, signal, scales, offset = (0.0, 0.0, 0.0); max_threads = Threads.nthreads())
+    # 3) Define axes
     nx, ny, nz, nt = size(phantom4d)
+    static_image, static_bones_mask = zeros(eltype(phantom4d), nx, ny, nz), fill(false, nx, ny, nz)
     ax_xn, ax_yn, ax_zn = define_phantom_axes(nx, ny, nz, fov, offset)
-    respiratory_signal, cardiac_volumes, nt = setup_and_validate_motion_signals(respiratory_signal, cardiac_volumes)
-    scales = precompute_cardiac_scales(cardiac_volumes, nt)
 
     # 4) Draw static structures once
     ctx = DrawContext3D(static_image, ax_xn, ax_yn, ax_zn)
     ctx_bone = DrawContext3D(static_bones_mask, ax_xn, ax_yn, ax_zn)
-    draw_torso_static_shapes!(ctx, ti)
+    draw_torso_static_shapes!(ctx, intensities)
     draw_static_bones!(ctx_bone, MaskingIntensityValue(true))
     static_bones_indices = findall(static_bones_mask)
 
     # 5) Draw dynamic structures for each time frame
     if nt == 1
-        motion_params = calculate_motion_parameters(respiratory_signal[1], scales[1])
-        draw_dynamic_shapes!(DrawContext3D(static_image, ax_xn, ax_yn, ax_zn), motion_params, ti)
-        static_image[static_bones_indices] .= ti.bones  # Draw bones last to overlay
+        motion_params = calculate_motion_parameters(signal[1], scales[1])
+        draw_dynamic_shapes!(DrawContext3D(static_image, ax_xn, ax_yn, ax_zn), motion_params, intensities)
+        static_image[static_bones_indices] .= intensities.bones  # Draw bones last to overlay
         phantom4d[:, :, :, 1] .= static_image
     else
         # No `threadlocal` here: its closure would capture `static_image`, which fails on ARM processors.
@@ -112,10 +108,10 @@ function draw_3D_torso_phantom!(phantom4d, static_image, static_bones_mask, fov,
         @batch for c in 1:nchunks
             frame = frame_buffer(static_image)
             for m in ((c - 1) * nt ÷ nchunks + 1):(c * nt ÷ nchunks)
-                motion_params = calculate_motion_parameters(respiratory_signal[m], scales[m])
+                motion_params = calculate_motion_parameters(signal[m], scales[m])
                 copyto!(frame, static_image)
-                draw_dynamic_shapes!(DrawContext3D(frame, ax_xn, ax_yn, ax_zn), motion_params, ti)
-                frame[static_bones_indices] .= ti.bones  # Draw bones last to overlay
+                draw_dynamic_shapes!(DrawContext3D(frame, ax_xn, ax_yn, ax_zn), motion_params, intensities)
+                frame[static_bones_indices] .= intensities.bones  # Draw bones last to overlay
                 phantom4d[:, :, :, m] .= frame
             end
         end

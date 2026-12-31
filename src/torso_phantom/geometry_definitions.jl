@@ -1,24 +1,26 @@
+# Coordinates: +x points to the left side of the body, +y to the back and +z to the head.
+
 """
 Draw the 12 static torso SuperEllipsoids (neck, shoulders, arms, back) onto `ctx`.
 """
-function draw_torso_static_shapes!(ctx, ti::AbstractTissueParameters)
+function draw_torso_static_shapes!(ctx, ti::TorsoIntensities)
     body_val = get_intensity(ti, :body)
     # Neck
     draw_shape!(ctx, SuperEllipsoid(0.0, 0.165, 0.85, 0.312, 0.336, 0.264, (2.5, 2.5, 2.5), body_val))
     draw_shape!(ctx, SuperEllipsoid(0.0, 0.165, 1.0, 0.312, 0.312, 0.18, (2.5, 2.5, 2.5), body_val))
     # Shoulders
     draw_shape!(ctx, SuperEllipsoid(0.0, 0.165, 0.7, 0.8, 0.28, 0.25, (2.5, 2.5, 2.5), body_val))
-    # Left arm - upper
-    draw_shape!(ctx, SuperEllipsoid(-0.68, 0.165, 0.62, 0.18, 0.18, 0.28, (2.5, 2.5, 2.5), body_val))
-    # Left arm - mid
-    draw_shape!(ctx, SuperEllipsoid(-0.88, 0.165, 0.5, 0.17, 0.17, 0.26, (2.5, 2.5, 2.5), body_val))
-    # Left arm - lower
-    draw_shape!(ctx, SuperEllipsoid(-1.05, 0.165, 0.38, 0.16, 0.16, 0.24, (2.5, 2.5, 2.5), body_val))
     # Right arm - upper
-    draw_shape!(ctx, SuperEllipsoid(0.68, 0.165, 0.62, 0.18, 0.18, 0.28, (2.5, 2.5, 2.5), body_val))
+    draw_shape!(ctx, SuperEllipsoid(-0.68, 0.165, 0.62, 0.18, 0.18, 0.28, (2.5, 2.5, 2.5), body_val))
     # Right arm - mid
-    draw_shape!(ctx, SuperEllipsoid(0.88, 0.165, 0.5, 0.17, 0.17, 0.26, (2.5, 2.5, 2.5), body_val))
+    draw_shape!(ctx, SuperEllipsoid(-0.88, 0.165, 0.5, 0.17, 0.17, 0.26, (2.5, 2.5, 2.5), body_val))
     # Right arm - lower
+    draw_shape!(ctx, SuperEllipsoid(-1.05, 0.165, 0.38, 0.16, 0.16, 0.24, (2.5, 2.5, 2.5), body_val))
+    # Left arm - upper
+    draw_shape!(ctx, SuperEllipsoid(0.68, 0.165, 0.62, 0.18, 0.18, 0.28, (2.5, 2.5, 2.5), body_val))
+    # Left arm - mid
+    draw_shape!(ctx, SuperEllipsoid(0.88, 0.165, 0.5, 0.17, 0.17, 0.26, (2.5, 2.5, 2.5), body_val))
+    # Left arm - lower
     draw_shape!(ctx, SuperEllipsoid(1.05, 0.165, 0.38, 0.16, 0.16, 0.24, (2.5, 2.5, 2.5), body_val))
     # Posterior extensions for spine/back coverage (does not move with breathing)
     # Upper back (cervical/upper thoracic region)
@@ -33,7 +35,7 @@ end
 """
 Draw the 5 dynamic torso body SuperEllipsoids (chest, abdomen) onto `ctx`.
 """
-function draw_torso_dynamic_parts!(ctx, body_scale::Real, y_offset::Real, ti::AbstractTissueParameters)
+function draw_torso_dynamic_parts!(ctx, body_scale::Real, y_offset::Real, ti::TorsoIntensities)
     body_val = get_intensity(ti, :body)
     s = body_scale
     # Chest - Ribs 1-4 level (upper chest)
@@ -53,25 +55,24 @@ end
 """
 Draw the 6 lung SuperEllipsoids (upper lobe, lower lobe, diaphragm) onto `ctx`.
 """
-function draw_lungs!(ctx, scale::Real, diaphragm_upshift::Real, lower_rz_scale::Real, y_offset::Real, ti::AbstractTissueParameters)
+function draw_lungs!(ctx, scale::Real, diaphragm_upshift::Real, lower_rz_scale::Real, y_offset::Real, ti::TorsoIntensities)
     lung_x_offset = 0.32
-    lung_l_top_x = lung_x_offset - 0.1
-    lung_l_top_radius = 0.25 + 0.22 * scale
-    lung_l_lower_radius = 0.43 * scale
-    lung_l_lower_rz = 0.48 * lower_rz_scale
-    lung_r_top_x = lung_x_offset - 0.1
-    diaphragm_radius = lung_l_lower_radius
-    # Left Lung - upper lobe
-    draw_shape!(ctx, SuperEllipsoid(-lung_l_top_x, 0.0 - y_offset, -0.1 - diaphragm_upshift * 0.5, lung_l_top_radius, lung_l_lower_radius, 0.7, (2.0, 2.0, 1.2), get_intensity(ti, :lung)))
-    # Left Lung - lower lobe (rz varies with respiration)
-    draw_shape!(ctx, SuperEllipsoid(-lung_x_offset, 0.0 - y_offset, -0.17 + diaphragm_upshift * 0.5, lung_l_lower_radius, lung_l_lower_radius, lung_l_lower_rz, (2.0, 2.0, 2.5), get_intensity(ti, :lung)))
+    lung_top_x = lung_x_offset - 0.1
+    lung_top_radius = 0.25 + 0.22 * scale
+    lung_lower_radius = 0.43 * scale
+    lung_lower_rz = 0.48 * lower_rz_scale
+    diaphragm_radius = lung_lower_radius
     # Right Lung - upper lobe
-    draw_shape!(ctx, SuperEllipsoid(lung_r_top_x, 0.0 - y_offset, -0.1 - diaphragm_upshift * 0.5, lung_l_top_radius, lung_l_lower_radius, 0.7, (2.0, 2.0, 1.2), get_intensity(ti, :lung)))
+    draw_shape!(ctx, SuperEllipsoid(-lung_top_x, 0.0 - y_offset, -0.1 - diaphragm_upshift * 0.5, lung_top_radius, lung_lower_radius, 0.7, (2.0, 2.0, 1.2), get_intensity(ti, :lung)))
     # Right Lung - lower lobe (rz varies with respiration)
-    draw_shape!(ctx, SuperEllipsoid(lung_x_offset, 0.0 - y_offset, -0.17 + diaphragm_upshift * 0.5, lung_l_lower_radius, lung_l_lower_radius, lung_l_lower_rz, (2.0, 2.0, 2.5), get_intensity(ti, :lung)))
-    # Left diaphragm dome
-    draw_shape!(ctx, SuperEllipsoid(-lung_x_offset, 0.0 - y_offset, -0.5 + diaphragm_upshift, diaphragm_radius, diaphragm_radius, 0.4, (2.5, 2.5, 1.5), get_intensity(ti, :body)))
+    draw_shape!(ctx, SuperEllipsoid(-lung_x_offset, 0.0 - y_offset, -0.17 + diaphragm_upshift * 0.5, lung_lower_radius, lung_lower_radius, lung_lower_rz, (2.0, 2.0, 2.5), get_intensity(ti, :lung)))
+    # Left Lung - upper lobe
+    draw_shape!(ctx, SuperEllipsoid(lung_top_x, 0.0 - y_offset, -0.1 - diaphragm_upshift * 0.5, lung_top_radius, lung_lower_radius, 0.7, (2.0, 2.0, 1.2), get_intensity(ti, :lung)))
+    # Left Lung - lower lobe (rz varies with respiration)
+    draw_shape!(ctx, SuperEllipsoid(lung_x_offset, 0.0 - y_offset, -0.17 + diaphragm_upshift * 0.5, lung_lower_radius, lung_lower_radius, lung_lower_rz, (2.0, 2.0, 2.5), get_intensity(ti, :lung)))
     # Right diaphragm dome
+    draw_shape!(ctx, SuperEllipsoid(-lung_x_offset, 0.0 - y_offset, -0.5 + diaphragm_upshift, diaphragm_radius, diaphragm_radius, 0.4, (2.5, 2.5, 1.5), get_intensity(ti, :body)))
+    # Left diaphragm dome
     draw_shape!(ctx, SuperEllipsoid(lung_x_offset, 0.0 - y_offset, -0.5 + diaphragm_upshift, diaphragm_radius, diaphragm_radius, 0.4, (2.5, 2.5, 1.5), get_intensity(ti, :body)))
     return nothing
 end
@@ -79,9 +80,9 @@ end
 """
 Draw the heart background SuperEllipsoid onto `ctx`.
 """
-function draw_heart_background!(ctx, scale::Real, y_offset_visc::Real, ti::AbstractTissueParameters)
+function draw_heart_background!(ctx, scale::Real, y_offset_visc::Real, ti::TorsoIntensities)
     rx, ry, rz = scale .* HEART_BACKGROUND_RADII
-    draw_shape!(ctx, SuperEllipsoid(0.01, -y_offset_visc, 0.24, rx, ry, rz, (2.2, 2.2, 2.2), get_intensity(ti, :body)))
+    draw_shape!(ctx, SuperEllipsoid(-0.01, -y_offset_visc, 0.24, rx, ry, rz, (2.2, 2.2, 2.2), get_intensity(ti, :body)))
     return nothing
 end
 
@@ -90,7 +91,7 @@ Draw 22 heart chamber shapes onto `ctx`. Each `draw_shape!` call is individually
 typed (Ellipsoid or SuperEllipsoid) so the compiler sees the concrete type at every
 call site — no heterogeneous tuple iteration.
 """
-function draw_heart_chambers!(ctx, heart::CardiacScales, y_offset::Real, ti::AbstractTissueParameters)
+function draw_heart_chambers!(ctx, heart::CardiacScales, y_offset::Real, ti::TorsoIntensities)
     z_offset = 0.2
     s_lv, s_rv, s_la, s_ra = heart.cavity
     w_lv, w_rv, w_la, w_ra = heart.wall
@@ -120,40 +121,40 @@ function draw_heart_chambers!(ctx, heart::CardiacScales, y_offset::Real, ti::Abs
     rv_c_base_factor = 0.98
 
     # Outer myocardium (base) — 2 Ellipsoids
-    draw_shape!(ctx, Ellipsoid(-0.06 - dx_lv, 0.02 - y_offset, -0.1 + z_offset, 0.1595 * w_lv, 0.2145 * w_lv, 0.242 * w_lv, get_intensity(ti, :heart)))
-    draw_shape!(ctx, Ellipsoid(0.14 + dx_rv, 0.0 - y_offset, -0.1 + z_offset, 0.1595 * w_rv, 0.2145 * w_rv, 0.242 * w_rv, get_intensity(ti, :heart)))
+    draw_shape!(ctx, Ellipsoid(0.06 + dx_lv, 0.02 - y_offset, -0.1 + z_offset, 0.1595 * w_lv, 0.2145 * w_lv, 0.242 * w_lv, get_intensity(ti, :heart)))
+    draw_shape!(ctx, Ellipsoid(-0.14 - dx_rv, 0.0 - y_offset, -0.1 + z_offset, 0.1595 * w_rv, 0.2145 * w_rv, 0.242 * w_rv, get_intensity(ti, :heart)))
 
     # Outer myocardium (mid) — 2 SuperEllipsoids
-    draw_shape!(ctx, SuperEllipsoid(-0.06 - dx_lv, 0.02 - y_offset, 0.0 + z_offset, 0.1485 * w_lv, 0.2035 * w_lv, 0.1782 * w_lv, (2.5, 2.5, 2.5), get_intensity(ti, :heart)))
-    draw_shape!(ctx, SuperEllipsoid(0.14 + dx_rv, 0.0 - y_offset, 0.0 + z_offset, 0.1485 * w_rv, 0.2035 * w_rv, 0.1782 * w_rv, (2.5, 2.5, 2.5), get_intensity(ti, :heart)))
+    draw_shape!(ctx, SuperEllipsoid(0.06 + dx_lv, 0.02 - y_offset, 0.0 + z_offset, 0.1485 * w_lv, 0.2035 * w_lv, 0.1782 * w_lv, (2.5, 2.5, 2.5), get_intensity(ti, :heart)))
+    draw_shape!(ctx, SuperEllipsoid(-0.14 - dx_rv, 0.0 - y_offset, 0.0 + z_offset, 0.1485 * w_rv, 0.2035 * w_rv, 0.1782 * w_rv, (2.5, 2.5, 2.5), get_intensity(ti, :heart)))
 
     # Left ventricle myocardium
-    draw_shape!(ctx, SuperEllipsoid(-0.063 - dx_lv, 0.02 - y_offset, (0.0 + z_offset) - z_sep_L, 0.251 * w_lv, 0.251 * w_lv, (0.209 * w_lv) * myocardium_bottom_z_scale, (2.0, 2.0, 2.0), get_intensity(ti, :heart)))
-    draw_shape!(ctx, SuperEllipsoid(-0.063 - dx_lv, 0.02 - y_offset, (0.08 + z_offset) - z_sep_L, 0.195 * w_lv, 0.195 * w_lv, 0.157 * w_lv, (3.0, 3.0, 2.0), get_intensity(ti, :heart)))
+    draw_shape!(ctx, SuperEllipsoid(0.063 + dx_lv, 0.02 - y_offset, (0.0 + z_offset) - z_sep_L, 0.251 * w_lv, 0.251 * w_lv, (0.209 * w_lv) * myocardium_bottom_z_scale, (2.0, 2.0, 2.0), get_intensity(ti, :heart)))
+    draw_shape!(ctx, SuperEllipsoid(0.063 + dx_lv, 0.02 - y_offset, (0.08 + z_offset) - z_sep_L, 0.195 * w_lv, 0.195 * w_lv, 0.157 * w_lv, (3.0, 3.0, 2.0), get_intensity(ti, :heart)))
 
     # Left ventricle cavities
-    draw_shape!(ctx, SuperEllipsoid(-0.06 - dx_lv, 0.02 - y_offset, (-0.1 + z_offset) - z_sep_L, (0.112125 * s_lv_c + lv_rad_offset) * lv_c_base_factor, (0.160875 * s_lv_c + lv_rad_offset) * lv_c_base_factor, (0.156 * s_lv_c) * lv_c_base_factor, (2.0, 2.0, 2.0), get_intensity(ti, :lv_blood)))
-    draw_shape!(ctx, SuperEllipsoid(-0.06 - dx_lv, 0.02 - y_offset, (0.0 + z_offset) - z_sep_L, (0.102375 * s_lv_c + lv_rad_offset), (0.151125 * s_lv_c + lv_rad_offset), 0.1404 * s_lv_c, (2.5, 2.5, 2.5), get_intensity(ti, :lv_blood)))
-    draw_shape!(ctx, SuperEllipsoid(-0.06 - dx_lv, 0.02 - y_offset, (0.0 + z_offset) - z_sep_L, 0.193288 * s_lv_c, 0.193288 * s_lv_c, 0.14366 * s_lv_c, (2.0, 2.0, 2.0), get_intensity(ti, :lv_blood)))
-    draw_shape!(ctx, SuperEllipsoid(-0.06 - dx_lv, 0.02 - y_offset, (0.04 + z_offset) - z_sep_L, 0.151496 * s_lv_c, 0.151496 * s_lv_c, 0.094032 * s_lv_c, (3.0, 3.0, 2.0), get_intensity(ti, :lv_blood)))
+    draw_shape!(ctx, SuperEllipsoid(0.06 + dx_lv, 0.02 - y_offset, (-0.1 + z_offset) - z_sep_L, (0.112125 * s_lv_c + lv_rad_offset) * lv_c_base_factor, (0.160875 * s_lv_c + lv_rad_offset) * lv_c_base_factor, (0.156 * s_lv_c) * lv_c_base_factor, (2.0, 2.0, 2.0), get_intensity(ti, :lv_blood)))
+    draw_shape!(ctx, SuperEllipsoid(0.06 + dx_lv, 0.02 - y_offset, (0.0 + z_offset) - z_sep_L, (0.102375 * s_lv_c + lv_rad_offset), (0.151125 * s_lv_c + lv_rad_offset), 0.1404 * s_lv_c, (2.5, 2.5, 2.5), get_intensity(ti, :lv_blood)))
+    draw_shape!(ctx, SuperEllipsoid(0.06 + dx_lv, 0.02 - y_offset, (0.0 + z_offset) - z_sep_L, 0.193288 * s_lv_c, 0.193288 * s_lv_c, 0.14366 * s_lv_c, (2.0, 2.0, 2.0), get_intensity(ti, :lv_blood)))
+    draw_shape!(ctx, SuperEllipsoid(0.06 + dx_lv, 0.02 - y_offset, (0.04 + z_offset) - z_sep_L, 0.151496 * s_lv_c, 0.151496 * s_lv_c, 0.094032 * s_lv_c, (3.0, 3.0, 2.0), get_intensity(ti, :lv_blood)))
 
     # Right ventricle myocardium
-    draw_shape!(ctx, SuperEllipsoid(0.143 + dx_rv, 0.0 - y_offset, (0.0 + z_offset) - z_sep_R, 0.209 * w_rv, 0.209 * w_rv, (0.195 * w_rv) * myocardium_bottom_z_scale, (2.0, 2.0, 2.0), get_intensity(ti, :heart)))
-    draw_shape!(ctx, SuperEllipsoid(0.143 + dx_rv, 0.0 - y_offset, (0.08 + z_offset) - z_sep_R, 0.167 * w_rv, 0.167 * w_rv, 0.136 * w_rv, (3.0, 3.0, 2.0), get_intensity(ti, :heart)))
+    draw_shape!(ctx, SuperEllipsoid(-0.143 - dx_rv, 0.0 - y_offset, (0.0 + z_offset) - z_sep_R, 0.209 * w_rv, 0.209 * w_rv, (0.195 * w_rv) * myocardium_bottom_z_scale, (2.0, 2.0, 2.0), get_intensity(ti, :heart)))
+    draw_shape!(ctx, SuperEllipsoid(-0.143 - dx_rv, 0.0 - y_offset, (0.08 + z_offset) - z_sep_R, 0.167 * w_rv, 0.167 * w_rv, 0.136 * w_rv, (3.0, 3.0, 2.0), get_intensity(ti, :heart)))
 
     # Right ventricle cavities
-    draw_shape!(ctx, SuperEllipsoid(0.14 + dx_rv, 0.0 - y_offset, (-0.1 + z_offset) - z_sep_R, (0.11822 * s_rv_c + rv_rad_offset) * rv_c_base_factor, (0.16962 * s_rv_c + rv_rad_offset) * rv_c_base_factor, (0.16448 * s_rv_c) * rv_c_base_factor, (2.0, 2.0, 2.0), get_intensity(ti, :rv_blood)))
-    draw_shape!(ctx, SuperEllipsoid(0.14 + dx_rv, 0.0 - y_offset, (0.0 + z_offset) - z_sep_R, (0.10794 * s_rv_c + rv_rad_offset), (0.15934 * s_rv_c + rv_rad_offset), 0.148032 * s_rv_c, (2.5, 2.5, 2.5), get_intensity(ti, :rv_blood)))
-    draw_shape!(ctx, SuperEllipsoid(0.14 + dx_rv, 0.0 - y_offset, (0.0 + z_offset) - z_sep_R, 0.172112 * s_rv_c, 0.172112 * s_rv_c, 0.133248 * s_rv_c, (2.0, 2.0, 2.0), get_intensity(ti, :rv_blood)))
-    draw_shape!(ctx, SuperEllipsoid(0.14 + dx_rv, 0.0 - y_offset, (0.04 + z_offset) - z_sep_R, 0.1388 * s_rv_c, 0.1388 * s_rv_c, 0.094384 * s_rv_c, (3.0, 3.0, 2.0), get_intensity(ti, :rv_blood)))
+    draw_shape!(ctx, SuperEllipsoid(-0.14 - dx_rv, 0.0 - y_offset, (-0.1 + z_offset) - z_sep_R, (0.11822 * s_rv_c + rv_rad_offset) * rv_c_base_factor, (0.16962 * s_rv_c + rv_rad_offset) * rv_c_base_factor, (0.16448 * s_rv_c) * rv_c_base_factor, (2.0, 2.0, 2.0), get_intensity(ti, :rv_blood)))
+    draw_shape!(ctx, SuperEllipsoid(-0.14 - dx_rv, 0.0 - y_offset, (0.0 + z_offset) - z_sep_R, (0.10794 * s_rv_c + rv_rad_offset), (0.15934 * s_rv_c + rv_rad_offset), 0.148032 * s_rv_c, (2.5, 2.5, 2.5), get_intensity(ti, :rv_blood)))
+    draw_shape!(ctx, SuperEllipsoid(-0.14 - dx_rv, 0.0 - y_offset, (0.0 + z_offset) - z_sep_R, 0.172112 * s_rv_c, 0.172112 * s_rv_c, 0.133248 * s_rv_c, (2.0, 2.0, 2.0), get_intensity(ti, :rv_blood)))
+    draw_shape!(ctx, SuperEllipsoid(-0.14 - dx_rv, 0.0 - y_offset, (0.04 + z_offset) - z_sep_R, 0.1388 * s_rv_c, 0.1388 * s_rv_c, 0.094384 * s_rv_c, (3.0, 3.0, 2.0), get_intensity(ti, :rv_blood)))
 
     # Left atrium myocardium and cavity
-    draw_shape!(ctx, SuperEllipsoid(-0.101 - dx_la, -0.05 - y_offset, (0.25 + z_offset) + z_sep_L, 0.15 * w_la, 0.15 * w_la, 0.188 * w_la, (2.2, 2.2, 2.2), get_intensity(ti, :heart)))
-    draw_shape!(ctx, SuperEllipsoid(-0.101, -0.05 - y_offset, (0.25 + z_offset) + z_sep_L, (0.134352 * s_la_c + la_rad_offset), (0.134352 * s_la_c + la_rad_offset), 0.16794 * s_la_c, (2.2, 2.2, 2.2), get_intensity(ti, :la_blood)))
+    draw_shape!(ctx, SuperEllipsoid(0.101 + dx_la, -0.05 - y_offset, (0.25 + z_offset) + z_sep_L, 0.15 * w_la, 0.15 * w_la, 0.188 * w_la, (2.2, 2.2, 2.2), get_intensity(ti, :heart)))
+    draw_shape!(ctx, SuperEllipsoid(0.101, -0.05 - y_offset, (0.25 + z_offset) + z_sep_L, (0.134352 * s_la_c + la_rad_offset), (0.134352 * s_la_c + la_rad_offset), 0.16794 * s_la_c, (2.2, 2.2, 2.2), get_intensity(ti, :la_blood)))
 
     # Right atrium myocardium and cavity
-    draw_shape!(ctx, SuperEllipsoid(0.161 + dx_ra, -0.07 - y_offset, (0.25 + z_offset) + z_sep_R, 0.15 * w_ra, 0.15 * w_ra, 0.188 * w_ra, (2.2, 2.2, 2.2), get_intensity(ti, :heart)))
-    draw_shape!(ctx, SuperEllipsoid(0.161, -0.07 - y_offset, (0.25 + z_offset) + z_sep_R, (0.126468 * s_ra_c + ra_rad_offset), (0.126468 * s_ra_c + ra_rad_offset), 0.158085 * s_ra_c, (2.2, 2.2, 2.2), get_intensity(ti, :ra_blood)))
+    draw_shape!(ctx, SuperEllipsoid(-0.161 - dx_ra, -0.07 - y_offset, (0.25 + z_offset) + z_sep_R, 0.15 * w_ra, 0.15 * w_ra, 0.188 * w_ra, (2.2, 2.2, 2.2), get_intensity(ti, :heart)))
+    draw_shape!(ctx, SuperEllipsoid(-0.161, -0.07 - y_offset, (0.25 + z_offset) + z_sep_R, (0.126468 * s_ra_c + ra_rad_offset), (0.126468 * s_ra_c + ra_rad_offset), 0.158085 * s_ra_c, (2.2, 2.2, 2.2), get_intensity(ti, :ra_blood)))
 
     return nothing
 end
@@ -161,14 +162,14 @@ end
 """
 Draw ~31 vessel SuperEllipsoids directly onto `ctx`.
 """
-function draw_vessels!(ctx, y_offset::Real, ti::AbstractTissueParameters)
+function draw_vessels!(ctx, y_offset::Real, ti::TorsoIntensities)
     z_offset = 0.2
     vessel_val = get_intensity(ti, :vessels_blood)
 
     # Curved centerlines parameterized by z (normalized coordinates). These produce gentle 3D curvature.
-    aorta_xy(z) = (-0.08 + 0.03 * sin(π * (z - 0.2)), -0.05 + 0.035 * sin(0.7π * (z - 0.2) + 0.4))
-    pulm_trunk_xy(z) = (-0.05 + 0.02 * sin(π * (z - 0.22) + 0.2), -0.05 + 0.03 * sin(0.9π * (z - 0.22) - 0.3))
-    svc_xy(z) = (0.1 + 0.05 * sin(0.8π * (z - 0.3)), -0.05 + 0.03 * sin(0.6π * (z - 0.3) + 0.2))
+    aorta_xy(z) = (0.08 - 0.03 * sin(π * (z - 0.2)), -0.05 + 0.035 * sin(0.7π * (z - 0.2) + 0.4))
+    pulm_trunk_xy(z) = (0.05 - 0.02 * sin(π * (z - 0.22) + 0.2), -0.05 + 0.03 * sin(0.9π * (z - 0.22) - 0.3))
+    svc_xy(z) = (-0.1 - 0.05 * sin(0.8π * (z - 0.3)), -0.05 + 0.03 * sin(0.6π * (z - 0.3) + 0.2))
 
     function add_vessel!(xyf, z_center, radius_xy, height_z, n)
         zc = z_center + z_offset
@@ -193,16 +194,16 @@ function draw_vessels!(ctx, y_offset::Real, ti::AbstractTissueParameters)
 
     # Left pulmonary artery branch (curved path from center toward left lung, converging to horizontal)
     # z increases initially then levels off to create horizontal trajectory
-    # x moves progressively left, y moves anterior
+    # x moves progressively left (+x), y moves anterior
     pulm_left_positions = [
-        (0.48, -0.05, -0.05, 0.045),  # Start of branch at bifurcation
-        (0.53, -0.09, -0.04, 0.043),  # Initial upward curve
-        (0.57, -0.14, -0.035, 0.041), # Peak of arc, strong lateral movement
-        (0.6, -0.19, -0.03, 0.039),  # Descending/leveling
-        (0.61, -0.23, -0.025, 0.037), # Nearly horizontal
-        (0.61, -0.26, -0.02, 0.035),  # Horizontal trajectory (z constant)
-        (0.6, -0.29, -0.015, 0.033), # Horizontal toward lung (z decreasing)
-        (0.59, -0.31, -0.01, 0.031),  # Final approach to lung
+        (0.48, 0.05, -0.05, 0.045), # Start of branch at bifurcation
+        (0.53, 0.09, -0.04, 0.043), # Initial upward curve
+        (0.57, 0.14, -0.035, 0.041), # Peak of arc, strong lateral movement
+        (0.6, 0.19, -0.03, 0.039), # Descending/leveling
+        (0.61, 0.23, -0.025, 0.037), # Nearly horizontal
+        (0.61, 0.26, -0.02, 0.035), # Horizontal trajectory (z constant)
+        (0.6, 0.29, -0.015, 0.033), # Horizontal toward lung (z decreasing)
+        (0.59, 0.31, -0.01, 0.031), # Final approach to lung
     ]
     for (z_pos, x_pos, y_pos, radius) in pulm_left_positions
         zc = z_pos + z_offset
@@ -212,14 +213,14 @@ function draw_vessels!(ctx, y_offset::Real, ti::AbstractTissueParameters)
     # Right pulmonary artery branch (curved path from center toward right lung, converging to horizontal)
     # Mirror of left branch with opposite x-direction
     pulm_right_positions = [
-        (0.48, 0.0, -0.05, 0.045),   # Start of branch at bifurcation
-        (0.53, 0.04, -0.04, 0.043),   # Initial upward curve
-        (0.57, 0.09, -0.035, 0.041),  # Peak of arc, strong lateral movement
-        (0.6, 0.14, -0.03, 0.039),   # Descending/leveling
-        (0.61, 0.18, -0.025, 0.037),  # Nearly horizontal
-        (0.61, 0.21, -0.02, 0.035),   # Horizontal trajectory (z constant)
-        (0.6, 0.24, -0.015, 0.033),  # Horizontal toward lung (z decreasing)
-        (0.59, 0.26, -0.01, 0.031),   # Final approach to lung
+        (0.48, 0.0, -0.05, 0.045), # Start of branch at bifurcation
+        (0.53, -0.04, -0.04, 0.043), # Initial upward curve
+        (0.57, -0.09, -0.035, 0.041), # Peak of arc, strong lateral movement
+        (0.6, -0.14, -0.03, 0.039), # Descending/leveling
+        (0.61, -0.18, -0.025, 0.037), # Nearly horizontal
+        (0.61, -0.21, -0.02, 0.035), # Horizontal trajectory (z constant)
+        (0.6, -0.24, -0.015, 0.033), # Horizontal toward lung (z decreasing)
+        (0.59, -0.26, -0.01, 0.031), # Final approach to lung
     ]
     for (z_pos, x_pos, y_pos, radius) in pulm_right_positions
         zc = z_pos + z_offset
@@ -273,19 +274,10 @@ end
 """
 Draw ~720 rib Ellipsoids with curvature and variable arc coverage onto `ctx`.
 """
-function draw_ribs!(ctx, rib_width_scale::Real, rib_depth_scale::Real, y_offset::Real, ti::AbstractTissueParameters)
+function draw_ribs!(ctx, rib_width_scale::Real, rib_depth_scale::Real, y_offset::Real, ti::TorsoIntensities)
     bone_val = get_intensity(ti, :bones)
     # Inner helper: draw one curved rib level directly onto ctx
     function _draw_rib_curve!(z_pos, num_segments, torso_width, torso_depth, arc_coverage)
-        function spine_curve_local(z)
-            if z > 0.5
-                return 0.45 - 0.18 * (z - 0.5)^2.2
-            elseif z > -0.3
-                return 0.5 + 0.06 * sin((z + 0.3) / 0.8 * π)
-            else
-                return 0.48 - 0.04 * ((z + 0.3) / 0.5)^2
-            end
-        end
         spine_y = spine_curve(z_pos)
 
         # arc_coverage: 1.0 = full 360° (complete circle), 0.5 = 180° (posterior only)
@@ -332,8 +324,8 @@ end
 Draw 30 arm bone Ellipsoids onto `ctx`.
 """
 function draw_arm_bones!(ctx, bone_intensity)
-    # Left arm bones
-    arm_bone_positions_l = [
+    # Right arm bones
+    arm_bone_positions_r = [
         (-0.5, 0.28, 0.58, 0.15, 0.075, 0.15),
         (-0.55, 0.25, 0.56, 0.16, 0.08, 0.2),
         (-0.6, 0.23, 0.54, 0.165, 0.083, 0.26),
@@ -350,11 +342,11 @@ function draw_arm_bones!(ctx, bone_intensity)
         (-1.15, 0.0, 0.33, 0.135, 0.135, 0.135),
         (-1.2, 0.0, 0.3, 0.13, 0.13, 0.13),
     ]
-    for (x_pos, y_pos, z_pos, radius_x, radius_y, radius_z) in arm_bone_positions_l
+    for (x_pos, y_pos, z_pos, radius_x, radius_y, radius_z) in arm_bone_positions_r
         draw_shape!(ctx, Ellipsoid(x_pos, y_pos + 0.165, z_pos, radius_x / 2, radius_y / 2, radius_z / 2, bone_intensity))
     end
-    # Right arm bones
-    arm_bone_positions_r = [
+    # Left arm bones
+    arm_bone_positions_l = [
         (0.5, 0.28, 0.58, 0.15, 0.075, 0.15),
         (0.55, 0.25, 0.56, 0.16, 0.08, 0.2),
         (0.6, 0.23, 0.54, 0.165, 0.083, 0.26),
@@ -371,7 +363,7 @@ function draw_arm_bones!(ctx, bone_intensity)
         (1.15, 0.0, 0.33, 0.135, 0.135, 0.135),
         (1.2, 0.0, 0.3, 0.13, 0.13, 0.13),
     ]
-    for (x_pos, y_pos, z_pos, radius_x, radius_y, radius_z) in arm_bone_positions_r
+    for (x_pos, y_pos, z_pos, radius_x, radius_y, radius_z) in arm_bone_positions_l
         draw_shape!(ctx, Ellipsoid(x_pos, y_pos + 0.165, z_pos, radius_x / 2, radius_y / 2, radius_z / 2, bone_intensity))
     end
     return nothing
@@ -380,10 +372,10 @@ end
 """
 Draw liver SuperEllipsoids onto `ctx`.
 """
-function draw_liver!(ctx, diaphragm_upshift::Real, y_offset::Real, xy_scale::Real, ti::AbstractTissueParameters)
-    # Liver (left upper abdomen) moves with diaphragm
+function draw_liver!(ctx, diaphragm_upshift::Real, y_offset::Real, xy_scale::Real, ti::TorsoIntensities)
+    # Liver (right upper abdomen) moves with diaphragm
     draw_shape!(ctx, SuperEllipsoid(-0.3, -0.15 - y_offset, -0.55 + diaphragm_upshift, 0.385 * xy_scale, 0.33 * xy_scale, 0.3, (2.5, 2.5, 2.5), get_intensity(ti, :liver)))
-    # Right lobe
+    # Left lobe
     draw_shape!(ctx, SuperEllipsoid(-0.05, -0.12 - y_offset, -0.5 + diaphragm_upshift, 0.35 * xy_scale, 0.275 * xy_scale, 0.25, (1.5, 2.5, 2.5), get_intensity(ti, :liver)))
     return nothing
 end
@@ -391,8 +383,8 @@ end
 """
 Draw stomach SuperEllipsoids onto `ctx`.
 """
-function draw_stomach!(ctx, diaphragm_upshift::Real, y_offset::Real, xy_scale::Real, ti::AbstractTissueParameters)
-    # Stomach (right upper abdomen) moves with diaphragm
+function draw_stomach!(ctx, diaphragm_upshift::Real, y_offset::Real, xy_scale::Real, ti::TorsoIntensities)
+    # Stomach (left upper abdomen) moves with diaphragm
     # Body
     draw_shape!(ctx, SuperEllipsoid(0.45, 0.0 - y_offset, -0.55 + diaphragm_upshift, 0.176 * xy_scale, 0.176 * xy_scale, 0.3, (2.5, 2.5, 2.5), get_intensity(ti, :stomach)))
     # Pyloric antrum (distal narrower part)

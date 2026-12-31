@@ -35,8 +35,8 @@ A tissue can have a chemical shift in ppm (`shift_ppm`). Its conversion to an of
 The motion signals are the same as for [`create_torso_phantom`](@ref). The spins also need the time points of the samples:
 
 ```@example koma
-t, resp = generate_respiratory_signal(4.0, 50.0, 15.0)
-_, volumes = generate_cardiac_signals(4.0, 50.0, 70.0)
+t, resp = generate_respiratory_signal(4.0, 50.0; respiratory_rate = 15.0)
+_, volumes = generate_cardiac_signals(4.0, 50.0; heart_rate = 70.0)
 
 torso = torso_spins(48, 48, 48; respiratory_signal = resp, cardiac_volumes = volumes, time = t)
 ```
@@ -61,7 +61,7 @@ The result can be passed to `simulate` of KomaMRI. Computing the motion takes mo
 
 ### How the motion is represented
 
-[`create_torso_phantom`](@ref) paints overlapping shapes onto a fixed grid in every frame, while a KomaMRI spin belongs to the same tissue throughout. The spins start from the mid-range lung volume and the mean chamber volumes. Spins at a tissue interface follow the shape whose surface forms the interface, and a harmonic interpolation moves the spins in between.
+[`create_torso_phantom`](@ref) paints overlapping shapes onto a fixed grid in every frame, while a KomaMRI spin belongs to the same tissue throughout. The spins start from the mid-range lung volume and the mean chamber volumes of the signals. Spins at a tissue interface follow the shape whose surface forms the interface, and a harmonic interpolation moves the spins in between.
 
 Instead of one displacement per spin and frame, the motion has up to ten components that add up:
 

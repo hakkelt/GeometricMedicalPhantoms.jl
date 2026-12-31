@@ -47,13 +47,13 @@ end
 function run_command(options::PhantomOptions)
     check_supported(options)
     request = PhantomRequest(options)
-    fov = request.fov
-    fov === nothing || length(fov) == length(request.size) ||
-        fail("--fov dimensionality must match --size dimensionality")
     out_path = options.out
     format = resolve_format(options.format, out_path)
+    format != "gif" || is_slice(request) || fail("GIF output requires a slice, so --size must have 2 elements")
 
-    save(data) = save_output(out_path, format, data; request.plane)
+    # The plane orders the slices of a volume. The third dimension of a slice with motion is the time.
+    plane = is_slice(request) ? nothing : request.plane
+    save(data) = save_output(out_path, format, data; plane, voxel_size = voxel_size(request), is_slice = is_slice(request))
     if options.type == "shepp-logan"
         render_shepp_logan(save, request)
     elseif options.type == "torso"
@@ -65,7 +65,7 @@ function run_command(options::PhantomOptions)
 
     if !options.no_meta
         meta_path = something(options.meta, out_path * ".json")
-        write_metadata(meta_path, options.type, request, format, out_path)
+        write_metadata(meta_path, options, request, format)
         say("Saved metadata to $meta_path")
     end
     return nothing
@@ -84,9 +84,15 @@ struct Metadata
     command::String
     type::String
     size::Vector{Int}
-    fov::Union{Nothing, Vector{Float64}}
+    fov::Vector{Float64}
     plane::Union{Nothing, String}
-    slice_position::Float64
+    slice_position::Union{Nothing, Float64}
+    intensity::Union{Nothing, String}
+    mask::Union{Nothing, String}
+    geometry::Union{Nothing, String}
+    stack::Union{Nothing, String}
+    resp_signal::Union{Nothing, String}
+    cardiac_signal::Union{Nothing, String}
     format::String
     output::String
     timestamp::String
@@ -94,11 +100,12 @@ struct Metadata
     julia_version::String
 end
 
-function write_metadata(path::String, type::String, request::PhantomRequest, format::String, out_path::String)
-    plane = request.plane
+function write_metadata(path::String, options::PhantomOptions, request::PhantomRequest, format::String)
+    plane = is_slice(request) ? slice_plane(request) : request.plane
     metadata = Metadata(
-        "phantom", type, request.size, request.fov, plane === nothing ? nothing : String(plane),
-        request.slice_position, format, out_path, timestamp(), PACKAGE_VERSION, JULIA_VERSION
+        "phantom", options.type, request.size, request.fov, plane === nothing ? nothing : String(plane),
+        is_slice(request) ? request.slice_position : nothing, options.intensity, options.mask, options.geometry, options.stack,
+        options.resp_signal, options.cardiac_signal, format, options.out, timestamp(), PACKAGE_VERSION, JULIA_VERSION
     )
     write_file(io -> print(io, JSON.json(metadata)), path)
     return nothing
@@ -110,12 +117,12 @@ function run_command(options::SignalOptions)
     if options.type == "respiratory"
         physiology = parse_physiology(RespiratoryPhysiology(), options.physiology)
         rate = something(options.rate, 15.0)
-        t, signal = generate_respiratory_signal(options.duration, options.fs, rate; physiology)
+        t, signal = generate_respiratory_signal(options.duration, options.fs; respiratory_rate = rate, physiology)
         save_signal(out_path, format, (; t = collect(t), signal))
     else
         physiology = parse_physiology(CardiacPhysiology(), options.physiology)
         rate = something(options.rate, 70.0)
-        t, volumes = generate_cardiac_signals(options.duration, options.fs, rate; physiology)
+        t, volumes = generate_cardiac_signals(options.duration, options.fs; heart_rate = rate, physiology)
         save_signal(out_path, format, (; t, volumes.lv, volumes.rv, volumes.la, volumes.ra))
     end
     say("Saved signal to $out_path")

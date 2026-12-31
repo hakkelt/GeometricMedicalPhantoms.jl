@@ -87,9 +87,9 @@ tubes = lib.create_tubes_phantom_3d(256, 256, 128, geometry=tg, intensities=ti)
 ## Torso phantom (static)
 
 ```python
-ti = lib.tissue_intensities_default()
-torso = lib.create_torso_phantom_3d(128, 128, 128, tissue=ti)
-# torso.shape == (128, 128, 128, 1)  — one static frame
+ti = lib.torso_intensities_default()
+torso = lib.create_torso_phantom_3d(128, 128, 128, intensities=ti)
+# torso.shape == (128, 128, 128)
 ```
 
 ## Physiological signals
@@ -125,7 +125,7 @@ torso = lib.create_torso_phantom_3d(
     resp_signal=resp_signal,
     cardiac_lv=lv, cardiac_rv=rv,
     cardiac_la=la, cardiac_ra=ra,
-    tissue=lib.tissue_intensities_default(),
+    intensities=lib.torso_intensities_default(),
 )
 # torso.shape == (64, 64, 64, 100)
 ```
@@ -182,11 +182,11 @@ from geometric_medical_phantoms import AXIS_AXIAL, AXIS_CORONAL, AXIS_SAGITTAL
 
 ## Full runnable example
 
-A complete demonstration script is provided at `lib/python/example.py`.  Run it
+A complete demonstration script is provided at `lib/python/examples/example.py`.  Run it
 after building the library:
 
 ```sh
-python lib/python/example.py lib/build/lib/libgeomphantoms.so
+python lib/python/examples/example.py lib/build/lib/libgeomphantoms.so
 ```
 
 It saves several PNG images to the working directory showcasing each phantom type
@@ -205,8 +205,8 @@ written as regular Python attributes.
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `minL` | `float` | 2.4 | Minimum lung volume (L) |
-| `maxL` | `float` | 3.0 | Maximum lung volume (L) |
+| `min_volume` | `float` | 2.4 | Lung volume after the deepest expiration (L) |
+| `max_volume` | `float` | 3.0 | Maximum lung volume (L) |
 | `asym_amp` | `float` | 0.2 | Asymmetry harmonic amplitude |
 | `amp_mod_amp` | `float` | 0.15 | Amplitude modulation amplitude |
 | `amp_mod_freq` | `float` | 0.05 | Amplitude modulation frequency (Hz) |
@@ -260,7 +260,7 @@ written as regular Python attributes.
 
 ---
 
-#### `TissueIntensities`
+#### `TorsoIntensities`
 
 | Field | Type | Default | Tissue |
 |---|---|---|---|
@@ -282,10 +282,10 @@ written as regular Python attributes.
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `outer_radius` | `float` | 0.4 | Outer cylinder radius (fraction of FOV) |
-| `outer_height` | `float` | 0.8 | Outer cylinder height (fraction of FOV) |
+| `outer_radius` | `float` | 0.4 | Outer cylinder radius (unit: 10 cm) |
+| `outer_height` | `float` | 0.8 | Outer cylinder height (unit: 10 cm) |
 | `tubes_height_fraction` | `float` | 0.9 | Tube height / outer height |
-| `tube_wall_thickness` | `float` | 0.025 | Wall thickness (fraction of FOV) |
+| `tube_wall_thickness` | `float` | 0.02 | Wall thickness (unit: 10 cm) |
 | `gap_fraction` | `float` | 0.3 | Gap fraction between tubes |
 
 ---
@@ -317,7 +317,7 @@ written as regular Python attributes.
 | `extra_1` | `float` | 0.02 | 0.1 | Extra ellipsoid 1 |
 | `extra_2` | `float` | -0.02 | -0.1 | Extra ellipsoid 2 |
 
-Class methods:
+The defaults of the constructor are the CT values. Class methods:
 - `SheppLoganIntensities.ct_default()` — returns the CT intensity struct
 - `SheppLoganIntensities.mri_default()` — returns the MRI intensity struct
 
@@ -337,6 +337,11 @@ the wheel is used.
 On Linux, the system libstdc++ can be too old for the library. If the process has already loaded it, the constructor
 starts a script again with the bundled version in `LD_PRELOAD`. In an interactive session (REPL or Jupyter), it raises an
 `OSError` that contains the value of `LD_PRELOAD` to start Python with.
+
+#### Errors
+
+Invalid arguments raise a `ValueError` or a `RuntimeError` with the message of the library, for example
+`gmp_create_torso_phantom_3d failed: the respiratory signal must be the lung volume in liters, between 1.2 and 6.0 L`.
 
 #### Threads
 
@@ -387,7 +392,7 @@ Returns the number of samples for a signal of `duration` seconds at `fs` Hz.
 ```python
 lib.respiratory_physiology_default() -> RespiratoryPhysiology
 lib.cardiac_physiology_default()     -> CardiacPhysiology
-lib.tissue_intensities_default()     -> TissueIntensities
+lib.torso_intensities_default()     -> TorsoIntensities
 lib.tubes_geometry_default()         -> TubesGeometry
 lib.tubes_intensities_default(n_tubes: int = 6) -> TubesIntensities
 lib.shepp_logan_ct_default()         -> SheppLoganIntensities
@@ -402,7 +407,7 @@ lib.shepp_logan_mri_default()        -> SheppLoganIntensities
 lib.generate_respiratory_signal(
     duration: float,
     fs: float,
-    rr: float,
+    respiratory_rate: float,
     physiology: RespiratoryPhysiology | None = None,
 ) -> tuple[np.ndarray, np.ndarray]
 ```
@@ -412,7 +417,7 @@ Returns `(t, signal)` — both `float64` arrays of length `signal_length(duratio
 lib.generate_cardiac_signals(
     duration: float,
     fs: float,
-    hr: float,
+    heart_rate: float,
     physiology: CardiacPhysiology | None = None,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]
 ```
@@ -473,7 +478,7 @@ lib.create_torso_phantom_3d(
     cardiac_rv: np.ndarray | None = None,
     cardiac_la: np.ndarray | None = None,
     cardiac_ra: np.ndarray | None = None,
-    tissue: TissueIntensities | TissueMask | None = None,
+    intensities: TorsoIntensities | TorsoMask | None = None,
 ) -> np.ndarray   # float32, shape (nx, ny, nz) or (nx, ny, nz, n_frames)
 ```
 
@@ -487,7 +492,7 @@ lib.create_torso_phantom_2d(
     cardiac_rv: np.ndarray | None = None,
     cardiac_la: np.ndarray | None = None,
     cardiac_ra: np.ndarray | None = None,
-    tissue: TissueIntensities | TissueMask | None = None,
+    intensities: TorsoIntensities | TorsoMask | None = None,
 ) -> np.ndarray   # float32, shape (nx, ny) or (nx, ny, n_frames)
 ```
 
@@ -499,15 +504,15 @@ have the same length.
 
 #### Masks
 
-With a `SheppLoganMask`, `TubesMask` or `TissueMask` in place of the intensities, the methods return an array with the dtype
+With a `SheppLoganMask`, `TubesMask` or `TorsoMask` in place of the intensities, the methods return an array with the dtype
 `bool`, which is `True` for the voxels of the selected parts. The masks have the fields of the intensities. All fields are
 `False` by default:
 
 ```python
-from geometric_medical_phantoms import GMPLib, TissueMask, TubesMask
+from geometric_medical_phantoms import GMPLib, TorsoMask, TubesMask
 
 lib = GMPLib()
-lungs = lib.create_torso_phantom_3d(64, 64, 64, tissue=TissueMask(lung=True))
+lungs = lib.create_torso_phantom_3d(64, 64, 64, intensities=TorsoMask(lung=True))
 second_tube = lib.create_tubes_phantom_2d(
     128, 128, intensities=TubesMask(tube_fillings=[False, True, False, False, False, False])
 )

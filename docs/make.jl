@@ -1,6 +1,17 @@
 using Documenter
 using GeometricMedicalPhantoms
 using KomaMRIBase
+using Markdown: Markdown
+
+# Run the examples of the README in one module, so that an example that no longer works stops the build.
+readme = Markdown.parse_file(joinpath(@__DIR__, "..", "README.md"))
+examples = [block.code for block in readme.content if block isa Markdown.Code && block.language == "julia"]
+filter!(!contains("Pkg.add"), examples)
+isempty(examples) && error("no examples found in the README")
+mktempdir() do dir
+    sandbox = Module(:ReadmeExamples)
+    cd(() -> foreach(code -> Base.include_string(sandbox, code, "README.md"), examples), dir)
+end
 
 makedocs(
     sitename = "GeometricMedicalPhantoms.jl",

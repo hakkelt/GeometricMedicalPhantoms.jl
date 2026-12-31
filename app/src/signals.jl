@@ -84,7 +84,7 @@ function save_signal(path::String, format::String, series::NamedTuple)
     else
         write_file(path) do io
             println(io, join(keys(series), ','))
-            for row in eachindex(series...)
+            for row in eachindex(first(series))
                 for (i, values) in enumerate(series)
                     i > 1 && print(io, ',')
                     print(io, values[row])

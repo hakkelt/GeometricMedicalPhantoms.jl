@@ -12,7 +12,7 @@ import time
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "python", "src"))
-from geometric_medical_phantoms import GMPLib, TissueMask, _find_lib
+from geometric_medical_phantoms import GMPLib, TorsoMask, _find_lib
 
 lib_path = _find_lib(sys.argv[1])
 lib = GMPLib(lib_path, max_threads=4)
@@ -21,9 +21,9 @@ assert (lib.num_threads, lib.max_threads) == (1, 4)
 resp = 2.7 + 0.6 * np.sin(0.3 * np.arange(40))
 
 
-def render(n, tissue=None):
+def render(n, intensities=None):
     lib.num_threads = n
-    return lib.create_torso_phantom_3d(32, 32, 32, resp_signal=resp, tissue=tissue)
+    return lib.create_torso_phantom_3d(32, 32, 32, resp_signal=resp, intensities=intensities)
 
 
 reference = render(1)
@@ -40,7 +40,7 @@ if "--console" in sys.argv:
 for i in range(100):
     assert np.array_equal(render(1 + i % 4), reference)
 
-masks = [render(n, TissueMask(heart=True)) for n in (1, 4)]
+masks = [render(n, TorsoMask(heart=True)) for n in (1, 4)]
 assert masks[0].any() and np.array_equal(*masks)
 
 for n in (0, 5):

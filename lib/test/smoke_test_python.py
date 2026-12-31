@@ -18,7 +18,7 @@ import numpy as np
 
 from geometric_medical_phantoms import (
     GMPLib, AXIS_AXIAL, CardiacPhysiology, RespiratoryPhysiology, SheppLoganIntensities, SheppLoganMask,
-    TissueIntensities, TissueMask, TubesGeometry, TubesIntensities, TubesMask,
+    TorsoIntensities, TorsoMask, TubesGeometry, TubesIntensities, TubesMask,
     _find_lib,
 )
 
@@ -34,6 +34,14 @@ def check(condition, name, detail=""):
         msg = f"[{FAIL}] {name}" + (f": {detail}" if detail else "")
         print(msg, file=sys.stderr)
         _failures.append(name)
+
+
+def check_raises(error_type, call, name, message=""):
+    try:
+        call()
+        check(False, f"{name} is rejected")
+    except error_type as error:
+        check(message in str(error), f"{name} is rejected", f"message: {error}")
 
 
 lib_path = _find_lib(sys.argv[1] if len(sys.argv) > 1 else None)
@@ -85,18 +93,20 @@ print(f"[cardiac] lv[0]={lv[0]:.1f} mL, rv[0]={rv[0]:.1f} mL, "
 check(10.0 <= lv[0] <= 300.0, "cardiac LV volume in range", f"lv[0]={lv[0]:.1f}")
 
 # --- Static torso 3-D ---
-tissue = lib.tissue_intensities_default()
-torso = lib.create_torso_phantom_3d(16, 16, 16, tissue=tissue)
+tissue = lib.torso_intensities_default()
+torso = lib.create_torso_phantom_3d(16, 16, 16, intensities=tissue)
 nonzero_tor = int((torso != 0).sum())
-print(f"[torso_3d] {nonzero_tor} / {torso[..., 0].size} non-zero voxels (1 frame)")
-check(torso.shape[:-1] == (16, 16, 16), "torso_3d spatial shape", f"got {torso.shape}")
+print(f"[torso_3d] {nonzero_tor} / {torso.size} non-zero voxels")
+check(torso.shape == (16, 16, 16), "torso_3d shape", f"got {torso.shape}")
+check(lib.create_torso_phantom_2d(16, 12).shape == (16, 12), "static torso_2d shape")
+check(lib.create_torso_phantom_2d(16, 12, resp_signal=sig[:1]).shape == (16, 12, 1), "torso_2d shape with one frame")
 check(nonzero_tor > 0, "torso_3d has non-zero voxels")
 
 # --- Defaults of the Python classes ---
 for name, python_default, library_default in (
     ("RespiratoryPhysiology", RespiratoryPhysiology(), lib.respiratory_physiology_default()),
     ("CardiacPhysiology", CardiacPhysiology(), lib.cardiac_physiology_default()),
-    ("TissueIntensities", TissueIntensities(), lib.tissue_intensities_default()),
+    ("TorsoIntensities", TorsoIntensities(), lib.torso_intensities_default()),
     ("TubesGeometry", TubesGeometry(), lib.tubes_geometry_default()),
     ("TubesIntensities", TubesIntensities(), lib.tubes_intensities_default()),
     ("CT Shepp-Logan", SheppLoganIntensities.ct_default(), lib.shepp_logan_ct_default()),
@@ -109,29 +119,26 @@ volumes = dict(cardiac_lv=lv[:4], cardiac_rv=rv[:4], cardiac_la=la[:4], cardiac_
 dynamic = lib.create_torso_phantom_3d(16, 16, 16, resp_signal=sig[:200:50], **volumes)
 check(dynamic.shape == (16, 16, 16, 4), "dynamic torso_3d shape", f"got {dynamic.shape}")
 check(bool((dynamic[..., 0] != dynamic[..., 1]).any()), "dynamic torso_3d changes over time")
-for name, signals in (
-    ("signals of different lengths", dict(volumes, resp_signal=sig[:3])),
-    ("missing chambers", dict(cardiac_lv=lv[:4])),
+# --- Errors ---
+for error_type, name, call, message in (
+    (ValueError, "signals of different lengths", lambda: lib.create_torso_phantom_2d(16, 16, resp_signal=sig[:3], **volumes), "same non-zero length"),
+    (ValueError, "missing chambers", lambda: lib.create_torso_phantom_2d(16, 16, cardiac_lv=lv[:4]), "given together"),
+    (ValueError, "sampling frequency of zero", lambda: lib.generate_respiratory_signal(10.0, 0.0, 15.0), "fs must be positive"),
+    (ValueError, "signal with too many samples", lambda: lib.generate_respiratory_signal(1.0e9, 1.0e6, 15.0), "too many samples"),
+    (RuntimeError, "lung volume of 12 L", lambda: lib.create_torso_phantom_2d(16, 16, resp_signal=[2.4, 12.0]), "between 1.2 and 6.0 L"),
+    (RuntimeError, "chamber volumes in liters",
+     lambda: lib.create_torso_phantom_3d(8, 8, 8, **{k: v / 1000 for k, v in volumes.items()}), "between 30 and 250 mL"),
+    (RuntimeError, "heart rate of zero", lambda: lib.generate_cardiac_signals(1.0, 10.0, 0.0), "heart_rate must be"),
+    (RuntimeError, "size of zero", lambda: lib.create_shepp_logan_phantom_3d(0, 8, 8), "positive integers"),
 ):
-    try:
-        lib.create_torso_phantom_2d(16, 16, **signals)
-        check(False, f"{name} are rejected")
-    except ValueError:
-        check(True, f"{name} are rejected")
-
-for duration, fs in ((10.0, 0.0), (1.0e9, 1.0e9)):
-    try:
-        lib.generate_respiratory_signal(duration, fs, 15.0)
-        check(False, f"duration {duration} and fs {fs} are rejected")
-    except ValueError:
-        check(True, f"duration {duration} and fs {fs} are rejected")
+    check_raises(error_type, call, name, message)
 
 # --- Masks ---
 size = {"3d": (24, 20, 16), "2d": (24, 20)}
 fillings = [0.5, 0.75, 1.0]
 for dims, n in size.items():
     for phantom, parameters, mask, intensity in (
-        ("torso", dict(tissue=TissueIntensities()), dict(tissue=TissueMask(lung=True)), 0.08),
+        ("torso", dict(intensities=TorsoIntensities()), dict(intensities=TorsoMask(lung=True)), 0.08),
         ("tubes", dict(intensities=TubesIntensities(tube_fillings=fillings)),
          dict(intensities=TubesMask(tube_fillings=[False, True, False])), 0.75),
         ("shepp_logan", dict(intensities=SheppLoganIntensities.ct_default()),
@@ -141,7 +148,7 @@ for dims, n in size.items():
         image, selected = create(*n, **parameters), create(*n, **mask)
         check(selected.dtype == bool and selected.any() and np.array_equal(selected, image == np.float32(intensity)),
               f"{phantom}_{dims} mask")
-heart = lib.create_torso_phantom_3d(16, 16, 16, resp_signal=sig[:200:50], tissue=TissueMask(heart=True), **volumes)
+heart = lib.create_torso_phantom_3d(16, 16, 16, resp_signal=sig[:200:50], intensities=TorsoMask(heart=True), **volumes)
 check(heart.shape == (16, 16, 16, 4) and bool((heart[..., 0] != heart[..., 1]).any()), "dynamic torso_3d mask")
 
 # --- Result ---

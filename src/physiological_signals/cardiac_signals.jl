@@ -1,38 +1,50 @@
 """
-CardiacPhysiology
+    CardiacPhysiology(; lv_edv=130.0, lv_esv=55.0, ...)
 
-Physiology constants controlling simulated cardiac chamber volumes (mL) and slow modulations.
+Parameters of the simulated heartbeat, for the keyword `physiology` of [`generate_cardiac_signals`](@ref). Volumes are in
+mL and must be positive, with the minimum not above the maximum. The torso phantom accepts 30 to 250 mL for the ventricles
+and 10 to 100 mL for the atria.
 
-Fields
-- `lv_edv`: Left ventricle end-diastolic volume (mL)
-- `lv_esv`: Left ventricle end-systolic volume (mL)
-- `rv_edv`: Right ventricle end-diastolic volume (mL)
-- `rv_esv`: Right ventricle end-systolic volume (mL)
-- `la_min`, `la_max`: Left atrium min/max volumes (mL)
-- `ra_min`, `ra_max`: Right atrium min/max volumes (mL)
-- `hr_var_amp`, `hr_var_freq`: Heart rate variability amplitude (fraction) and frequency (Hz)
-- `v_amp_amp`, `v_amp_freq`: Ventricular amplitude modulation amplitude (fraction) and frequency (Hz)
-- `a_amp_amp`, `a_amp_freq`: Atrial amplitude modulation amplitude (fraction) and frequency (Hz)
-- `bw_amp`, `bw_freq`: Baseline wander amplitude (mL) and frequency (Hz)
-- `s_frac_base`: Base systole fraction (0..1)
-- `s_frac_mod_amp`, `s_frac_mod_freq`: Slow systole-fraction modulation amplitude (fraction) and frequency (Hz)
-- `ventricular_ejection_power`: Shape exponent for ventricular ejection during systole
-- `lv_filling_power`, `rv_filling_power`: Shape exponents for ventricular filling during diastole
-- `atrial_fill_power`, `atrial_emptying_power`: Shape exponents for atrial filling and emptying
-- `atrial_phase_shift`: Phase offset (rad) used for atrial amplitude modulation
-- `atrial_bw_coupling`: Fraction of baseline wander coupled into atrial volumes
-- `lv_kick_amp_frac`, `lv_kick_center`, `lv_kick_width`: Left ventricle atrial kick amplitude fraction, center, and width
-- `rv_kick_amp_frac`, `rv_kick_center`, `rv_kick_width`: Right ventricle atrial kick amplitude fraction, center, and width
-- `la_contr_amp_frac`, `la_contr_center`, `la_contr_width`: Left atrium contraction amplitude fraction, center, and width
-- `ra_contr_amp_frac`, `ra_contr_center`, `ra_contr_width`: Right atrium contraction amplitude fraction, center, and width
+# Fields
 
-Usage
-Create with keyword overrides and pass as `physiology` to `generate_cardiac_signals` to customize volumes and modulations.
+Volumes:
+- `lv_edv`, `lv_esv`: End-diastolic and end-systolic volume of the left ventricle (default: 130 and 55)
+- `rv_edv`, `rv_esv`: The same for the right ventricle (default: 140 and 65)
+- `la_min`, `la_max`: Volumes of the left atrium between which it fills and empties (default: 30 and 60). The atrial
+  contraction reduces the volume below `la_min`, to about 25 mL with the default values.
+- `ra_min`, `ra_max`: The same for the right atrium (default: 30 and 60)
+
+Slow variations, with amplitudes as fractions unless noted and frequencies in Hz:
+- `hr_var_amp`, `hr_var_freq`: Heart rate (default: 0.03 and 0.1)
+- `v_amp_amp`, `v_amp_freq`: Volumes of the ventricles (default: 0, so off, and 0.08)
+- `a_amp_amp`, `a_amp_freq`: Volumes of the atria (default: 0.02 and 0.09)
+- `atrial_phase_shift`: Phase of the variation of the atria in radians (default: 0.7)
+- `bw_amp`, `bw_freq`: Baseline wander, with the amplitude in mL (default: 0, so off, and 0.03)
+- `atrial_bw_coupling`: Fraction of the baseline wander that is added to the atria (default: 0.8)
+- `s_frac_mod_amp`, `s_frac_mod_freq`: Systole fraction (default: 0.08 and 0.1)
+
+Shape of the curves:
+- `s_frac_base`: Systole as a fraction of the cardiac cycle, between 0 and 1 (default: 0.35)
+- `ventricular_ejection_power`: Exponent of the ejection curve (default: 3)
+- `lv_filling_power`, `rv_filling_power`: Exponents of the filling curves of the ventricles (default: 2.2 and 2)
+- `atrial_fill_power`, `atrial_emptying_power`: Exponents of the filling and emptying curves of the atria (default: 1.5
+  and 3)
+
+Atrial contraction at the end of the diastole. The amplitudes are fractions of the difference between the largest and
+smallest volume of the chamber, and the centers and widths are fractions of the diastole:
+- `lv_kick_amp_frac`, `lv_kick_center`, `lv_kick_width`: Additional filling of the left ventricle (default: 0.07, 0.92
+  and 0.04)
+- `rv_kick_amp_frac`, `rv_kick_center`, `rv_kick_width`: Additional filling of the right ventricle (default: 0.06, 0.92
+  and 0.05)
+- `la_contr_amp_frac`, `la_contr_center`, `la_contr_width`: Additional emptying of the left atrium (default: 0.15, 0.95
+  and 0.03)
+- `ra_contr_amp_frac`, `ra_contr_center`, `ra_contr_width`: Additional emptying of the right atrium (default: 0.12, 0.95
+  and 0.03)
 
 # Example
 ```julia
-phys = CardiacPhysiology(lv_edv=130.0, lv_esv=55.0, rv_edv=140.0, rv_esv=65.0)
-t, vols = generate_cardiac_signals(10.0, 500.0, 70.0; physiology=phys)
+regular = CardiacPhysiology(lv_edv = 160.0, lv_esv = 90.0, hr_var_amp = 0.0)
+t, volumes = generate_cardiac_signals(10.0, 50.0; heart_rate = 60, physiology = regular)
 ```
 """
 Base.@kwdef struct CardiacPhysiology
@@ -77,48 +89,68 @@ Base.@kwdef struct CardiacPhysiology
     ra_contr_amp_frac::Float64 = 0.12
     ra_contr_center::Float64 = 0.95
     ra_contr_width::Float64 = 0.03
+    CardiacPhysiology(args...) = check_parameters(new(args...))
+end
+
+function check_parameters(p::CardiacPhysiology)
+    ranges = ((p.lv_esv, p.lv_edv), (p.rv_esv, p.rv_edv), (p.la_min, p.la_max), (p.ra_min, p.ra_max))
+    all(((low, high),) -> 0 < low <= high < Inf, ranges) || throw(
+        ArgumentError("the chamber volumes must be positive, and the smallest volume must not exceed the largest")
+    )
+    0 < p.s_frac_base < 1 || throw(ArgumentError("s_frac_base must be between 0 and 1"))
+    return p
 end
 
 """
-    generate_cardiac_signals(duration=10.0, fs=500.0, hr=70.0; physiology::CardiacPhysiology=CardiacPhysiology()) -> (Vector{Float64}, NamedTuple)
+    generate_cardiac_signals(duration=10.0, fs=50.0; heart_rate=70.0, physiology=CardiacPhysiology()) -> (t, volumes)
 
-Simulate cardiac chamber volumes (mL) for left/right ventricles and atria.
+Simulate the blood volumes of the four heart chambers.
 
 # Arguments
-- `duration::Float64=10.0`: Duration of signal in seconds
-- `fs::Float64=500.0`: Sampling frequency in Hz
-- `hr::Float64=70.0`: Heart rate in beats per minute
-- `physiology::CardiacPhysiology=CardiacPhysiology()`: Optional physiology constants
+- `duration::Real`: Duration of the signals in seconds
+- `fs::Real`: Sampling frequency in Hz
+
+# Keywords
+- `heart_rate::Real`: Beats per minute
+- `physiology::CardiacPhysiology`: Volumes, variability and shape of the curves, see [`CardiacPhysiology`](@ref)
 
 # Returns
-- Tuple of (time_vector, volumes::NamedTuple{(:lv,:rv,:la,:ra)}) where each field is Vector{Float64}
+- `t`: Vector of the time points in seconds, from 0 to `duration - 1/fs`
+- `volumes`: Named tuple of vectors with the volumes in mL: `lv` and `rv` for the left and right ventricle, `la` and `ra`
+  for the left and right atrium. [`create_torso_phantom`](@ref) and [`torso_spins`](@ref) accept it as `cardiac_volumes`.
 
 # Description
-- Generates four periodic time series of chamber volumes in milliliters.
-- The ventricles are high during diastole and low during systole; atria are approximately in opposite phase.
-- Default physiology constants are set to plausible values but can be tuned via `physiology`.
-- It includes slight heart rate variability, amplitude modulation, and baseline wander.
+The signals start at the end of the diastole. The ventricles contract during the systole while the atria fill, and the
+opposite happens during the diastole. By default the heart rate, the length of the systole and the volumes of the atria
+vary slowly. `physiology` can also turn on a variation of the ventricles and a baseline wander.
+
+An `ArgumentError` is thrown if `duration`, `fs` or `heart_rate` is not positive, or if `duration` is shorter than one
+sample.
 
 # Example
-```julia
-t, vols = generate_cardiac_signals(10.0, 500.0, 70.0)
-# vols.lv, vols.rv, vols.la, vols.ra are in mL
+```jldoctest
+julia> using GeometricMedicalPhantoms
+
+julia> t, volumes = generate_cardiac_signals(10.0, 50.0; heart_rate = 60.0);
+
+julia> keys(volumes), length(volumes.lv)
+((:lv, :rv, :la, :ra), 500)
 ```
 """
 function generate_cardiac_signals(
-        duration = 10.0, fs = 500.0, hr::Real = 70.0;
-        physiology::CardiacPhysiology = CardiacPhysiology()
+        duration = 10.0, fs = 50.0;
+        heart_rate::Real = 70.0, physiology::CardiacPhysiology = CardiacPhysiology()
     )
+    t = collect(signal_times(duration, fs))
+    check_positive(heart_rate, "heart_rate")
 
-    # Time vector
-    t = collect(0:(1 / fs):(duration - 1 / fs))
     # Heart rate in Hz and cycle period
-    hr_hz = hr / 60.0
+    hr_hz = heart_rate / 60.0
     T = 1.0 / hr_hz
     # Slight variation in heart rate over time
-    t_var = t .+ physiology.hr_var_amp .* sin.(2π .* physiology.hr_var_freq .* t)
+    t_var = modulated_time(t, physiology.hr_var_amp, physiology.hr_var_freq)
     # Phase in [0,1) for each sample
-    ϕ = (t_var .% T) ./ T
+    ϕ = mod.(t_var, T) ./ T
 
     # Systole fraction (approximate)
     s_frac_base = physiology.s_frac_base

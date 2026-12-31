@@ -2,13 +2,21 @@
 
 This document provides a detailed mathematical specification of the default Torso Phantom implementation.
 
+## Coordinate System
+
+All lengths and positions are normalized: 1 corresponds to 15 cm. The origin is the center of the default field of view, and the axes follow the LPS convention:
+
+- ``+x`` points to the left side of the body,
+- ``+y`` points to the back (posterior),
+- ``+z`` points to the head (superior).
+
 ## 1. Geometric Primitives
 
 The phantom involves two primary geometric primitives:
 
 **Superellipsoid** defined by:
 ```math
-\left( \left| \frac{x - c_x}{R_x} \right|^{\epsilon_x} + \left| \frac{y - c_y}{R_y} \right|^{\epsilon_y} \right)^{\frac{\epsilon_z}{\epsilon_x}} + \left| \frac{z - c_z}{R_z} \right|^{\epsilon_z} \le 1
+\left| \frac{x - c_x}{R_x} \right|^{\epsilon_x} + \left| \frac{y - c_y}{R_y} \right|^{\epsilon_y} + \left| \frac{z - c_z}{R_z} \right|^{\epsilon_z} \le 1
 ```
 
 **Ellipsoid** (Special case of Superellipsoid with ``\epsilon = (2, 2, 2)``):
@@ -18,7 +26,7 @@ The phantom involves two primary geometric primitives:
 
 ## 2. Default Tissue Parameters
 
-The default `TissueIntensities` are:
+The default `TorsoIntensities` are:
 
 | Tissue | Intensity Value |
 |--------|----------------|
@@ -36,7 +44,7 @@ The default `TissueIntensities` are:
 
 ## 3. Rendering Order and Overlap Behavior
 
-**CRITICAL:** The phantom is designed in a way that the order in which anatomical structures are drawn onto the phantom is essential. Later structures overwrite earlier ones at overlapping voxels.
+The order in which the structures are drawn matters. Later structures overwrite earlier ones at overlapping voxels.
 
 ### Rendering Algorithm
 
@@ -61,11 +69,11 @@ The phantom generation follows a two-phase rendering process:
 | 2 | Dynamic Torso | `draw_torso_dynamic_parts!(ctx, ...)` | Chest (upper/mid/lower), abdomen (upper/lower) | Respiratory: ``S_{body}``, ``y_{offset}`` |
 | 3 | Lungs | `draw_lungs!(ctx, ...)` | Left/right upper and lower lobes, diaphragm domes | Respiratory: scale, diaphragm displacement, ``R_{z,low}`` |
 | 4 | Heart Background | `draw_heart_background!(ctx, ...)` | Pericardium/outer heart envelope | Cardiac: ``k``; respiratory: ``y_{offset}`` |
-| 5 | Vessels | `draw_vessels!(ctx, ...)` | Aorta, pulmonary trunk + branches, superior vena cava | Static (no motion) |
+| 5 | Vessels | `draw_vessels!(ctx, ...)` | Aorta, pulmonary trunk + branches, superior vena cava | Respiratory: ``y_{offset}`` |
 | 6 | Heart Chambers | `draw_heart_chambers!(ctx, ...)` | LV/RV/LA/RA myocardium and blood cavities (20 components) | Cardiac: chamber scales, dynamic separation |
 | 7 | Ribs | `draw_ribs!(ctx, ...)` | Rib cage with curvature | Respiratory: body scales |
 | 8 | Stomach | `draw_stomach!(ctx, ...)` | Body and pyloric antrum | Respiratory: diaphragm displacement, visceral scaling |
-| 9 | Liver | `draw_liver!(ctx, ...)` | Main lobe and right lobe | Respiratory: diaphragm displacement, visceral scaling |
+| 9 | Liver | `draw_liver!(ctx, ...)` | Main lobe and left lobe | Respiratory: diaphragm displacement, visceral scaling |
 
 **Phase 3: Bone Overlay (drawn last per frame)**
 
@@ -100,20 +108,20 @@ These structure do not deform with physiological motion.
 
 | Component | ``c_x`` | ``c_y`` | ``c_z`` | ``R_x`` | ``R_y`` | ``R_z`` | ``\epsilon`` | Intensity |
 |-----------|-------|-------|-------|-------|-------|-------|------------|-----------|
-| L Arm (Up) | -0.68 | 0.165 | 0.62 | 0.18 | 0.18 | 0.28 | (2.5, 2.5, 2.5) | Body |
-| L Arm (Mid)| -0.88 | 0.165 | 0.50 | 0.17 | 0.17 | 0.26 | (2.5, 2.5, 2.5) | Body |
-| L Arm (Low)| -1.05 | 0.165 | 0.38 | 0.16 | 0.16 | 0.24 | (2.5, 2.5, 2.5) | Body |
-| R Arm (Up) | 0.68 | 0.165 | 0.62 | 0.18 | 0.18 | 0.28 | (2.5, 2.5, 2.5) | Body |
-| R Arm (Mid)| 0.88 | 0.165 | 0.50 | 0.17 | 0.17 | 0.26 | (2.5, 2.5, 2.5) | Body |
-| R Arm (Low)| 1.05 | 0.165 | 0.38 | 0.16 | 0.16 | 0.24 | (2.5, 2.5, 2.5) | Body |
+| R Arm (Up) | -0.68 | 0.165 | 0.62 | 0.18 | 0.18 | 0.28 | (2.5, 2.5, 2.5) | Body |
+| R Arm (Mid)| -0.88 | 0.165 | 0.50 | 0.17 | 0.17 | 0.26 | (2.5, 2.5, 2.5) | Body |
+| R Arm (Low)| -1.05 | 0.165 | 0.38 | 0.16 | 0.16 | 0.24 | (2.5, 2.5, 2.5) | Body |
+| L Arm (Up) | 0.68 | 0.165 | 0.62 | 0.18 | 0.18 | 0.28 | (2.5, 2.5, 2.5) | Body |
+| L Arm (Mid)| 0.88 | 0.165 | 0.50 | 0.17 | 0.17 | 0.26 | (2.5, 2.5, 2.5) | Body |
+| L Arm (Low)| 1.05 | 0.165 | 0.38 | 0.16 | 0.16 | 0.24 | (2.5, 2.5, 2.5) | Body |
 
 ## 5. Dynamic Motion Model
 
 ### Respiratory Parameters
 
-Given respiratory signal ``S_{resp}`` (Liters), default range [1.2, 6.0].
+Given respiratory signal ``S_{resp}`` (Liters), allowed range [1.2, 6.0].
 
-The heart takes space from the lung shapes. When the chambers hold ``\Delta V_{blood}`` more blood than on average (see [Heart](@ref "6. Heart")), the lung shapes grow by the same volume, so the visible lung volume follows ``S_{resp}`` during the heartbeat. As a consequence, the diaphragm and the chest wall move slightly with the heartbeat.
+The heart takes space from the lung shapes. When the chambers hold ``\Delta V_{blood}`` more blood than in the static phantom (see [Heart](@ref "6. Heart")), the lung shapes grow by the same volume, so the visible lung volume follows ``S_{resp}`` during the heartbeat. As a consequence, the diaphragm and the chest wall move slightly with the heartbeat.
 
 Normalized volume of the lung shapes ``\hat{r}``:
 ```math
@@ -170,18 +178,18 @@ R_{z,low} &= 0.480 S_{lower\_rz}
 
 | Component | ``c_x`` | ``c_y`` | ``c_z`` | ``R_x`` | ``R_y`` | ``R_z`` | ``\epsilon`` | Intensity |
 |-----------|-------|-------|-------|-------|-------|-------|------------|-----------|
-| L Upper | ``-(x_{off}-0.1)`` | ``-y_{offset}`` | ``-0.1 - 0.5 \Delta z_{dia}`` | ``R_{top}`` | ``R_{low}`` | 0.70 | (2, 2, 1.2) | Lung |
-| L Lower | ``-x_{off}`` | ``-y_{offset}`` | ``-0.17 + 0.5 \Delta z_{dia}`` | ``R_{low}`` | ``R_{low}`` | ``R_{z,low}`` | (2, 2, 2.5) | Lung |
-| R Upper | ``x_{off} - 0.1`` | ``-y_{offset}`` | ``-0.1 - 0.5 \Delta z_{dia}`` | ``R_{top}`` | ``R_{low}`` | 0.70 | (2, 2, 1.2) | Lung |
-| R Lower | ``x_{off}`` | ``-y_{offset}`` | ``-0.17 + 0.5 \Delta z_{dia}`` | ``R_{low}`` | ``R_{low}`` | ``R_{z,low}`` | (2, 2, 2.5) | Lung |
-| L Diaphragm | ``-x_{off}`` | ``-y_{offset}`` | ``-0.50 + \Delta z_{dia}`` | ``R_{low}`` | ``R_{low}`` | 0.40 | (2.5, 2.5, 1.5) | Body |
-| R Diaphragm | ``x_{off}`` | ``-y_{offset}`` | ``-0.50 + \Delta z_{dia}`` | ``R_{low}`` | ``R_{low}`` | 0.40 | (2.5, 2.5, 1.5) | Body |
+| R Upper | ``-(x_{off}-0.1)`` | ``-y_{offset}`` | ``-0.1 - 0.5 \Delta z_{dia}`` | ``R_{top}`` | ``R_{low}`` | 0.70 | (2, 2, 1.2) | Lung |
+| R Lower | ``-x_{off}`` | ``-y_{offset}`` | ``-0.17 + 0.5 \Delta z_{dia}`` | ``R_{low}`` | ``R_{low}`` | ``R_{z,low}`` | (2, 2, 2.5) | Lung |
+| L Upper | ``x_{off} - 0.1`` | ``-y_{offset}`` | ``-0.1 - 0.5 \Delta z_{dia}`` | ``R_{top}`` | ``R_{low}`` | 0.70 | (2, 2, 1.2) | Lung |
+| L Lower | ``x_{off}`` | ``-y_{offset}`` | ``-0.17 + 0.5 \Delta z_{dia}`` | ``R_{low}`` | ``R_{low}`` | ``R_{z,low}`` | (2, 2, 2.5) | Lung |
+| R Diaphragm | ``-x_{off}`` | ``-y_{offset}`` | ``-0.50 + \Delta z_{dia}`` | ``R_{low}`` | ``R_{low}`` | 0.40 | (2.5, 2.5, 1.5) | Body |
+| L Diaphragm | ``x_{off}`` | ``-y_{offset}`` | ``-0.50 + \Delta z_{dia}`` | ``R_{low}`` | ``R_{low}`` | 0.40 | (2.5, 2.5, 1.5) | Body |
 
 ## 6. Heart
 
 ### Motion Parameters
 
-The chamber scale ``s_i = (V_i(t) / \bar{V}_i)^{1/3}`` relates the volume of chamber ``i`` to its mean over the signal.
+The chamber scale ``s_i = (V_i(t) / \bar{V}_i)^{1/3}`` relates the volume of chamber ``i`` to its reference volume ``\bar{V} = (77.4, 88.5, 39.3, 39.4)`` mL for LV, RV, LA, RA. The static phantom has the reference volumes. The allowed ranges are 30-250 mL for the ventricles and 10-100 mL for the atria.
 
 The myocardium and the tissue around it keep their volumes, so the walls get thicker when a chamber contracts. The wall scale ``w_i`` depends on the share ``\varphi_i`` of the cavity in the volume enclosed by the wall, and the scale ``k`` of the heart background depends on the total change of the blood volume:
 ```math
@@ -191,9 +199,9 @@ w_i &= \left(1 + \varphi_i (s_i^3 - 1)\right)^{1/3}, \quad \varphi = (0.51, 0.60
 k &= \left(1 + \Delta V_{blood} / 0.567\right)^{1/3}
 \end{aligned}
 ```
-The volumes are those of the drawn shapes at the mean chamber volumes. The fractions ``\varphi_i`` are tuned to keep the visible volume of the myocardium constant although the shapes overlap.
+The reference volumes are those of the drawn shapes at a scale of 1. The fractions ``\varphi_i`` are tuned to keep the visible volume of the myocardium constant although the shapes overlap.
 
-The heart background is a superellipsoid at ``(0.01, -y_{offset}, 0.24)`` with radii ``k \cdot (0.33885, 0.27108, 0.3993)`` and exponents ``(2.2, 2.2, 2.2)``.
+The heart background is a superellipsoid at ``(-0.01, -y_{offset}, 0.24)`` with radii ``k \cdot (0.33885, 0.27108, 0.3993)`` and exponents ``(2.2, 2.2, 2.2)``.
 
 
 Corrected cavity scales:
@@ -240,32 +248,32 @@ s_{LV,c} = 1.10 s_{LV},\quad s_{RV,c} = 1.06 s_{RV},\quad s_{LA,c} = 0.95 s_{LA}
 
 | Component | Type | ``c_x`` | ``c_y`` | ``c_z`` | ``R_x`` | ``R_y`` | ``R_z`` | ``\epsilon`` | Intensity |
 |-----------|------|-------|-------|-------|-------|-------|-------|-----------|-----------|
-| LV outer myocardium (base) | Ellipsoid | ``-0.06-dx_{LV}`` | ``0.02-y_{offset}`` | ``-0.1+z_{off}`` | ``0.1595 w_{LV}`` | ``0.2145 w_{LV}`` | ``0.242 w_{LV}`` | ``(2,2,2)`` | heart |
-| RV outer myocardium (base) | Ellipsoid | ``0.14+dx_{RV}`` | ``0.0-y_{offset}`` | ``-0.1+z_{off}`` | ``0.1595 w_{RV}`` | ``0.2145 w_{RV}`` | ``0.242 w_{RV}`` | ``(2,2,2)`` | heart |
-| LV outer myocardium (mid) | Superellipsoid | ``-0.06-dx_{LV}`` | ``0.02-y_{offset}`` | ``0.0+z_{off}`` | ``0.1485 w_{LV}`` | ``0.2035 w_{LV}`` | ``0.1782 w_{LV}`` | ``(2.5,2.5,2.5)`` | heart |
-| RV outer myocardium (mid) | Superellipsoid | ``0.14+dx_{RV}`` | ``0.0-y_{offset}`` | ``0.0+z_{off}`` | ``0.1485 w_{RV}`` | ``0.2035 w_{RV}`` | ``0.1782 w_{RV}`` | ``(2.5,2.5,2.5)`` | heart |
-| LV myocardium (base) | Superellipsoid | ``-0.063-dx_{LV}`` | ``0.02-y_{offset}`` | ``(0.0+z_{off})-z_{sep,L}`` | ``0.251 w_{LV}`` | ``0.251 w_{LV}`` | ``(0.209 w_{LV})\,\text{myocardium\_bottom\_z\_scale}`` | ``(2,2,2)`` | heart |
-| LV myocardium (mid) | Superellipsoid | ``-0.063-dx_{LV}`` | ``0.02-y_{offset}`` | ``(0.08+z_{off})-z_{sep,L}`` | ``0.195 w_{LV}`` | ``0.195 w_{LV}`` | ``0.157 w_{LV}`` | ``(3,3,2)`` | heart |
-| LV cavity (base) | Superellipsoid | ``-0.06-dx_{LV}`` | ``0.02-y_{offset}`` | ``(-0.1+z_{off})-z_{sep,L}`` | ``(0.112125 s_{LV,c}+\text{lv\_rad\_offset})\,\text{lv\_c\_base\_factor}`` | ``(0.160875 s_{LV,c}+\text{lv\_rad\_offset})\,\text{lv\_c\_base\_factor}`` | ``(0.156 s_{LV,c})\,\text{lv\_c\_base\_factor}`` | ``(2,2,2)`` | lv_blood |
-| LV cavity (mid A) | Superellipsoid | ``-0.06-dx_{LV}`` | ``0.02-y_{offset}`` | ``(0.0+z_{off})-z_{sep,L}`` | ``0.102375 s_{LV,c}+\text{lv\_rad\_offset}`` | ``0.151125 s_{LV,c}+\text{lv\_rad\_offset}`` | ``0.1404 s_{LV,c}`` | ``(2.5,2.5,2.5)`` | lv_blood |
-| LV cavity (mid B) | Superellipsoid | ``-0.06-dx_{LV}`` | ``0.02-y_{offset}`` | ``(0.0+z_{off})-z_{sep,L}`` | ``0.193288 s_{LV,c}`` | ``0.193288 s_{LV,c}`` | ``0.14366 s_{LV,c}`` | ``(2,2,2)`` | lv_blood |
-| LV cavity (apex) | Superellipsoid | ``-0.06-dx_{LV}`` | ``0.02-y_{offset}`` | ``(0.04+z_{off})-z_{sep,L}`` | ``0.151496 s_{LV,c}`` | ``0.151496 s_{LV,c}`` | ``0.094032 s_{LV,c}`` | ``(3,3,2)`` | lv_blood |
-| RV myocardium (base) | Superellipsoid | ``0.143+dx_{RV}`` | ``0.0-y_{offset}`` | ``(0.0+z_{off})-z_{sep,R}`` | ``0.209 w_{RV}`` | ``0.209 w_{RV}`` | ``(0.195 w_{RV})\,\text{myocardium\_bottom\_z\_scale}`` | ``(2,2,2)`` | heart |
-| RV myocardium (mid) | Superellipsoid | ``0.143+dx_{RV}`` | ``0.0-y_{offset}`` | ``(0.08+z_{off})-z_{sep,R}`` | ``0.167 w_{RV}`` | ``0.167 w_{RV}`` | ``0.136 w_{RV}`` | ``(3,3,2)`` | heart |
-| RV cavity (base) | Superellipsoid | ``0.14+dx_{RV}`` | ``0.0-y_{offset}`` | ``(-0.1+z_{off})-z_{sep,R}`` | ``(0.11822 s_{RV,c}+\text{rv\_rad\_offset})\,\text{rv\_c\_base\_factor}`` | ``(0.16962 s_{RV,c}+\text{rv\_rad\_offset})\,\text{rv\_c\_base\_factor}`` | ``(0.16448 s_{RV,c})\,\text{rv\_c\_base\_factor}`` | ``(2,2,2)`` | rv_blood |
-| RV cavity (mid A) | Superellipsoid | ``0.14+dx_{RV}`` | ``0.0-y_{offset}`` | ``(0.0+z_{off})-z_{sep,R}`` | ``0.10794 s_{RV,c}+\text{rv\_rad\_offset}`` | ``0.15934 s_{RV,c}+\text{rv\_rad\_offset}`` | ``0.148032 s_{RV,c}`` | ``(2.5,2.5,2.5)`` | rv_blood |
-| RV cavity (mid B) | Superellipsoid | ``0.14+dx_{RV}`` | ``0.0-y_{offset}`` | ``(0.0+z_{off})-z_{sep,R}`` | ``0.172112 s_{RV,c}`` | ``0.172112 s_{RV,c}`` | ``0.133248 s_{RV,c}`` | ``(2,2,2)`` | rv_blood |
-| RV cavity (apex) | Superellipsoid | ``0.14+dx_{RV}`` | ``0.0-y_{offset}`` | ``(0.04+z_{off})-z_{sep,R}`` | ``0.1388 s_{RV,c}`` | ``0.1388 s_{RV,c}`` | ``0.094384 s_{RV,c}`` | ``(3,3,2)`` | rv_blood |
-| LA myocardium | Superellipsoid | ``-0.101-dx_{LA}`` | ``-0.05-y_{offset}`` | ``(0.25+z_{off})+z_{sep,L}`` | ``0.15 w_{LA}`` | ``0.15 w_{LA}`` | ``0.188 w_{LA}`` | ``(2.2,2.2,2.2)`` | heart |
-| LA cavity | Superellipsoid | ``-0.101`` | ``-0.05-y_{offset}`` | ``(0.25+z_{off})+z_{sep,L}`` | ``0.134352 s_{LA,c}+\text{la\_rad\_offset}`` | ``0.134352 s_{LA,c}+\text{la\_rad\_offset}`` | ``0.16794 s_{LA,c}`` | ``(2.2,2.2,2.2)`` | la_blood |
-| RA myocardium | Superellipsoid | ``0.161+dx_{RA}`` | ``-0.07-y_{offset}`` | ``(0.25+z_{off})+z_{sep,R}`` | ``0.15 w_{RA}`` | ``0.15 w_{RA}`` | ``0.188 w_{RA}`` | ``(2.2,2.2,2.2)`` | heart |
-| RA cavity | Superellipsoid | ``0.161`` | ``-0.07-y_{offset}`` | ``(0.25+z_{off})+z_{sep,R}`` | ``0.126468 s_{RA,c}+\text{ra\_rad\_offset}`` | ``0.126468 s_{RA,c}+\text{ra\_rad\_offset}`` | ``0.158085 s_{RA,c}`` | ``(2.2,2.2,2.2)`` | ra_blood |
+| LV outer myocardium (base) | Ellipsoid | ``0.06+dx_{LV}`` | ``0.02-y_{offset}`` | ``-0.1+z_{off}`` | ``0.1595 w_{LV}`` | ``0.2145 w_{LV}`` | ``0.242 w_{LV}`` | ``(2,2,2)`` | heart |
+| RV outer myocardium (base) | Ellipsoid | ``-0.14-dx_{RV}`` | ``0.0-y_{offset}`` | ``-0.1+z_{off}`` | ``0.1595 w_{RV}`` | ``0.2145 w_{RV}`` | ``0.242 w_{RV}`` | ``(2,2,2)`` | heart |
+| LV outer myocardium (mid) | Superellipsoid | ``0.06+dx_{LV}`` | ``0.02-y_{offset}`` | ``0.0+z_{off}`` | ``0.1485 w_{LV}`` | ``0.2035 w_{LV}`` | ``0.1782 w_{LV}`` | ``(2.5,2.5,2.5)`` | heart |
+| RV outer myocardium (mid) | Superellipsoid | ``-0.14-dx_{RV}`` | ``0.0-y_{offset}`` | ``0.0+z_{off}`` | ``0.1485 w_{RV}`` | ``0.2035 w_{RV}`` | ``0.1782 w_{RV}`` | ``(2.5,2.5,2.5)`` | heart |
+| LV myocardium (base) | Superellipsoid | ``0.063+dx_{LV}`` | ``0.02-y_{offset}`` | ``(0.0+z_{off})-z_{sep,L}`` | ``0.251 w_{LV}`` | ``0.251 w_{LV}`` | ``(0.209 w_{LV})\,\text{myocardium\_bottom\_z\_scale}`` | ``(2,2,2)`` | heart |
+| LV myocardium (mid) | Superellipsoid | ``0.063+dx_{LV}`` | ``0.02-y_{offset}`` | ``(0.08+z_{off})-z_{sep,L}`` | ``0.195 w_{LV}`` | ``0.195 w_{LV}`` | ``0.157 w_{LV}`` | ``(3,3,2)`` | heart |
+| LV cavity (base) | Superellipsoid | ``0.06+dx_{LV}`` | ``0.02-y_{offset}`` | ``(-0.1+z_{off})-z_{sep,L}`` | ``(0.112125 s_{LV,c}+\text{lv\_rad\_offset})\,\text{lv\_c\_base\_factor}`` | ``(0.160875 s_{LV,c}+\text{lv\_rad\_offset})\,\text{lv\_c\_base\_factor}`` | ``(0.156 s_{LV,c})\,\text{lv\_c\_base\_factor}`` | ``(2,2,2)`` | lv_blood |
+| LV cavity (mid A) | Superellipsoid | ``0.06+dx_{LV}`` | ``0.02-y_{offset}`` | ``(0.0+z_{off})-z_{sep,L}`` | ``0.102375 s_{LV,c}+\text{lv\_rad\_offset}`` | ``0.151125 s_{LV,c}+\text{lv\_rad\_offset}`` | ``0.1404 s_{LV,c}`` | ``(2.5,2.5,2.5)`` | lv_blood |
+| LV cavity (mid B) | Superellipsoid | ``0.06+dx_{LV}`` | ``0.02-y_{offset}`` | ``(0.0+z_{off})-z_{sep,L}`` | ``0.193288 s_{LV,c}`` | ``0.193288 s_{LV,c}`` | ``0.14366 s_{LV,c}`` | ``(2,2,2)`` | lv_blood |
+| LV cavity (apex) | Superellipsoid | ``0.06+dx_{LV}`` | ``0.02-y_{offset}`` | ``(0.04+z_{off})-z_{sep,L}`` | ``0.151496 s_{LV,c}`` | ``0.151496 s_{LV,c}`` | ``0.094032 s_{LV,c}`` | ``(3,3,2)`` | lv_blood |
+| RV myocardium (base) | Superellipsoid | ``-0.143-dx_{RV}`` | ``0.0-y_{offset}`` | ``(0.0+z_{off})-z_{sep,R}`` | ``0.209 w_{RV}`` | ``0.209 w_{RV}`` | ``(0.195 w_{RV})\,\text{myocardium\_bottom\_z\_scale}`` | ``(2,2,2)`` | heart |
+| RV myocardium (mid) | Superellipsoid | ``-0.143-dx_{RV}`` | ``0.0-y_{offset}`` | ``(0.08+z_{off})-z_{sep,R}`` | ``0.167 w_{RV}`` | ``0.167 w_{RV}`` | ``0.136 w_{RV}`` | ``(3,3,2)`` | heart |
+| RV cavity (base) | Superellipsoid | ``-0.14-dx_{RV}`` | ``0.0-y_{offset}`` | ``(-0.1+z_{off})-z_{sep,R}`` | ``(0.11822 s_{RV,c}+\text{rv\_rad\_offset})\,\text{rv\_c\_base\_factor}`` | ``(0.16962 s_{RV,c}+\text{rv\_rad\_offset})\,\text{rv\_c\_base\_factor}`` | ``(0.16448 s_{RV,c})\,\text{rv\_c\_base\_factor}`` | ``(2,2,2)`` | rv_blood |
+| RV cavity (mid A) | Superellipsoid | ``-0.14-dx_{RV}`` | ``0.0-y_{offset}`` | ``(0.0+z_{off})-z_{sep,R}`` | ``0.10794 s_{RV,c}+\text{rv\_rad\_offset}`` | ``0.15934 s_{RV,c}+\text{rv\_rad\_offset}`` | ``0.148032 s_{RV,c}`` | ``(2.5,2.5,2.5)`` | rv_blood |
+| RV cavity (mid B) | Superellipsoid | ``-0.14-dx_{RV}`` | ``0.0-y_{offset}`` | ``(0.0+z_{off})-z_{sep,R}`` | ``0.172112 s_{RV,c}`` | ``0.172112 s_{RV,c}`` | ``0.133248 s_{RV,c}`` | ``(2,2,2)`` | rv_blood |
+| RV cavity (apex) | Superellipsoid | ``-0.14-dx_{RV}`` | ``0.0-y_{offset}`` | ``(0.04+z_{off})-z_{sep,R}`` | ``0.1388 s_{RV,c}`` | ``0.1388 s_{RV,c}`` | ``0.094384 s_{RV,c}`` | ``(3,3,2)`` | rv_blood |
+| LA myocardium | Superellipsoid | ``0.101+dx_{LA}`` | ``-0.05-y_{offset}`` | ``(0.25+z_{off})+z_{sep,L}`` | ``0.15 w_{LA}`` | ``0.15 w_{LA}`` | ``0.188 w_{LA}`` | ``(2.2,2.2,2.2)`` | heart |
+| LA cavity | Superellipsoid | ``0.101`` | ``-0.05-y_{offset}`` | ``(0.25+z_{off})+z_{sep,L}`` | ``0.134352 s_{LA,c}+\text{la\_rad\_offset}`` | ``0.134352 s_{LA,c}+\text{la\_rad\_offset}`` | ``0.16794 s_{LA,c}`` | ``(2.2,2.2,2.2)`` | la_blood |
+| RA myocardium | Superellipsoid | ``-0.161-dx_{RA}`` | ``-0.07-y_{offset}`` | ``(0.25+z_{off})+z_{sep,R}`` | ``0.15 w_{RA}`` | ``0.15 w_{RA}`` | ``0.188 w_{RA}`` | ``(2.2,2.2,2.2)`` | heart |
+| RA cavity | Superellipsoid | ``-0.161`` | ``-0.07-y_{offset}`` | ``(0.25+z_{off})+z_{sep,R}`` | ``0.126468 s_{RA,c}+\text{ra\_rad\_offset}`` | ``0.126468 s_{RA,c}+\text{ra\_rad\_offset}`` | ``0.158085 s_{RA,c}`` | ``(2.2,2.2,2.2)`` | ra_blood |
 
 ## 7. Abdominal Organs
 
 ### Liver
 
-The liver is positioned in the left upper abdomen and moves with diaphragm motion. It consists of two lobes with respiratory-dependent positioning.
+The liver is positioned in the right upper abdomen and moves with diaphragm motion. It consists of two lobes with respiratory-dependent positioning.
 
 **Constants:**
 - Moves with: ``\Delta z_{dia}`` (diaphragm vertical displacement)
@@ -274,11 +282,11 @@ The liver is positioned in the left upper abdomen and moves with diaphragm motio
 | Component | ``c_x`` | ``c_y`` | ``c_z`` | ``R_x`` | ``R_y`` | ``R_z`` | ``\epsilon`` | Intensity |
 |-----------|-------|-------|-------|-------|-------|-------|------------|-----------|
 | Main Lobe | -0.3 | ``-0.15 - y_{offset}`` | ``-0.55 + \Delta z_{dia}`` | ``0.385 \cdot xy_{scale}`` | ``0.33 \cdot xy_{scale}`` | 0.3 | (2.5, 2.5, 2.5) | Liver |
-| Right Lobe | -0.05 | ``-0.12 - y_{offset}`` | ``-0.5 + \Delta z_{dia}`` | ``0.35 \cdot xy_{scale}`` | ``0.275 \cdot xy_{scale}`` | 0.25 | (1.5, 2.5, 2.5) | Liver |
+| Left Lobe | -0.05 | ``-0.12 - y_{offset}`` | ``-0.5 + \Delta z_{dia}`` | ``0.35 \cdot xy_{scale}`` | ``0.275 \cdot xy_{scale}`` | 0.25 | (1.5, 2.5, 2.5) | Liver |
 
 ### Stomach
 
-The stomach is positioned in the right upper abdomen and moves with diaphragm motion. It consists of the body and pyloric antrum.
+The stomach is positioned in the left upper abdomen and moves with diaphragm motion. It consists of the body and pyloric antrum.
 
 | Component | ``c_x`` | ``c_y`` | ``c_z`` | ``R_x`` | ``R_y`` | ``R_z`` | ``\epsilon`` | Intensity |
 |-----------|-------|-------|-------|-------|-------|-------|------------|-----------|
@@ -287,7 +295,7 @@ The stomach is positioned in the right upper abdomen and moves with diaphragm mo
 
 ## 8. Major Vessels
 
-Major blood vessels are modeled as curved tubular structures using superellipsoids positioned along parameterized centerlines. All vessel structures use static positioning (no cardiac or respiratory motion).
+Major blood vessels are modeled as curved tubular structures using superellipsoids positioned along parameterized centerlines. The vessels move forward and back with the chest (``y_{offset}``), and their shapes do not change.
 
 ### Vessel Centerline Functions
 
@@ -296,7 +304,7 @@ Vessels follow 3D curved paths defined by sinusoidal functions to simulate anato
 **Aorta (Ascending):**
 ```math
 \begin{aligned}
-x_{aorta}(z) &= -0.08 + 0.03 \sin(\pi (z - 0.2)) \\
+x_{aorta}(z) &= 0.08 - 0.03 \sin(\pi (z - 0.2)) \\
 y_{aorta}(z) &= -0.05 + 0.035 \sin(0.7\pi (z - 0.2) + 0.4)
 \end{aligned}
 ```
@@ -304,7 +312,7 @@ y_{aorta}(z) &= -0.05 + 0.035 \sin(0.7\pi (z - 0.2) + 0.4)
 **Pulmonary Trunk:**
 ```math
 \begin{aligned}
-x_{pulm}(z) &= -0.05 + 0.02 \sin(\pi (z - 0.22) + 0.2) \\
+x_{pulm}(z) &= 0.05 - 0.02 \sin(\pi (z - 0.22) + 0.2) \\
 y_{pulm}(z) &= -0.05 + 0.03 \sin(0.9\pi (z - 0.22) - 0.3)
 \end{aligned}
 ```
@@ -312,7 +320,7 @@ y_{pulm}(z) &= -0.05 + 0.03 \sin(0.9\pi (z - 0.22) - 0.3)
 **Superior Vena Cava:**
 ```math
 \begin{aligned}
-x_{svc}(z) &= 0.1 + 0.05 \sin(0.8\pi (z - 0.3)) \\
+x_{svc}(z) &= -0.1 - 0.05 \sin(0.8\pi (z - 0.3)) \\
 y_{svc}(z) &= -0.05 + 0.03 \sin(0.6\pi (z - 0.3) + 0.2)
 \end{aligned}
 ```
@@ -346,33 +354,33 @@ The pulmonary circulation consists of a main trunk that bifurcates into left and
 
 **Left Pulmonary Branch:**
 
-The left branch follows a curved arc trajectory (rising then leveling to horizontal) extending from the bifurcation at ``(x, y, z) = (-0.05, -0.05, 0.48 + z_{offset})`` to the left lung at ``(-0.31, -0.01, 0.59 + z_{offset})``.
+The left branch follows a curved arc trajectory (rising then leveling to horizontal) extending from the bifurcation at ``(x, y, z) = (0.05, -0.05, 0.48 + z_{offset})`` to the left lung at ``(0.31, -0.01, 0.59 + z_{offset})``.
 
 | Segment | ``z`` (rel) | ``c_x`` | ``c_y`` | ``R_{xy}`` | ``R_z`` |
 |---------|-----------|-------|-------|----------|-------|
-| 1 | 0.48 | -0.05 | ``-0.05 - y_{offset}`` | 0.045 | 0.06 |
-| 2 | 0.53 | -0.09 | ``-0.04 - y_{offset}`` | 0.043 | 0.06 |
-| 3 | 0.57 | -0.14 | ``-0.035 - y_{offset}`` | 0.041 | 0.06 |
-| 4 | 0.60 | -0.19 | ``-0.03 - y_{offset}`` | 0.039 | 0.06 |
-| 5 | 0.61 | -0.23 | ``-0.025 - y_{offset}`` | 0.037 | 0.06 |
-| 6 | 0.61 | -0.26 | ``-0.02 - y_{offset}`` | 0.035 | 0.06 |
-| 7 | 0.60 | -0.29 | ``-0.015 - y_{offset}`` | 0.033 | 0.06 |
-| 8 | 0.59 | -0.31 | ``-0.01 - y_{offset}`` | 0.031 | 0.06 |
+| 1 | 0.48 | 0.05 | ``-0.05 - y_{offset}`` | 0.045 | 0.06 |
+| 2 | 0.53 | 0.09 | ``-0.04 - y_{offset}`` | 0.043 | 0.06 |
+| 3 | 0.57 | 0.14 | ``-0.035 - y_{offset}`` | 0.041 | 0.06 |
+| 4 | 0.60 | 0.19 | ``-0.03 - y_{offset}`` | 0.039 | 0.06 |
+| 5 | 0.61 | 0.23 | ``-0.025 - y_{offset}`` | 0.037 | 0.06 |
+| 6 | 0.61 | 0.26 | ``-0.02 - y_{offset}`` | 0.035 | 0.06 |
+| 7 | 0.60 | 0.29 | ``-0.015 - y_{offset}`` | 0.033 | 0.06 |
+| 8 | 0.59 | 0.31 | ``-0.01 - y_{offset}`` | 0.031 | 0.06 |
 
 **Right Pulmonary Branch:**
 
-The right branch mirrors the left branch trajectory, extending from ``(0.0, -0.05, 0.48 + z_{offset})`` to the right lung at ``(0.26, -0.01, 0.59 + z_{offset})``.
+The right branch mirrors the left branch trajectory, extending from ``(0.0, -0.05, 0.48 + z_{offset})`` to the right lung at ``(-0.26, -0.01, 0.59 + z_{offset})``.
 
 | Segment | ``z`` (rel) | ``c_x`` | ``c_y`` | ``R_{xy}`` | ``R_z`` |
 |---------|-----------|-------|-------|----------|-------|
 | 1 | 0.48 | 0.00 | ``-0.05 - y_{offset}`` | 0.045 | 0.06 |
-| 2 | 0.53 | 0.04 | ``-0.04 - y_{offset}`` | 0.043 | 0.06 |
-| 3 | 0.57 | 0.09 | ``-0.035 - y_{offset}`` | 0.041 | 0.06 |
-| 4 | 0.60 | 0.14 | ``-0.03 - y_{offset}`` | 0.039 | 0.06 |
-| 5 | 0.61 | 0.18 | ``-0.025 - y_{offset}`` | 0.037 | 0.06 |
-| 6 | 0.61 | 0.21 | ``-0.02 - y_{offset}`` | 0.035 | 0.06 |
-| 7 | 0.60 | 0.24 | ``-0.015 - y_{offset}`` | 0.033 | 0.06 |
-| 8 | 0.59 | 0.26 | ``-0.01 - y_{offset}`` | 0.031 | 0.06 |
+| 2 | 0.53 | -0.04 | ``-0.04 - y_{offset}`` | 0.043 | 0.06 |
+| 3 | 0.57 | -0.09 | ``-0.035 - y_{offset}`` | 0.041 | 0.06 |
+| 4 | 0.60 | -0.14 | ``-0.03 - y_{offset}`` | 0.039 | 0.06 |
+| 5 | 0.61 | -0.18 | ``-0.025 - y_{offset}`` | 0.037 | 0.06 |
+| 6 | 0.61 | -0.21 | ``-0.02 - y_{offset}`` | 0.035 | 0.06 |
+| 7 | 0.60 | -0.24 | ``-0.015 - y_{offset}`` | 0.033 | 0.06 |
+| 8 | 0.59 | -0.26 | ``-0.01 - y_{offset}`` | 0.031 | 0.06 |
 
 All pulmonary branch segments use ``\epsilon = (2.5, 2.5, 2.5)``. The z-coordinates show an arc pattern: initially rising (0.48→0.61), then leveling and slightly descending (0.61→0.59), creating a curved trajectory that converges toward horizontal as the branches extend laterally to the lungs.
 
@@ -412,19 +420,16 @@ W(t) = \sin(\theta(t)) + A_{asym} \sin(2\theta(t))
 &S_{raw}(t) = W(t) \cdot M(t)
 \end{aligned}
 ```
-4. **Normalization:**
+4. **Conversion to Liters**, where ``W_{max}`` is the largest value of ``W`` over all phases:
 ```math
-\begin{aligned}
-S_{norm} &= \frac{S_{raw}(t) - \min(S_{raw})}{\max(S_{raw}) - \min(S_{raw})} \\
-S_{resp}(t) &= physiology.minL .+ (physiology.maxL - physiology.minL) .* S_{norm}
-\end{aligned}
+S_{resp}(t) = \frac{V_{min} + V_{max}}{2} + \frac{V_{max} - V_{min}}{2} \cdot \frac{S_{raw}(t)}{W_{max} (1 + |A_{am}|)}
 ```
 
-where `physiology` refers to the respiratory signal generation parameters defined, defaulting to `minL = 1.2` and `maxL = 6.0` Liters. For more details, see [API Reference](../api.md).
+where ``V_{min}`` and ``V_{max}`` are the parameters `min_volume` (2.4 L by default) and `max_volume` (3.0 L by default) of `RespiratoryPhysiology`. Only the deepest breaths reach these volumes. For more details, see [API Reference](../api.md).
 
 ### Cardiac Signals
 
-The function `generate_cardiac_signals(duration, fs, HR; physiology=CardiacPhysiology())` generates chamber-volume time series for LV, RV, LA, and RA (mL).
+The function `generate_cardiac_signals(duration, fs; heart_rate = HR, physiology=CardiacPhysiology())` generates chamber-volume time series for LV, RV, LA, and RA (mL).
 
 Given sampling frequency ``f_s`` and duration ``D``, the time axis is:
 ```math
@@ -440,9 +445,9 @@ f_{HR} = HR/60, \qquad T = 1/f_{HR}
 
 To model mild beat-to-beat variability, the implementation uses a warped time variable:
 ```math
-t_{var}(t) = t + A_{HR}\sin(2\pi f_{HR,var} t)
+t_{var}(t) = t - \frac{A_{HR}}{2\pi f_{HR,var}} (\cos(2\pi f_{HR,var} t) - 1)
 ```
-where ``A_{HR} = physiology.hr\_var\_amp`` and ``f_{HR,var} = physiology.hr\_var\_freq``.
+where ``A_{HR} = physiology.hr\_var\_amp`` and ``f_{HR,var} = physiology.hr\_var\_freq``. The heart rate at time ``t`` is ``f_{HR} (1 + A_{HR} \sin(2\pi f_{HR,var} t))``.
 
 Phase is then:
 ```math

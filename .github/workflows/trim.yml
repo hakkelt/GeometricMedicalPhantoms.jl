@@ -1,0 +1,38 @@
+name: Trim check
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  # Skip intermediate builds: always.
+  # Cancel intermediate builds: only if it is a pull request build.
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ startsWith(github.ref, 'refs/pull/') }}
+
+jobs:
+  trim:
+    name: App and library with --trim=safe
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      actions: write
+      contents: read
+    env:
+      JULIA_CPU_TARGET: native
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1'
+      - uses: julia-actions/cache@v3
+      - name: Install dependencies
+        env:
+          # The check compiles the packages that it needs.
+          JULIA_PKG_PRECOMPILE_AUTO: 0
+        run: julia --project=test/trim -e 'using Pkg; Pkg.instantiate()'
+      - name: Check trimming
+        run: julia --project=test/trim test/trim/check_trim.jl

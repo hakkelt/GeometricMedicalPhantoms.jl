@@ -13,8 +13,8 @@ MR properties of one tissue. The package has no default values, because relaxati
 the field strength.
 
 # Keywords
-- `ρ::Real`: Proton density (relative, non-negative). Tissues with `ρ = 0` produce no spins.
-- `T1::Real`, `T2::Real`, `T2s::Real`: Relaxation times in seconds
+- `ρ::Real`: Proton density (relative, non-negative). [`koma_phantom`](@ref) leaves out the spins of tissues with `ρ = 0`.
+- `T1::Real`, `T2::Real`, `T2s::Real`: Relaxation times in seconds, positive
 - `shift_ppm::Real`: Chemical shift relative to water in ppm (about -3.5 for fat)
 
 # Example
@@ -89,7 +89,14 @@ Base.@kwdef struct TubesTissueProperties <: AbstractTissueProperties
     outer_cylinder::TissueProperties
     tube_wall::TissueProperties
     tube_fillings::Vector{TissueProperties}
+    TubesTissueProperties(outer_cylinder, tube_wall, tube_fillings) = new(outer_cylinder, tube_wall, collect(tube_fillings))
 end
+
+# The default methods compare the vector by identity.
+Base.:(==)(a::TubesTissueProperties, b::TubesTissueProperties) =
+    a.outer_cylinder == b.outer_cylinder && a.tube_wall == b.tube_wall && a.tube_fillings == b.tube_fillings
+Base.hash(props::TubesTissueProperties, h::UInt) =
+    hash(props.tube_fillings, hash(props.tube_wall, hash(props.outer_cylinder, hash(:TubesTissueProperties, h))))
 
 tissue_names(::Type{P}) where {P <: AbstractTissueProperties} = collect(Symbol, fieldnames(P))
 tissue_names(props::AbstractTissueProperties) = tissue_names(typeof(props))

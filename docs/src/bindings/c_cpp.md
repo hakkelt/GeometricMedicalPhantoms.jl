@@ -112,8 +112,10 @@ All phantom and signal functions return `int`:
 | Code | Meaning |
 |---|---|
 | `0` | Success |
-| `-1` | General error (exception inside Julia) |
+| `-1` | Other error, such as an invalid argument |
 | `-2` | Invalid `axis` value |
+
+`gmp_last_error()` returns a message that describes the last error, for example `the respiratory signal must be the lung volume in liters, between 1.2 and 6.0 L`.
 
 ## Complete C example
 
@@ -134,7 +136,7 @@ int main(void)
     gmp_shepp_logan_ct_default(&ti);
 
     int ret = gmp_create_shepp_logan_phantom_3d(nx, ny, nz, &ti, phantom);
-    if (ret != 0) { fprintf(stderr, "error %d\n", ret); return 1; }
+    if (ret != 0) { fprintf(stderr, "error: %s\n", gmp_last_error()); return 1; }
 
     printf("Centre voxel: %f\n", (double)phantom[nx/2 + nx*(ny/2 + ny*(nz/2))]);
     free(phantom);
@@ -151,7 +153,7 @@ int main(void)
     phys.rr_var_amp = 0.05;   /* increase rate variability */
 
     ret = gmp_generate_respiratory_signal(duration, fs, rr, &phys, t, sig, n);
-    if (ret != 0) { fprintf(stderr, "signal error %d\n", ret); return 1; }
+    if (ret != 0) { fprintf(stderr, "signal error: %s\n", gmp_last_error()); return 1; }
 
     printf("Signal range: [%.3f, %.3f] L\n",
            sig[0], sig[n - 1]);   /* first and last sample */
@@ -173,14 +175,14 @@ int main(void)
     free(full_sig); free(full_t);
 
     float *torso = malloc((size_t)nx2 * ny2 * nz2 * nframes * sizeof(float));
-    GmpTissueIntensities tti;
-    gmp_tissue_intensities_default(&tti);
+    GmpTorsoIntensities tti;
+    gmp_torso_intensities_default(&tti);
 
     ret = gmp_create_torso_phantom_3d(
         nx2, ny2, nz2, nframes,
         resp, NULL, NULL, NULL, NULL,   /* resp only, no cardiac */
         &tti, torso);
-    if (ret != 0) { fprintf(stderr, "torso error %d\n", ret); return 1; }
+    if (ret != 0) { fprintf(stderr, "torso error: %s\n", gmp_last_error()); return 1; }
 
     printf("Torso 4-D: first voxel frame 0 = %f, frame 1 = %f\n",
            (double)torso[0],
@@ -197,8 +199,9 @@ The header is C++-compatible (`extern "C"` is applied automatically).  You can
 wrap the raw API in a convenient RAII class:
 
 ```cpp
-#include <vector>
 #include <stdexcept>
+#include <string>
+#include <vector>
 #include "geometric_medical_phantoms.h"
 
 class SheppLoganPhantom3D {
@@ -211,7 +214,7 @@ public:
         int ret = gmp_create_shepp_logan_phantom_3d(nx, ny, nz, &ti, data_.data());
         if (ret != 0)
             throw std::runtime_error("gmp_create_shepp_logan_phantom_3d failed: "
-                                     + std::to_string(ret));
+                                     + std::string(gmp_last_error()));
     }
 
     float operator()(int x, int y, int z) const {
@@ -241,8 +244,8 @@ GmpRespiratoryPhysiology phys;
 gmp_respiratory_physiology_default(&phys);
 
 /* Override: wider breathing range, faster modulation */
-phys.minL         = 2.0;
-phys.maxL         = 3.5;
+phys.min_volume   = 2.0;
+phys.max_volume   = 3.5;
 phys.amp_mod_freq = 0.1;
 
 double *t = ..., *sig = ...;
@@ -263,8 +266,8 @@ test (`lib/test/smoke_test.c`) as a reference.
 
 ```c
 typedef struct {
-    double minL;         // Minimum lung volume (L)          default: 2.4
-    double maxL;         // Maximum lung volume (L)          default: 3.0
+    double min_volume;   // Minimum lung volume (L)          default: 2.4
+    double max_volume;   // Maximum lung volume (L)          default: 3.0
     double asym_amp;     // Asymmetry harmonic amplitude     default: 0.2
     double amp_mod_amp;  // Amplitude modulation amplitude   default: 0.15
     double amp_mod_freq; // Amplitude modulation freq (Hz)   default: 0.05
@@ -322,7 +325,7 @@ typedef struct {
 
 ---
 
-#### `GmpTissueIntensities`
+#### `GmpTorsoIntensities`
 
 ```c
 typedef struct {
@@ -337,7 +340,7 @@ typedef struct {
     double rv_blood;      // RV blood pool       default: 0.99
     double la_blood;      // LA blood pool       default: 0.97
     double ra_blood;      // RA blood pool       default: 0.96
-} GmpTissueIntensities;
+} GmpTorsoIntensities;
 ```
 
 ---
@@ -346,10 +349,10 @@ typedef struct {
 
 ```c
 typedef struct {
-    double outer_radius;           // Outer cylinder radius (FOV fraction) default: 0.4
-    double outer_height;           // Outer cylinder height (FOV fraction) default: 0.8
+    double outer_radius;           // Outer cylinder radius (10 cm)        default: 0.4
+    double outer_height;           // Outer cylinder height (10 cm)        default: 0.8
     double tubes_height_fraction;  // Tube height / outer height            default: 0.9
-    double tube_wall_thickness;    // Wall thickness (FOV fraction)         default: 0.025
+    double tube_wall_thickness;    // Wall thickness (10 cm)                default: 0.02
     double gap_fraction;           // Gap between tubes (fraction)          default: 0.3
 } GmpTubesGeometry;
 ```
@@ -411,11 +414,12 @@ int         gmp_signal_length(double duration, double fs);
 |---|---|
 | `gmp_init()` | Starts the Julia runtime, which runs until the process ends. Optional if the library is used from a single thread. If it is used from several threads, `gmp_init()`, `gmp_set_num_threads()` or `gmp_set_max_threads()` has to be the first call, or later calls can block forever. |
 | `gmp_version()` | Returns a null-terminated string with the package version, e.g. `"2.0.0"`. |
+| `gmp_last_error()` | Returns a null-terminated string that describes the last error of a function that creates a phantom or a signal, or of `gmp_signal_length()`. It is empty if there was no error, and the next error overwrites it. |
 | `gmp_set_num_threads(n)` | Sets the number of threads, see below. Returns `0`, or `-1` if `n` is not available. |
 | `gmp_get_num_threads()` | Returns the number of threads. |
 | `gmp_set_max_threads(n)` | Starts Julia with `n` as the largest number of threads, see below. Returns `0`, or `-1` if `n` is invalid or Julia has already started with a different number. |
 | `gmp_get_max_threads()` | Returns the largest number of threads, or `0` if Julia has not started. |
-| `gmp_signal_length(duration, fs)` | Returns the number of samples of a signal: the time points `0, 1/fs, 2/fs, …` up to `duration - 1/fs`. Returns `-1` for invalid arguments. |
+| `gmp_signal_length(duration, fs)` | Returns the number of samples of a signal: the time points `0, 1/fs, 2/fs, …` below `duration`. Returns `-1` for invalid arguments. |
 
 #### Threads
 
@@ -453,7 +457,7 @@ Each function fills a caller-provided struct with default values.
 ```c
 void gmp_respiratory_physiology_default(GmpRespiratoryPhysiology *out);
 void gmp_cardiac_physiology_default    (GmpCardiacPhysiology     *out);
-void gmp_tissue_intensities_default    (GmpTissueIntensities     *out);
+void gmp_torso_intensities_default    (GmpTorsoIntensities     *out);
 void gmp_tubes_geometry_default        (GmpTubesGeometry         *out);
 void gmp_tubes_intensities_default     (GmpTubesIntensities      *out,
                                         double                   *fillings_out,
@@ -582,7 +586,7 @@ int gmp_create_torso_phantom_3d(
     const double             *cardiac_rv,    // length n_frames; NULL to omit
     const double             *cardiac_la,    // length n_frames; NULL to omit
     const double             *cardiac_ra,    // length n_frames; NULL to omit
-    const GmpTissueIntensities *tissue,      // NULL to use defaults
+    const GmpTorsoIntensities *ti,      // NULL to use defaults
     float                    *out);          // nx × ny × nz × n_frames floats
 
 int gmp_create_torso_phantom_2d(
@@ -595,7 +599,7 @@ int gmp_create_torso_phantom_2d(
     const double             *cardiac_rv,
     const double             *cardiac_la,
     const double             *cardiac_ra,
-    const GmpTissueIntensities *tissue,
+    const GmpTorsoIntensities *ti,
     float                    *out);          // nx × ny × n_frames floats
 ```
 
@@ -614,13 +618,13 @@ same parameters as the phantom functions, but take a mask instead of the intensi
 |---|---|---|
 | Shepp-Logan | `gmp_create_shepp_logan_mask_3d`, `gmp_create_shepp_logan_mask_2d` | `GmpSheppLoganMask` |
 | Tubes | `gmp_create_tubes_mask_3d`, `gmp_create_tubes_mask_2d` | `GmpTubesMask` |
-| Torso | `gmp_create_torso_mask_3d`, `gmp_create_torso_mask_2d` | `GmpTissueMask` |
+| Torso | `gmp_create_torso_mask_3d`, `gmp_create_torso_mask_2d` | `GmpTorsoMask` |
 
 The masks have the fields of the intensities with the type `bool`. Initialize them with `{0}` to select nothing.
 `GmpTubesMask` also needs `tube_fillings` and `n_tubes` of at least 1, even if no filling is selected:
 
 ```c
-GmpTissueMask lung = {0};
+GmpTorsoMask lung = {0};
 lung.lung = true;
 bool *lung_mask = malloc(nx * ny * nz * sizeof(bool));
 int ret = gmp_create_torso_mask_3d(nx, ny, nz, 1, NULL, NULL, NULL, NULL, NULL, &lung, lung_mask);

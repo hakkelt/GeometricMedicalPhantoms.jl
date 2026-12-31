@@ -104,6 +104,8 @@ Supported outputs:
 
 Masks are stored as logical arrays in `npy` and `mat` files, and as 8-bit integers (0 or 1) in `nifti` files.
 
+NIfTI files contain the voxel size in mm. The thickness of a slice is not defined and is given as 1 mm. The time is always the fourth dimension, so a slice with motion has the size `(nx, ny, 1, nt)`.
+
 If `--format` is omitted, it is inferred from the `--out` extension. For BART output, always pass the base path and set `--format cfl`.
 
 ## Signals
@@ -174,7 +176,7 @@ geomphantoms phantom <type> --size <dimensions> --out <path> [options]
 |--------|-------------|------|---------|-------|
 | `--fov` | Field of view in cm | String | Phantom-specific default | Comma-separated numbers: `fx,fy` (2D) or `fx,fy,fz` (3D). Dimensionality must match `--size`. |
 | `--plane` | Slice plane for 2D output and TIFF frame orientation for 3D/4D output | String | `axial` for 2D; `axial` for TIFF if omitted | One of: `axial`, `coronal`, `sagittal` |
-| `--slice-position` | Slice position in cm | Float | `0.0` | Position along the slice axis |
+| `--slice-position` | Slice position in cm | Float | `0.0` | Position along the slice axis. Only for 2D output |
 | `--format` | Output format | String | Inferred from extension | One of: `npy`, `mat`, `cfl`, `nifti`, `png`, `tiff`, `gif` |
 | `--meta` | Metadata JSON path | String | `<out>.json` | Custom location for metadata |
 | `--no-meta` | Disable metadata output | Flag | `false` | Skips JSON sidecar creation |
@@ -210,7 +212,7 @@ geomphantoms phantom torso --size 128,128,128 --format cfl --out ./phantom
 The `--intensity` option controls tissue intensities. It accepts:
 
 1. **Preset names** (case-insensitive):
-   - `ct`, `mri`, `default` (for Shepp-Logan)
+   - `ct` (default), `mri` (for Shepp-Logan)
    - Presets vary by phantom type
 
 2. **JSON string**:
@@ -223,7 +225,8 @@ The `--intensity` option controls tissue intensities. It accepts:
    --intensity /path/to/intensity.json
    ```
 
-**Format:** JSON object with phantom-specific keys. See phantom-specific documentation for available keys.
+**Format:** JSON object with phantom-specific keys. See phantom-specific documentation for available keys. Keys that are
+not given keep their default values, which are the `ct` values for the Shepp-Logan phantom.
 
 #### Mask Specification
 
@@ -333,8 +336,8 @@ geomphantoms signals <type> --out <path> [options]
 **Respiratory CSV Output:**
 ```csv
 t,signal
-0.0,0.0
-0.041667,0.123
+0.0,2.7
+0.041667,2.724
 ...
 ```
 
@@ -350,7 +353,7 @@ t,lv,rv,la,ra
 ```json
 {
   "t": [0.0, 0.041667, ...],
-  "signal": [0.0, 0.123, ...]
+  "signal": [2.7, 2.724, ...]
 }
 ```
 
@@ -371,7 +374,7 @@ The `--physiology` option customizes physiological parameters:
 
 1. **JSON string**:
    ```bash
-   --physiology '{"minL":1.5,"maxL":4.0}'
+   --physiology '{"min_volume":1.5,"max_volume":4.0}'
    ```
 
 2. **JSON file path**:
@@ -379,7 +382,7 @@ The `--physiology` option customizes physiological parameters:
    --physiology /path/to/physiology.json
    ```
 
-The keys are the field names of [`RespiratoryPhysiology`](@ref) and [`CardiacPhysiology`](@ref), for example `minL` and `maxL` for the lung volumes, or `lv_edv` and `lv_esv` for the volumes of the left ventricle. An unknown key is an error, and the message lists all keys.
+The keys are the field names of [`RespiratoryPhysiology`](@ref) and [`CardiacPhysiology`](@ref), for example `min_volume` and `max_volume` for the lung volumes, or `lv_edv` and `lv_esv` for the volumes of the left ventricle. An unknown key is an error, and the message lists all keys.
 
 ---
 
@@ -392,8 +395,15 @@ When metadata is enabled (default), a JSON sidecar file is created with the foll
   "command": "phantom",
   "type": "torso",
   "size": [128, 128, 128],
+  "fov": [30.0, 30.0, 30.0],
   "plane": null,
-  "slice_position": 0.0,
+  "slice_position": null,
+  "intensity": "{\"lung\": 0.1}",
+  "mask": null,
+  "geometry": null,
+  "stack": null,
+  "resp_signal": "resp.csv",
+  "cardiac_signal": null,
   "format": "nifti",
   "output": "/path/to/output.nii.gz",
   "timestamp": "2026-02-10T15:30:45",
@@ -403,11 +413,13 @@ When metadata is enabled (default), a JSON sidecar file is created with the foll
 ```
 
 **Fields:**
-- `command` - CLI command used (`phantom` or `signals`)
-- `type` - Phantom or signal type
-- `size` - Array dimensions (phantom command only)
+- `command` - CLI command used, always `phantom`
+- `type` - Phantom type
+- `size` - Array dimensions
+- `fov` - Field of view in cm
 - `plane` - Selected plane; used for 2D slicing and TIFF frame orientation
-- `slice_position` - Slice position in cm
+- `slice_position` - Slice position in cm, `null` for volumes
+- `intensity`, `mask`, `geometry`, `stack`, `resp_signal`, `cardiac_signal` - Values of the options as given on the command line, or `null`
 - `format` - Output format
 - `output` - Output file path
 - `timestamp` - ISO 8601 timestamp
@@ -502,7 +514,7 @@ geomphantoms signals cardiac --duration 10 --fs 100 --rate 75 --out cardiac.json
 
 # Respiratory signal with custom physiology
 geomphantoms signals respiratory --duration 10 --fs 24 \
-  --physiology '{"minL":1.5,"maxL":4.0}' --out resp.csv
+  --physiology '{"min_volume":1.5,"max_volume":4.0}' --out resp.csv
 ```
 
 #### Metadata Control

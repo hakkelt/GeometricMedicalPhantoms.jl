@@ -147,17 +147,15 @@ lib = GeometricMedicalPhantoms('/path/to/GeometricMedicalPhantoms');
 
 Returns the Julia package version as a character vector (e.g. `'2.0.0'`).
 
-#### `n = lib.signalLength(duration, fs)`
-
-Returns the integer number of samples for a signal of `duration` seconds
-sampled at `fs` Hz.  Equivalent to `round(duration * fs)`.
-
 ---
 
 ### Default-value factory methods
 
 Each method returns a MATLAB struct populated with library defaults.
 Modify individual fields before passing the struct to a generation function.
+The functions also accept a struct with only some of the fields, for example
+`struct('lung', 0.1)`. The other fields keep their default values, and an unknown
+field is an error.
 
 #### `phys = lib.respiratoryPhysiologyDefault()`
 
@@ -165,8 +163,8 @@ Returns a struct with the following fields (all `double`):
 
 | Field | Default | Description |
 |---|---|---|
-| `minL` | 2.4 | Minimum lung volume (L) |
-| `maxL` | 3.0 | Maximum lung volume (L) |
+| `min_volume` | 2.4 | Lung volume after the deepest expiration (L) |
+| `max_volume` | 3.0 | Maximum lung volume (L) |
 | `asym_amp` | 0.2 | Asymmetry harmonic amplitude (fraction) |
 | `amp_mod_amp` | 0.15 | Amplitude modulation amplitude (fraction) |
 | `amp_mod_freq` | 0.05 | Amplitude modulation frequency (Hz) |
@@ -218,7 +216,7 @@ Returns a struct with the following fields (all `double`):
 | `ra_contr_center` | 0.95 | RA contraction centre |
 | `ra_contr_width` | 0.03 | RA contraction width |
 
-#### `ti = lib.tissueIntensitiesDefault()`
+#### `ti = lib.torsoIntensitiesDefault()`
 
 Returns a struct for the torso phantom with the following fields:
 
@@ -242,10 +240,10 @@ Returns a struct for the tubes phantom geometry:
 
 | Field | Default | Description |
 |---|---|---|
-| `outer_radius` | 0.4 | Outer cylinder radius (fraction of FOV) |
-| `outer_height` | 0.8 | Outer cylinder height (fraction of FOV) |
+| `outer_radius` | 0.4 | Outer cylinder radius (unit: 10 cm) |
+| `outer_height` | 0.8 | Outer cylinder height (unit: 10 cm) |
 | `tubes_height_fraction` | 0.9 | Tube height relative to outer cylinder |
-| `tube_wall_thickness` | 0.025 | Tube wall thickness (fraction of FOV) |
+| `tube_wall_thickness` | 0.02 | Tube wall thickness (unit: 10 cm) |
 | `gap_fraction` | 0.3 | Gap fraction between adjacent tubes |
 
 #### `ti = lib.tubesIntensitiesDefault()`
@@ -357,10 +355,10 @@ Creates a 3-D (static) or 4-D (dynamic) torso phantom.
 
 | Name–value pair | Default | Description |
 |---|---|---|
-| `'tissue'` | `tissueIntensitiesDefault()` | Tissue intensities struct |
+| `'intensities'` | `torsoIntensitiesDefault()` | Tissue intensities struct |
 | `'mask'` | `[]` | See [Masks](#Masks) |
-| `'resp_signal'` | `[]` | Respiratory signal vector (L); sets number of frames |
-| `'cardiac_lv'` | `[]` | LV volume signal (mL) |
+| `'resp_signal'` | `[]` | Lung volumes (1.2-6 L); sets number of frames |
+| `'cardiac_lv'` | `[]` | LV volume signal (30-250 mL) |
 | `'cardiac_rv'` | `[]` | RV volume signal (mL) |
 | `'cardiac_la'` | `[]` | LA volume signal (mL) |
 | `'cardiac_ra'` | `[]` | RA volume signal (mL) |

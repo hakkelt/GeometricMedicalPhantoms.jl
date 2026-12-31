@@ -6,6 +6,7 @@ on:
       - master
     paths:
       - 'app/**'
+      - 'lib/**'
       - '.github/workflows/cli-tests.yml'
   pull_request:
   workflow_dispatch:
@@ -57,3 +58,8 @@ jobs:
         working-directory: app
         run: |
           julia --project=. -e 'using Pkg; Pkg.test()'
+
+      - name: Run tests of the C interface
+        run: |
+          julia --project=lib/test -e 'using Pkg; Pkg.instantiate()'
+          julia --project=lib/test --threads=2 lib/test/runtests.jl

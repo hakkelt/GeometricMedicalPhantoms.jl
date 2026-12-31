@@ -19,6 +19,9 @@ classdef GeometricMedicalPhantoms
 %   ti = lib.sheppLoganCtDefault();
 %   phantom = lib.createSheppLoganPhantom3D(128, 128, 128, ti);
 %
+%   % Structs can contain only the fields to change. Unknown fields are errors.
+%   slice = lib.createSheppLoganPhantom2D(128, 128, lib.AXIS_AXIAL, 0.0, struct('brain', -0.9));
+%
 %   % A mask is a struct with the parts to select. The result is logical.
 %   lungs = lib.createTorsoPhantom3D(64, 64, 64, 'mask', struct('lung', true));
 %
@@ -32,7 +35,7 @@ classdef GeometricMedicalPhantoms
     end
 
     properties (Constant, Access = private)
-        RESP_FIELDS = {'minL','maxL','asym_amp','amp_mod_amp','amp_mod_freq', ...
+        RESP_FIELDS = {'min_volume','max_volume','asym_amp','amp_mod_amp','amp_mod_freq', ...
                        'rr_var_amp','rr_var_freq'};
 
         CARD_FIELDS = {'lv_edv','lv_esv','rv_edv','rv_esv', ...
@@ -83,11 +86,6 @@ classdef GeometricMedicalPhantoms
             ver = strtrim(tokens{1});
         end
 
-        function n = signalLength(~, duration, fs)
-            % The time points of the CLI are 0:1/fs:(duration - 1/fs).
-            n = numel(0:(1 / double(fs)):(double(duration) - 1 / double(fs)));
-        end
-
         function phys = respiratoryPhysiologyDefault(obj)
             phys = GeometricMedicalPhantoms.vecToStruct([2.4, 3.0, 0.2, 0.15, 0.05, 0.03, 0.03], obj.RESP_FIELDS);
         end
@@ -101,12 +99,12 @@ classdef GeometricMedicalPhantoms
                 0.12, 0.95, 0.03], obj.CARD_FIELDS);
         end
 
-        function ti = tissueIntensitiesDefault(obj)
+        function ti = torsoIntensitiesDefault(obj)
             ti = GeometricMedicalPhantoms.vecToStruct([0.08, 0.65, 1.0, 0.85, 0.55, 0.9, 0.25, 0.98, 0.99, 0.97, 0.96], obj.TISSUE_FIELDS);
         end
 
         function tg = tubesGeometryDefault(obj)
-            tg = GeometricMedicalPhantoms.vecToStruct([0.4, 0.8, 0.9, 0.025, 0.3], obj.TGEOM_FIELDS);
+            tg = GeometricMedicalPhantoms.vecToStruct([0.4, 0.8, 0.9, 0.02, 0.3], obj.TGEOM_FIELDS);
         end
 
         function ti = tubesIntensitiesDefault(~)
@@ -135,7 +133,7 @@ classdef GeometricMedicalPhantoms
                 '--format', 'json', ...
                 '--out', out_path};
             if ~isempty(phys)
-                phys_path = GeometricMedicalPhantoms.writeJsonTemp(obj.structToJson(phys, obj.RESP_FIELDS), '.json');
+                phys_path = GeometricMedicalPhantoms.writeJsonTemp(GeometricMedicalPhantoms.numericFields(phys), '.json');
                 temp_paths{end + 1} = phys_path; %#ok<AGROW>
                 args = [args, {'--physiology', phys_path}]; %#ok<AGROW>
             end
@@ -159,7 +157,7 @@ classdef GeometricMedicalPhantoms
                 '--format', 'json', ...
                 '--out', out_path};
             if ~isempty(phys)
-                phys_path = GeometricMedicalPhantoms.writeJsonTemp(obj.structToJson(phys, obj.CARD_FIELDS), '.json');
+                phys_path = GeometricMedicalPhantoms.writeJsonTemp(GeometricMedicalPhantoms.numericFields(phys), '.json');
                 temp_paths{end + 1} = phys_path; %#ok<AGROW>
                 args = [args, {'--physiology', phys_path}]; %#ok<AGROW>
             end
@@ -178,7 +176,7 @@ classdef GeometricMedicalPhantoms
             if nargin < 5; ti = []; end
             if nargin < 6; mask = []; end
             phantom = obj.runPhantomCommand('shepp-logan', [nx, ny, nz], ...
-                'intensity', obj.structToJson(ti, obj.SL_FIELDS), ...
+                'intensity', ti, ...
                 'mask', mask);
         end
 
@@ -190,7 +188,7 @@ classdef GeometricMedicalPhantoms
             slice = obj.runPhantomCommand('shepp-logan', [nx, ny], ...
                 'plane', GeometricMedicalPhantoms.axisToPlane(axis), ...
                 'slice_position', slice_pos, ...
-                'intensity', obj.structToJson(ti, obj.SL_FIELDS), ...
+                'intensity', ti, ...
                 'mask', mask);
         end
 
@@ -199,8 +197,8 @@ classdef GeometricMedicalPhantoms
             if nargin < 6; ti = []; end
             if nargin < 7; mask = []; end
             phantom = obj.runPhantomCommand('tubes', [nx, ny, nz], ...
-                'geometry', obj.structToJson(tg, obj.TGEOM_FIELDS), ...
-                'intensity', GeometricMedicalPhantoms.tubesIntensitiesToJson(ti), ...
+                'geometry', tg, ...
+                'intensity', ti, ...
                 'mask', mask);
         end
 
@@ -213,8 +211,8 @@ classdef GeometricMedicalPhantoms
             slice = obj.runPhantomCommand('tubes', [nx, ny], ...
                 'plane', GeometricMedicalPhantoms.axisToPlane(axis), ...
                 'slice_position', slice_pos, ...
-                'geometry', obj.structToJson(tg, obj.TGEOM_FIELDS), ...
-                'intensity', GeometricMedicalPhantoms.tubesIntensitiesToJson(ti), ...
+                'geometry', tg, ...
+                'intensity', ti, ...
                 'mask', mask);
         end
 
@@ -225,12 +223,12 @@ classdef GeometricMedicalPhantoms
             addParameter(p, 'cardiac_rv', []);
             addParameter(p, 'cardiac_la', []);
             addParameter(p, 'cardiac_ra', []);
-            addParameter(p, 'tissue', []);
+            addParameter(p, 'intensities', []);
             addParameter(p, 'mask', []);
             parse(p, varargin{:});
 
             phantom = obj.runPhantomCommand('torso', [nx, ny, nz], ...
-                'intensity', obj.structToJson(p.Results.tissue, obj.TISSUE_FIELDS), ...
+                'intensity', p.Results.intensities, ...
                 'mask', p.Results.mask, ...
                 'resp_signal', double(p.Results.resp_signal(:)'), ...
                 'cardiac_signal', GeometricMedicalPhantoms.makeCardiacPayload( ...
@@ -247,14 +245,14 @@ classdef GeometricMedicalPhantoms
             addParameter(p, 'cardiac_rv', []);
             addParameter(p, 'cardiac_la', []);
             addParameter(p, 'cardiac_ra', []);
-            addParameter(p, 'tissue', []);
+            addParameter(p, 'intensities', []);
             addParameter(p, 'mask', []);
             parse(p, varargin{:});
 
             phantom = obj.runPhantomCommand('torso', [nx, ny], ...
                 'plane', GeometricMedicalPhantoms.axisToPlane(axis), ...
                 'slice_position', slice_pos, ...
-                'intensity', obj.structToJson(p.Results.tissue, obj.TISSUE_FIELDS), ...
+                'intensity', p.Results.intensities, ...
                 'mask', p.Results.mask, ...
                 'resp_signal', double(p.Results.resp_signal(:)'), ...
                 'cardiac_signal', GeometricMedicalPhantoms.makeCardiacPayload( ...
@@ -270,18 +268,6 @@ classdef GeometricMedicalPhantoms
             [status, output] = system(cmd);
             if status ~= 0
                 error('geomphantoms CLI failed (%d): %s', status, strtrim(output));
-            end
-        end
-
-        % An empty value selects the defaults of the CLI.
-        function payload = structToJson(~, st, fields)
-            payload = [];
-            if isempty(st)
-                return;
-            end
-            payload = struct();
-            for idx = 1:numel(fields)
-                payload.(fields{idx}) = double(st.(fields{idx}));
             end
         end
 
@@ -309,6 +295,9 @@ classdef GeometricMedicalPhantoms
             for name = {'intensity', 'mask', 'geometry', 'resp_signal', 'cardiac_signal'}
                 value = p.Results.(name{1});
                 if ~isempty(value)
+                    if ~strcmp(name{1}, 'mask')
+                        value = GeometricMedicalPhantoms.numericFields(value);
+                    end
                     path = GeometricMedicalPhantoms.writeJsonTemp(value, '.json');
                     temp_paths{end+1} = path; %#ok<AGROW>
                     args = [args, {['--', strrep(name{1}, '_', '-')], path}]; %#ok<AGROW>
@@ -332,15 +321,17 @@ classdef GeometricMedicalPhantoms
             end
         end
 
-        function payload = tubesIntensitiesToJson(ti)
-            payload = [];
-            if isempty(ti)
+        % The CLI accepts only numbers and lists of numbers as parameters.
+        function value = numericFields(value)
+            if ~isstruct(value)
                 return;
             end
-            payload = struct();
-            payload.outer_cylinder = double(ti.outer_cylinder);
-            payload.tube_wall = double(ti.tube_wall);
-            payload.tube_fillings = double(ti.tube_fillings(:)');
+            for name = fieldnames(value)'
+                field = value.(name{1});
+                if isnumeric(field) || islogical(field)
+                    value.(name{1}) = double(field(:)');
+                end
+            end
         end
 
         function payload = makeCardiacPayload(lv, rv, la, ra)
@@ -408,7 +399,7 @@ classdef GeometricMedicalPhantoms
         end
 
         function text = sizeToCli(size_vec)
-            values = arrayfun(@(v) sprintf('%d', round(double(v))), double(size_vec(:)'), 'UniformOutput', false);
+            values = arrayfun(@(v) GeometricMedicalPhantoms.numToCli(v), double(size_vec(:)'), 'UniformOutput', false);
             text = strjoin(values, ',');
         end
 
@@ -431,29 +422,32 @@ classdef GeometricMedicalPhantoms
 
         function exe = resolveCliExecutable(cli_location)
             exe_name = GeometricMedicalPhantoms.executableName();
-            candidates = {};
 
-            if nargin >= 1 && ~isempty(cli_location)
+            if ~isempty(cli_location)
                 cli_location = char(cli_location);
                 if isfolder(cli_location)
-                    candidates = [candidates, { ...
+                    candidates = { ...
                         fullfile(cli_location, 'bin', exe_name), ...
                         fullfile(cli_location, 'app', 'build', 'bin', exe_name), ...
-                        fullfile(cli_location, exe_name)}]; %#ok<AGROW>
+                        fullfile(cli_location, exe_name)};
                 else
-                    candidates{end+1} = cli_location; %#ok<AGROW>
+                    candidates = {cli_location};
                 end
+            else
+                toolbox_dir = fileparts(mfilename('fullpath'));
+                repo_root = fullfile(toolbox_dir, '..', '..', '..');
+                candidates = {fullfile(repo_root, 'app', 'build', 'bin', exe_name)};
             end
 
-            toolbox_dir = fileparts(mfilename('fullpath'));
-            repo_root = fullfile(toolbox_dir, '..', '..', '..');
-            candidates = [candidates, {fullfile(repo_root, 'app', 'build', 'bin', exe_name)}]; %#ok<AGROW>
-
             for i = 1:numel(candidates)
-                if exist(candidates{i}, 'file')
+                if isfile(candidates{i})
                     exe = char(candidates{i});
                     return;
                 end
+            end
+
+            if ~isempty(cli_location)
+                error('No geomphantoms CLI executable found at %s.', cli_location);
             end
 
             exe = GeometricMedicalPhantoms.findExecutableOnPath(exe_name);

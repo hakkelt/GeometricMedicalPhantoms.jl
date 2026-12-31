@@ -1,17 +1,19 @@
 @doc raw"""
-    RotatedEllipsoid
+    RotatedEllipsoid(cx, cy, cz, rx, ry, rz, phi, theta, psi, intensity)
 
-Struct to store the parameters of a rotated ellipsoid.
-
-The points (x, y, z) inside the ellipsoid satisfy the equation:
+Ellipsoid rotated around its center. The points P = (x, y, z) inside it satisfy
     ``(R^{-1} (P - C))^T D (R^{-1} (P - C)) \leq 1``
-where R is the rotation matrix (Z-Y-X order), C is the center, and D is the diagonal matrix of inverse radii squared.
+where C is the center, D is the diagonal matrix of the inverse squared radii, and
+``R = R_z(\phi) R_y(\theta) R_x(\psi)`` is the rotation matrix. The ellipsoid is turned around the x axis first, then
+around the y axis and the z axis. The axes of rotation are fixed, and positive angles are counterclockwise when looking
+against the direction of the axis.
 
-Fields:
-- `cx, cy, cz::Real`: Center coordinates
-- `rx, ry, rz::Real`: Radii
-- `phi, theta, psi::Real`: Rotation angles in radians (Z-Y-X order)
-- `intensity::Real`: Intensity value
+# Fields
+- `cx`, `cy`, `cz`: Coordinates of the center
+- `rx`, `ry`, `rz`: Radii along the x, y and z axis before the rotation
+- `phi`, `theta`, `psi`: Rotation angles around the z, y and x axis, in radians
+- `intensity`: Intensity of the shape. A number replaces the voxels inside the shape, see [`draw!`](@ref) for
+  other modes.
 """
 struct RotatedEllipsoid{T, T2} <: Shape
     cx::T
@@ -24,31 +26,29 @@ struct RotatedEllipsoid{T, T2} <: Shape
     theta::T
     psi::T
     intensity::T2
-    plane::Symbol # To track axis permutations
-    function RotatedEllipsoid(
-            cx::T, cy::T, cz::T,
-            rx::T, ry::T, rz::T,
-            phi::T, theta::T, psi::T,
-            intensity::T2
-        ) where {T <: Real, T2}
-        return new{T, T2}(cx, cy, cz, rx, ry, rz, phi, theta, psi, intensity, :axial)
-    end
-    function RotatedEllipsoid(
-            cx::T, cy::T, cz::T,
-            rx::T, ry::T, rz::T,
-            phi::T, theta::T, psi::T,
-            intensity::T2,
-            plane::Symbol
-        ) where {T <: Real, T2}
-        @assert plane in (:axial, :coronal, :sagittal) "Invalid plane symbol"
-        return new{T, T2}(cx, cy, cz, rx, ry, rz, phi, theta, psi, intensity, plane)
-    end
+    # Which axis of the unrotated coordinate system each axis is, see `rotate_coronal` and `rotate_sagittal`
+    axis_order::NTuple{3, Int}
+    RotatedEllipsoid{T, T2}(cx, cy, cz, rx, ry, rz, phi, theta, psi, intensity, axis_order = (1, 2, 3)) where {T, T2} =
+        new{T, T2}(cx, cy, cz, rx, ry, rz, phi, theta, psi, intensity, axis_order)
 end
 
-rotate_coronal(s::RotatedEllipsoid) = RotatedEllipsoid(s.cx, s.cz, s.cy, s.rx, s.ry, s.rz, s.phi, s.theta, s.psi, s.intensity, :coronal)
-rotate_sagittal(s::RotatedEllipsoid) = RotatedEllipsoid(s.cy, s.cz, s.cx, s.rx, s.ry, s.rz, s.phi, s.theta, s.psi, s.intensity, :sagittal)
+RotatedEllipsoid(cx, cy, cz, rx, ry, rz, phi, theta, psi, intensity) =
+    RotatedEllipsoid{common_type(cx, cy, cz, rx, ry, rz, phi, theta, psi), typeof(intensity)}(
+    cx, cy, cz, rx, ry, rz, phi, theta, psi, intensity
+)
 
-function get_rotation_matrix(phi, theta, psi, plane)
+# The ellipsoid with its axes in the order `p`
+function permute_axes(s::RotatedEllipsoid{T, T2}, p::NTuple{3, Int}) where {T, T2}
+    center = (s.cx, s.cy, s.cz)
+    return RotatedEllipsoid{T, T2}(
+        map(i -> center[i], p)..., s.rx, s.ry, s.rz, s.phi, s.theta, s.psi, s.intensity, map(i -> s.axis_order[i], p)
+    )
+end
+
+rotate_coronal(s::RotatedEllipsoid) = permute_axes(s, (1, 3, 2))
+rotate_sagittal(s::RotatedEllipsoid) = permute_axes(s, (2, 3, 1))
+
+function get_rotation_matrix(phi, theta, psi, axis_order)
     # R = Rz(phi) * Ry(theta) * Rx(psi)
     c1, s1 = cos(phi), sin(phi)
     c2, s2 = cos(theta), sin(theta)
@@ -65,25 +65,16 @@ function get_rotation_matrix(phi, theta, psi, plane)
     r32 = c2 * s3
     r33 = c2 * c3
 
-    # Apply permutation to rows
-    if plane == :axial
-        # No permutation needed
-        return (r11, r12, r13, r21, r22, r23, r31, r32, r33)
-    elseif plane == :coronal
-        # Swap y and z rows
-        return (r11, r12, r13, r31, r32, r33, r21, r22, r23)
-    elseif plane == :sagittal
-        # Cyclic permutation: x->y, y->z, z->x
-        return (r21, r22, r23, r31, r32, r33, r11, r12, r13)
-    else
-        error("Invalid plane symbol")
-    end
+    rows = ((r11, r12, r13), (r21, r22, r23), (r31, r32, r33))
+    a, b, c = axis_order
+    return (rows[a]..., rows[b]..., rows[c]...)
 end
 
 function draw!(
         phantom::AbstractArray{T, 3}, ax_x::AbstractVector, ax_y::AbstractVector, ax_z::AbstractVector,
         se::RotatedEllipsoid
     ) where {T}
+    check_axes(phantom, ax_x, ax_y, ax_z)
     cx, cy, cz = se.cx, se.cy, se.cz
     rx, ry, rz = se.rx, se.ry, se.rz
     phi, theta, psi = se.phi, se.theta, se.psi
@@ -91,7 +82,7 @@ function draw!(
 
     # Compute bounding box using the property: rx_bbox = sqrt((R * D_inv * R^T)_11)
     # where D_inv = diag(rx^2, ry^2, rz^2)
-    R = get_rotation_matrix(phi, theta, psi, se.plane)
+    R = get_rotation_matrix(phi, theta, psi, se.axis_order)
     r11, r12, r13, r21, r22, r23, r31, r32, r33 = R
 
     rx2, ry2, rz2 = rx^2, ry^2, rz^2
@@ -101,11 +92,11 @@ function draw!(
     bry = sqrt(r21^2 * rx2 + r22^2 * ry2 + r23^2 * rz2)
     brz = sqrt(r31^2 * rx2 + r32^2 * ry2 + r33^2 * rz2)
 
-    ix_min, ix_max = idx_bounds(ax_x, cx, brx)
-    iy_min, iy_max = idx_bounds(ax_y, cy, bry)
-    iz_min, iz_max = idx_bounds(ax_z, cz, brz)
+    is = idx_range(ax_x, cx, brx)
+    js = idx_range(ax_y, cy, bry)
+    ks = idx_range(ax_z, cz, brz)
 
-    if ix_min == -1 || iy_min == -1 || iz_min == -1
+    if isempty(is) || isempty(js) || isempty(ks)
         return
     end
 
@@ -119,19 +110,19 @@ function draw!(
     # y_loc = r12*(x-cx) + r22*(y-cy) + r32*(z-cz)
     # z_loc = r13*(x-cx) + r23*(y-cy) + r33*(z-cz)
 
-    @inbounds for k in iz_min:iz_max
+    @inbounds for k in ks
         dz = ax_z[k] - cz
         # Precompute terms depending only on z
         t1z = r31 * dz
         t2z = r32 * dz
         t3z = r33 * dz
-        for j in iy_min:iy_max
+        for j in js
             dy = ax_y[j] - cy
             # Precompute terms depending on y and z
             t1yz = r21 * dy + t1z
             t2yz = r22 * dy + t2z
             t3yz = r23 * dy + t3z
-            for i in ix_min:ix_max
+            for i in is
                 dx = ax_x[i] - cx
 
                 x_loc = r11 * dx + t1yz
@@ -151,12 +142,13 @@ function draw!(
         phantom::AbstractArray{T, 2}, ax_x::AbstractVector, ax_y::AbstractVector, ax_z::Real,
         se::RotatedEllipsoid
     ) where {T}
+    check_axes(phantom, ax_x, ax_y)
     cx, cy, cz = se.cx, se.cy, se.cz
     rx, ry, rz = se.rx, se.ry, se.rz
     phi, theta, psi = se.phi, se.theta, se.psi
     intensity = se.intensity
 
-    R = get_rotation_matrix(phi, theta, psi, se.plane)
+    R = get_rotation_matrix(phi, theta, psi, se.axis_order)
     r11, r12, r13, r21, r22, r23, r31, r32, r33 = R
     rx2, ry2, rz2 = rx^2, ry^2, rz^2
 
@@ -168,10 +160,10 @@ function draw!(
         return
     end
 
-    ix_min, ix_max = idx_bounds(ax_x, cx, brx)
-    iy_min, iy_max = idx_bounds(ax_y, cy, bry)
+    is = idx_range(ax_x, cx, brx)
+    js = idx_range(ax_y, cy, bry)
 
-    if ix_min == -1 || iy_min == -1
+    if isempty(is) || isempty(js)
         return
     end
 
@@ -184,12 +176,12 @@ function draw!(
     t2z = r32 * dz
     t3z = r33 * dz
 
-    @inbounds for j in iy_min:iy_max
+    @inbounds for j in js
         dy = ax_y[j] - cy
         t1yz = r21 * dy + t1z
         t2yz = r22 * dy + t2z
         t3yz = r23 * dy + t3z
-        for i in ix_min:ix_max
+        for i in is
             dx = ax_x[i] - cx
 
             x_loc = r11 * dx + t1yz

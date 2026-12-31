@@ -2,109 +2,118 @@
 const TUBES_SCALE_CM = 10.0
 
 """
-    create_tubes_phantom(nx::Int, ny::Int, nz::Int; kwargs...)
-    create_tubes_phantom(nx::Int, ny::Int, axis::Symbol; kwargs...)
+    create_tubes_phantom(nx, ny, nz; fov=(10, 10, 10), geometry=TubesGeometry(), intensities=TubesIntensities(), eltype=Float32, supersample=1)
+    create_tubes_phantom(nx, ny, axis; fov=(10, 10), slice_position=0.0, geometry=TubesGeometry(), intensities=TubesIntensities(), eltype=Float32, supersample=1)
 
-Generate a tubes phantom. When invoked with three dimensions, a 3D volume is returned; when invoked with an axis symbol, a 2D slice is produced. In both modes the `ti` keyword accepts either a single `TubesIntensities` or a vector of intensities to render a stack of frames (resulting in a 4D volume or 3D stack, respectively). With [`TubesMask`](@ref) in place of the intensities, the result is a mask.
+Generate a phantom of tubes inside a cylinder along the z axis, or a 2D slice of it.
 
 # Arguments
-- `nx::Int`: Number of voxels in the x direction
-- `ny::Int`: Number of voxels in the y direction
-- `nz::Int`: Number of voxels in the z direction (only for volume mode)
-- `axis::Symbol`: Slice orientation (`:axial`, `:coronal`, or `:sagittal`)
+- `nx`, `ny`, `nz`: Numbers of voxels along x, y and z. For a slice, `nx` and `ny` are the sizes of the image.
+- `axis::Symbol`: Orientation of the slice. The dimensions of the image are (x, y) for `:axial`, (x, z) for `:coronal` and
+  (y, z) for `:sagittal`.
 
-# Keyword Arguments
-- `fov::Tuple{Real,Real,Real}`: Field of view in cm for volume mode (default: (10.0, 10.0, 10.0))
-- `fov::Tuple{Real,Real}`: Field of view in cm for slice mode (default: (10.0, 10.0))
-- `slice_position::Real`: Position along the perpendicular axis in cm (default: 0.0, slice mode only)
-- `tg::TubesGeometry`: Geometry parameters (default: TubesGeometry())
-- `ti::Union{TubesIntensities, Vector{<:TubesIntensities}}`: Either a single intensity set or a collection of intensity sets to produce multiple frames (default: TubesIntensities())
-- `eltype::Type`: Element type for the phantom array (default: Float32). Masks always have the element type `Bool`.
-- `supersample::Integer`: Sample points per voxel along each spatial (volume mode) or in-plane
-  (slice mode) dimension (default: 1). Each voxel holds the mean of `supersample^D` point samples
-  spread evenly over the voxel (area sampling), which reduces the aliasing of the rasterized
-  phantom in k-space. Rendering takes `supersample^D` times as long. Not available for mask
-  phantoms.
+# Keywords
+- `fov`: Field of view in cm along each dimension of the volume or slice, a tuple or a vector
+- `slice_position::Real`: Position of the slice in cm along the axis perpendicular to it: z for `:axial`, y for `:coronal` and
+  x for `:sagittal`. Only for slices.
+- `geometry::TubesGeometry`: Size of the cylinder and the tubes, see [`TubesGeometry`](@ref)
+- `intensities`: [`TubesIntensities`](@ref), whose number of fillings determines the number of tubes, a selection of parts
+  created by [`TubesMask`](@ref), or a vector of either to render several frames
+- `eltype`: Element type of the array, such as `Float64` or `ComplexF32`. Masks always have the element type `Bool`.
+- `supersample::Integer`: Sample points per voxel along each dimension of the volume or slice. Each voxel holds the mean of the samples,
+  spread evenly over the voxel, instead of a single sample at its center. Voxels at the edges then get partial-volume
+  values, and the k-space of the phantom has less aliasing. A slice is averaged only in its plane. Rendering takes
+  `supersample^2` (slice) or `supersample^3` (volume) times as long. Not available for masks and integer element types.
 
 # Returns
-- Volume mode: `Array{eltype,3}` for single intensity or `Array{eltype,4}` when a vector of intensities is provided
-- Slice mode: `Array{eltype,2}` for single intensity or `Array{eltype,3}` when multiple intensities are passed
+An `Array{eltype}` of size `(nx, ny, nz)`, or `(nx, ny)` for a slice. With a vector of intensities, the frames are an
+additional last dimension, also if the vector has a single element. With masks, the result is a `BitArray`.
 
-# Examples
-```julia
-phantom3d = create_tubes_phantom(128, 128, 128)
-phantom_stack = create_tubes_phantom(128, 128, 128; ti=[TubesIntensities(), TubesIntensities(tube_fillings=[0.2])])
-phantom_axial = create_tubes_phantom(128, 128, :axial; slice_position=2.0)
-phantom_axial_stack = create_tubes_phantom(128, 128, :axial; ti=[TubesIntensities(), TubesIntensities(tube_fillings=[0.8])])
+An `ArgumentError` is thrown for invalid arguments, and if `eltype` cannot hold the intensities, such as an integer type
+with the default values.
+
+# Example
+```jldoctest
+julia> using GeometricMedicalPhantoms
+
+julia> size(create_tubes_phantom(64, 64, 64))
+(64, 64, 64)
+
+julia> frames = [TubesIntensities(tube_fillings = c .* [0.2, 0.4, 0.6]) for c in (1.0, 0.8, 0.6, 0.4)];
+
+julia> size(create_tubes_phantom(64, 64, :axial; slice_position = 2.0, intensities = frames))
+(64, 64, 4)
 ```
 """
 function create_tubes_phantom(
         nx::Int, ny::Int, nz::Int;
-        fov::Tuple{<:Real, <:Real, <:Real} = (10.0, 10.0, 10.0),
-        tg::TubesGeometry = TubesGeometry(),
-        ti::Union{TubesIntensities, Vector{<:TubesIntensities}} = TubesIntensities(),
+        fov = (10.0, 10.0, 10.0),
+        geometry::TubesGeometry = TubesGeometry(),
+        intensities::Union{TubesIntensities, AbstractVector{<:TubesIntensities}} = TubesIntensities(),
         eltype::Type{T} = Float32,
         supersample::Integer = 1
     ) where {T}
-    tis = ti isa Vector ? ti : (ti,)
-    check_supersample_eltype(supersample, any(t -> t isa TubesIntensities{Bool}, tis), T)
-    return render_supersampled(supersample, Val(3)) do offset
-        if length(tis) == 1
-            return _render_tubes_volume(nx, ny, nz, offset, _tubes_eltype(tis[1], T); fov = fov, tg = tg, ti = tis[1])
-        end
-        E = _tubes_eltype(ti, T)
-        result = Array{E, 4}(undef, nx, ny, nz, length(tis))
-        for (idx, intensity) in enumerate(tis)
-            result[:, :, :, idx] = _render_tubes_volume(nx, ny, nz, offset, E; fov = fov, tg = tg, ti = intensity)
+    fov_cm = check_grid((nx, ny, nz), fov)
+    check_intensities(intensities, supersample, T)
+    check_tubes(geometry, intensities)
+    phantom = render_supersampled(supersample, Val(3)) do offset
+        intensities isa AbstractVector || return _render_tubes_volume(nx, ny, nz, offset, phantom_eltype(intensities, T); fov = fov_cm, geometry, intensities)
+        E = phantom_eltype(intensities, T)
+        result = Array{E, 4}(undef, nx, ny, nz, length(intensities))
+        for (idx, intensity) in enumerate(intensities)
+            result[:, :, :, idx] = _render_tubes_volume(nx, ny, nz, offset, E; fov = fov_cm, geometry, intensities = intensity)
         end
         return result
     end
+    return to_bitarray_if_mask(phantom, intensities)
 end
 
 function create_tubes_phantom(
         nx::Int, ny::Int, axis::Symbol;
-        fov::Tuple{<:Real, <:Real} = (10.0, 10.0),
+        fov = (10.0, 10.0),
         slice_position::Real = 0.0,
-        tg::TubesGeometry = TubesGeometry(),
-        ti::Union{TubesIntensities, Vector{<:TubesIntensities}} = TubesIntensities(),
+        geometry::TubesGeometry = TubesGeometry(),
+        intensities::Union{TubesIntensities, AbstractVector{<:TubesIntensities}} = TubesIntensities(),
         eltype::Type{T} = Float32,
         supersample::Integer = 1
     ) where {T}
-    tis = ti isa Vector ? ti : (ti,)
-    check_supersample_eltype(supersample, any(t -> t isa TubesIntensities{Bool}, tis), T)
-    return render_supersampled(supersample, Val(2)) do offset
-        if length(tis) == 1
-            return _render_tubes_slice(nx, ny, offset, _tubes_eltype(tis[1], T); fov = fov, slice_position = slice_position, tg = tg, ti = tis[1], axis = axis)
-        end
-        E = _tubes_eltype(ti, T)
-        result = Array{E, 3}(undef, nx, ny, length(tis))
-        for (idx, intensity) in enumerate(tis)
-            result[:, :, idx] = _render_tubes_slice(nx, ny, offset, E; fov = fov, slice_position = slice_position, tg = tg, ti = intensity, axis = axis)
+    fov_cm = check_grid((nx, ny), fov)
+    check_slice_position(slice_position)
+    check_intensities(intensities, supersample, T)
+    check_tubes(geometry, intensities)
+    phantom = render_supersampled(supersample, Val(2)) do offset
+        intensities isa AbstractVector || return _render_tubes_slice(nx, ny, offset, phantom_eltype(intensities, T); fov = fov_cm, slice_position, geometry, intensities, axis)
+        E = phantom_eltype(intensities, T)
+        result = Array{E, 3}(undef, nx, ny, length(intensities))
+        for (idx, intensity) in enumerate(intensities)
+            result[:, :, idx] = _render_tubes_slice(nx, ny, offset, E; fov = fov_cm, slice_position, geometry, intensities = intensity, axis)
         end
         return result
     end
+    return to_bitarray_if_mask(phantom, intensities)
 end
 
-_tubes_eltype(::Union{TubesIntensities{Bool}, Vector{TubesIntensities{Bool}}}, ::Type{T}) where {T} = Bool
-_tubes_eltype(_, ::Type{T}) where {T} = T
+function check_tubes(geometry::TubesGeometry, intensities::TubesIntensities)
+    tube_sizes(geometry, length(intensities.tube_fillings))
+    return nothing
+end
 
-# The axes span `-fov/2:fov/2` endpoint to endpoint; `offset` moves every sample by that many
-# grid steps.
-_tubes_axis(fov, n, offset) = collect(range(-fov / 2, fov / 2, length = n) .+ offset * (n > 1 ? fov / (n - 1) : 0.0))
+check_tubes(geometry::TubesGeometry, intensities::AbstractVector) =
+    foreach(frame -> check_tubes(geometry, frame), intensities)
 
-function _render_tubes_volume(nx, ny, nz, offset, ::Type{T}; fov, tg, ti) where {T}
-    ax_x = _tubes_axis(fov[1], nx, offset[1]) / TUBES_SCALE_CM
-    ax_y = _tubes_axis(fov[2], ny, offset[2]) / TUBES_SCALE_CM
-    ax_z = _tubes_axis(fov[3], nz, offset[3]) / TUBES_SCALE_CM
+function _render_tubes_volume(nx, ny, nz, offset, ::Type{T}; fov, geometry, intensities) where {T}
+    ax_x = voxel_axis(nx, fov[1], offset[1]) ./ TUBES_SCALE_CM
+    ax_y = voxel_axis(ny, fov[2], offset[2]) ./ TUBES_SCALE_CM
+    ax_z = voxel_axis(nz, fov[3], offset[3]) ./ TUBES_SCALE_CM
     phantom = zeros(T, nx, ny, nz)
     ctx = DrawContext3D(phantom, ax_x, ax_y, ax_z)
-    draw_tubes_shapes!(ctx, tg, ti)
+    draw_tubes_shapes!(ctx, geometry, intensities)
     return phantom
 end
 
-function _render_tubes_slice(nx, ny, offset, ::Type{T}; fov, slice_position, tg, ti, axis) where {T}
+function _render_tubes_slice(nx, ny, offset, ::Type{T}; fov, slice_position, geometry, intensities, axis) where {T}
     # Use explicit if/elseif with literal Val symbols so JET can infer Val{:axial} etc.
-    kw = (; fov, slice_position, tg, ti)
+    kw = (; fov, slice_position, geometry, intensities)
     if axis === :axial
         return _render_tubes_slice_impl(nx, ny, Val(:axial), offset, T; kw...)
     elseif axis === :coronal
@@ -116,13 +125,13 @@ function _render_tubes_slice(nx, ny, offset, ::Type{T}; fov, slice_position, tg,
     end
 end
 
-function _render_tubes_slice_impl(nx, ny, ::Val{A}, offset, ::Type{T}; fov, slice_position, tg, ti) where {A, T}
-    ax_1 = _tubes_axis(fov[1], nx, offset[1]) / TUBES_SCALE_CM
-    ax_2 = _tubes_axis(fov[2], ny, offset[2]) / TUBES_SCALE_CM
+function _render_tubes_slice_impl(nx, ny, ::Val{A}, offset, ::Type{T}; fov, slice_position, geometry, intensities) where {A, T}
+    ax_1 = voxel_axis(nx, fov[1], offset[1]) ./ TUBES_SCALE_CM
+    ax_2 = voxel_axis(ny, fov[2], offset[2]) ./ TUBES_SCALE_CM
     slice_pos_norm = slice_position / TUBES_SCALE_CM
     phantom = zeros(T, nx, ny)
     # A is a compile-time constant here — DrawContext2D{A} is fully typed.
     ctx = DrawContext2D{A}(phantom, ax_1, ax_2, slice_pos_norm)
-    draw_tubes_shapes!(ctx, tg, ti)
+    draw_tubes_shapes!(ctx, geometry, intensities)
     return phantom
 end

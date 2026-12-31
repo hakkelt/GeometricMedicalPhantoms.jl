@@ -1,4 +1,4 @@
-# Linear sizes of the heart shapes relative to the mean chamber volumes. The chambers are in the order
+# Linear sizes of the heart shapes relative to the reference chamber volumes. The chambers are in the order
 # LV, RV, LA, RA.
 struct CardiacScales
     cavity::NTuple{4, Float64}
@@ -6,16 +6,12 @@ struct CardiacScales
     background::Float64
 end
 
-# Normalized radii of the shape that encloses the heart, at the mean chamber volumes. They are 1.35,
+# Normalized radii of the shape that encloses the heart, at the reference chamber volumes. They are 1.35,
 # 1.35 * 0.8 and 1.65 times the largest radii of the wall of the left ventricle (0.251 and 0.242).
 const HEART_BACKGROUND_RADII = (0.33885, 0.27108, 0.3993)
 
 Base.@kwdef struct TorsoMotionModel
     static_lung_volume::Float64 = 2.7
-    static_lv_volume::Float64 = 140.0
-    static_rv_volume::Float64 = 140.0
-    static_la_volume::Float64 = 60.0
-    static_ra_volume::Float64 = 60.0
     lung_scale_poly::NTuple{4, Float64} = (0.598, 0.842, -0.175, -0.0320625)
     diaphragm_scale_poly::NTuple{4, Float64} = (1.819140625, 0.831375, -1.7111875, 1.24575)
     normal_resp_min::Float64 = 1.2
@@ -27,7 +23,7 @@ Base.@kwdef struct TorsoMotionModel
     y_offset_body_scale::Float64 = 0.45
     viscera_y_offset_scale::Float64 = 0.8
     viscera_xy_resp_gain::Float64 = 0.04
-    # Volumes in liters of the drawn chambers and of the heart background at the mean chamber volumes
+    # Reference volumes in liters: those of the drawn chambers and the heart background at a scale of 1
     chamber_volumes::NTuple{4, Float64} = (0.0774, 0.0885, 0.0393, 0.0394)
     heart_background_volume::Float64 = 0.567
     # Share of the cavity in the volume enclosed by the wall of each chamber, tuned to keep the visible
@@ -38,6 +34,14 @@ end
 const DEFAULT_TORSO_MOTION_MODEL = TorsoMotionModel()
 const TORSO_REFERENCE_FOV_CM = 30.0
 
+# Volumes that the drawn lungs (in liters) and chambers (in mL, in the order LV, RV, LA, RA) can follow
+const LUNG_VOLUME_RANGE = (DEFAULT_TORSO_MOTION_MODEL.normal_resp_min, DEFAULT_TORSO_MOTION_MODEL.normal_resp_max)
+const CHAMBER_VOLUME_RANGES = ((30, 250), (30, 250), (10, 100), (10, 100))
+const LUNG_VOLUME_ERROR =
+    "the respiratory signal must be the lung volume in liters, between $(LUNG_VOLUME_RANGE[1]) and $(LUNG_VOLUME_RANGE[2]) L"
+const CHAMBER_VOLUME_ERROR = "the cardiac volumes must be between $(join(CHAMBER_VOLUME_RANGES[1], " and ")) mL for the ventricles " *
+    "and between $(join(CHAMBER_VOLUME_RANGES[3], " and ")) mL for the atria"
+
 """
 Helper function to set default motion signals and validate inputs.
 Returns validated (respiratory_signal, cardiac_volumes, nt).
@@ -46,46 +50,52 @@ function setup_and_validate_motion_signals(
         respiratory_signal, cardiac_volumes;
         motion_model::TorsoMotionModel = DEFAULT_TORSO_MOTION_MODEL
     )
-    # Set default motion signals if not provided
-    if isnothing(respiratory_signal) && isnothing(cardiac_volumes)
-        respiratory_signal = [motion_model.static_lung_volume] # Single static frame with nominal lung volume
-        cardiac_volumes = (
-            lv = [motion_model.static_lv_volume],
-            rv = [motion_model.static_rv_volume],
-            la = [motion_model.static_la_volume],
-            ra = [motion_model.static_ra_volume],
-        ) # Single static frame with nominal volumes
-    elseif isnothing(respiratory_signal)
-        respiratory_signal = fill(motion_model.static_lung_volume, length(cardiac_volumes.lv)) # Default nominal lung volume
-    elseif isnothing(cardiac_volumes)
-        cardiac_volumes = (
-            lv = fill(motion_model.static_lv_volume, length(respiratory_signal)),
-            rv = fill(motion_model.static_rv_volume, length(respiratory_signal)),
-            la = fill(motion_model.static_la_volume, length(respiratory_signal)),
-            ra = fill(motion_model.static_ra_volume, length(respiratory_signal)),
-        ) # Default nominal volumes
+    if !isnothing(cardiac_volumes)
+        for f in (:lv, :rv, :la, :ra)
+            hasproperty(cardiac_volumes, f) || throw(ArgumentError("cardiac_volumes must have the fields :lv, :rv, :la, and :ra"))
+        end
     end
-
-    nt = length(respiratory_signal)
+    nt = !isnothing(respiratory_signal) ? length(respiratory_signal) : !isnothing(cardiac_volumes) ? length(cardiac_volumes.lv) : 1
+    # The time frames are counted from 1, whatever the indices of the signals are. Without a signal, the lungs or
+    # the heart do not move.
+    respiratory_signal = isnothing(respiratory_signal) ? fill(motion_model.static_lung_volume, nt) : collect(respiratory_signal)
+    cardiac_volumes = isnothing(cardiac_volumes) ? constant_cardiac_volumes(nt, motion_model) :
+        map(collect, (; cardiac_volumes.lv, cardiac_volumes.rv, cardiac_volumes.la, cardiac_volumes.ra))
     nt >= 1 || throw(ArgumentError("the motion signals are empty"))
     # Validate lengths
-    for f in (:lv, :rv, :la, :ra)
-        hasproperty(cardiac_volumes, f) || throw(ArgumentError("cardiac_volumes must have fields :lv,:rv,:la,:ra"))
-        length(getfield(cardiac_volumes, f)) == nt || throw(ArgumentError("respiratory_signal and cardiac_volumes must have the same length"))
+    for (f, (low, high)) in zip((:lv, :rv, :la, :ra), CHAMBER_VOLUME_RANGES)
+        volumes = getfield(cardiac_volumes, f)
+        length(volumes) == nt || throw(ArgumentError("respiratory_signal and cardiac_volumes must have the same length"))
+        all(v -> low <= v <= high, volumes) || throw(ArgumentError(CHAMBER_VOLUME_ERROR))
     end
+    all(v -> LUNG_VOLUME_RANGE[1] <= v <= LUNG_VOLUME_RANGE[2], respiratory_signal) || throw(ArgumentError(LUNG_VOLUME_ERROR))
 
     return (respiratory_signal, cardiac_volumes, nt)
+end
+
+const ML_PER_L = 1000
+
+# The reference chamber volumes in mL for `nt` frames
+function constant_cardiac_volumes(nt::Int, motion_model::TorsoMotionModel)
+    lv, rv, la, ra = map(v -> fill(v * ML_PER_L, nt), motion_model.chamber_volumes)
+    return (; lv, rv, la, ra)
 end
 
 """
 Helper function to precompute the cardiac scale factors of every frame.
 """
 function precompute_cardiac_scales(cardiac_volumes, nt::Int)
-    cavities = map((:lv, :rv, :la, :ra)) do chamber
+    cavities = map((:lv, :rv, :la, :ra), DEFAULT_TORSO_MOTION_MODEL.chamber_volumes) do chamber, reference
         volumes = getfield(cardiac_volumes, chamber)
-        return (volumes ./ (sum(volumes) / nt)) .^ (1 / 3)
+        return cbrt.(volumes ./ (reference * ML_PER_L))
     end
     return [cardiac_scales(map(s -> Float64(s[m]), cavities)) for m in 1:nt]
+end
+
+# The lung volume and the scales of the heart in every frame
+function torso_motion(respiratory_signal, cardiac_volumes)
+    signal, volumes, nt = setup_and_validate_motion_signals(respiratory_signal, cardiac_volumes)
+    return signal, precompute_cardiac_scales(volumes, nt)
 end
 
 """
@@ -101,7 +111,7 @@ function cardiac_scales(cavity::NTuple{4, Float64}; motion_model::TorsoMotionMod
 end
 
 """
-Blood volume in the drawn chambers, in liters, relative to the mean chamber volumes.
+Blood volume in the drawn chambers, in liters, minus the reference chamber volumes.
 """
 blood_volume_change(cavity::NTuple{4, Float64}; motion_model::TorsoMotionModel = DEFAULT_TORSO_MOTION_MODEL) =
     sum(motion_model.chamber_volumes .* (cavity .^ 3 .- 1))
@@ -161,7 +171,7 @@ end
 Type-stable dynamic shape drawing: calls each `draw_*!` function in order.
 No tuple assembly or splatting — each anatomical group is drawn directly.
 """
-function draw_dynamic_shapes!(ctx, motion_params::NamedTuple, ti::AbstractTissueParameters)
+function draw_dynamic_shapes!(ctx, motion_params::NamedTuple, ti::TorsoIntensities)
     draw_torso_dynamic_parts!(ctx, motion_params.body_scale, motion_params.y_offset, ti)
     draw_lungs!(
         ctx, motion_params.scale, motion_params.diaphragm_up,

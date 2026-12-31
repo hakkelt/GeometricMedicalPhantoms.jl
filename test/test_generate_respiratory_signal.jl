@@ -13,7 +13,7 @@ end
         fs = 100.0
         rr = 15.0
 
-        t, resp_L = generate_respiratory_signal(duration, fs, rr)
+        t, resp_L = generate_respiratory_signal(duration, fs; respiratory_rate = rr)
 
         expected_length = Int(duration * fs)
         @test length(t) == expected_length
@@ -31,7 +31,7 @@ end
         fs = 100.0
         rr = 15.0  # 15 breaths per minute
 
-        t, resp_L = generate_respiratory_signal(duration, fs, rr)
+        t, resp_L = generate_respiratory_signal(duration, fs; respiratory_rate = rr)
 
         # Count number of peaks (breaths) using zero-crossings of derivative
         num_peaks = count_peaks(resp_L)
@@ -42,33 +42,50 @@ end
         @test num_peaks <= rr + 2
     end
 
-    # Test minL/maxL from RespiratoryPhysiology
+    # Test min_volume/max_volume from RespiratoryPhysiology
     @testset "Volume range from RespiratoryPhysiology" begin
         duration = 10.0
         fs = 100.0
         rr = 15.0
 
-        # Test with default physiology
-        phys_default = RespiratoryPhysiology()
-        t, resp_L = generate_respiratory_signal(duration, fs, rr; physiology = phys_default)
+        # Without variation of the depth, every breath covers the whole range
+        phys_default = RespiratoryPhysiology(amp_mod_amp = 0.0)
+        t, resp_L = generate_respiratory_signal(duration, fs; respiratory_rate = rr, physiology = phys_default)
 
-        @test minimum(resp_L) >= phys_default.minL
-        @test maximum(resp_L) <= phys_default.maxL
-        @test minimum(resp_L) ≈ phys_default.minL atol = 0.01
-        @test maximum(resp_L) ≈ phys_default.maxL atol = 0.01
+        @test minimum(resp_L) >= phys_default.min_volume
+        @test maximum(resp_L) <= phys_default.max_volume
+        @test minimum(resp_L) ≈ phys_default.min_volume atol = 0.01
+        @test maximum(resp_L) ≈ phys_default.max_volume atol = 0.01
 
         # Test with custom physiology
-        phys_custom = RespiratoryPhysiology(minL = 1.5, maxL = 4.5)
-        t2, resp_L2 = generate_respiratory_signal(duration, fs, rr; physiology = phys_custom)
+        phys_custom = RespiratoryPhysiology(min_volume = 1.5, max_volume = 4.5, amp_mod_amp = 0.0)
+        t2, resp_L2 = generate_respiratory_signal(duration, fs; respiratory_rate = rr, physiology = phys_custom)
 
-        @test minimum(resp_L2) >= phys_custom.minL
-        @test maximum(resp_L2) <= phys_custom.maxL
-        @test minimum(resp_L2) ≈ phys_custom.minL atol = 0.01
-        @test maximum(resp_L2) ≈ phys_custom.maxL atol = 0.01
+        @test minimum(resp_L2) >= phys_custom.min_volume
+        @test maximum(resp_L2) <= phys_custom.max_volume
+        @test minimum(resp_L2) ≈ phys_custom.min_volume atol = 0.01
+        @test maximum(resp_L2) ≈ phys_custom.max_volume atol = 0.01
 
         # Verify custom range is different from default
         @test !isapprox(minimum(resp_L2), minimum(resp_L), atol = 0.1)
         @test !isapprox(maximum(resp_L2), maximum(resp_L), atol = 0.1)
+    end
+
+    @testset "The volume does not depend on the duration" begin
+        for asym_amp in (-0.6, 0.0, 0.2, 1.5), amp_mod_amp in (-0.3, 0.0, 0.15)
+            physiology = RespiratoryPhysiology(; asym_amp, amp_mod_amp)
+            _, long = generate_respiratory_signal(100.0, 50.0; physiology)
+            for duration in (0.5, 2.0, 33.0)
+                _, short = generate_respiratory_signal(duration, 50.0; physiology)
+                @test short == long[eachindex(short)]
+            end
+            @test 2.4 <= minimum(long) < 2.41
+            @test 2.99 < maximum(long) <= 3.0
+        end
+        # Modulation with a frequency of zero leaves the depth of all breaths equal.
+        _, steady = generate_respiratory_signal(100.0, 50.0; physiology = RespiratoryPhysiology(amp_mod_freq = 0.0))
+        _, unmodulated = generate_respiratory_signal(100.0, 50.0; physiology = RespiratoryPhysiology(amp_mod_amp = 0.0))
+        @test steady == unmodulated
     end
 
     # Test with different respiratory rates
@@ -78,11 +95,11 @@ end
 
         # Test slow breathing
         rr_slow = 10.0
-        t_slow, resp_slow = generate_respiratory_signal(duration, fs, rr_slow)
+        t_slow, resp_slow = generate_respiratory_signal(duration, fs; respiratory_rate = rr_slow)
 
         # Test fast breathing
         rr_fast = 20.0
-        t_fast, resp_fast = generate_respiratory_signal(duration, fs, rr_fast)
+        t_fast, resp_fast = generate_respiratory_signal(duration, fs; respiratory_rate = rr_fast)
 
         # Both should have same length based on duration and fs
         @test length(resp_slow) == length(resp_fast)
@@ -99,7 +116,7 @@ end
         fs = 100.0
         rr = 15.0
 
-        t, resp_L = generate_respiratory_signal(duration, fs, rr)
+        t, resp_L = generate_respiratory_signal(duration, fs; respiratory_rate = rr)
 
         # Signal should be continuous (no NaN or Inf)
         @test all(isfinite.(resp_L))
@@ -116,7 +133,7 @@ end
     @testset "Default arguments" begin
         # Should work with all defaults
         t, resp_L = generate_respiratory_signal()
-        @test length(t) == 60.0 * 50.0
+        @test length(t) == 10.0 * 50.0
         @test all(isfinite.(resp_L))
     end
 
@@ -127,7 +144,7 @@ end
         @test length(t) == 1
         @test length(resp_L) == 1
         phys = RespiratoryPhysiology()
-        @test resp_L[1] ≈ phys.minL + (phys.maxL - phys.minL) / 2
+        @test resp_L[1] ≈ phys.min_volume + (phys.max_volume - phys.min_volume) / 2
     end
 
     # Test amplitude modulation (line 64: amplitude_mod = 1.0 .+ amplitude_mod_amp .* sin(...))
@@ -138,11 +155,11 @@ end
 
         # Test with significant amplitude modulation
         phys_with_amp_mod = RespiratoryPhysiology(
-            minL = 2.4, maxL = 3.0,
+            min_volume = 2.4, max_volume = 3.0,
             amp_mod_amp = 0.5,  # 50% amplitude variation
             amp_mod_freq = 0.1  # 0.1 Hz modulation frequency
         )
-        t, resp_L = generate_respiratory_signal(duration, fs, rr; physiology = phys_with_amp_mod)
+        t, resp_L = generate_respiratory_signal(duration, fs; respiratory_rate = rr, physiology = phys_with_amp_mod)
 
         # Breathing depth should vary over time
         # Compare segments of signal to show amplitude modulation effect
@@ -164,10 +181,10 @@ end
 
         # Test with no amplitude modulation
         phys_no_amp_mod = RespiratoryPhysiology(
-            minL = 2.4, maxL = 3.0,
+            min_volume = 2.4, max_volume = 3.0,
             amp_mod_amp = 0.0  # No amplitude variation
         )
-        t_no_mod, resp_L_no_mod = generate_respiratory_signal(duration, fs, rr; physiology = phys_no_amp_mod)
+        t_no_mod, resp_L_no_mod = generate_respiratory_signal(duration, fs; respiratory_rate = rr, physiology = phys_no_amp_mod)
 
         # Without modulation, consecutive cycles should have similar amplitudes
         segment_len_no_mod = Int(round(fs * 60 / rr))  # One breath cycle in samples

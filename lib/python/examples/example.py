@@ -75,7 +75,7 @@ def main(lib_path: str) -> None:
     # ------------------------------------------------------------------
     # Dynamic torso phantom (axial slice, 10 frames)
     # ------------------------------------------------------------------
-    ti_torso = lib.tissue_intensities_default()
+    ti_torso = lib.torso_intensities_default()
     # Use first 10 samples of resp signal as the motion signal
     resp10 = sig[:10]
 
@@ -84,7 +84,7 @@ def main(lib_path: str) -> None:
         axis=AXIS_AXIAL,
         slice_position=0.0,
         resp_signal=resp10,
-        tissue=ti_torso,
+        intensities=ti_torso,
     )
     print(f"Torso 2-D dynamic shape: {torso.shape}")
 
