@@ -33,7 +33,7 @@ include/
 
 ## Building from source
 
-Requires Julia 1.12+ and a C compiler on `PATH`.  From the repository root:
+Requires Julia 1.13+ and a C compiler on `PATH`.  From the repository root:
 
 ```sh
 # Install JuliaC once
