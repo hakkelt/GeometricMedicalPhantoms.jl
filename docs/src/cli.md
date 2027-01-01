@@ -50,7 +50,7 @@ Optionally you can add to your PATH for easier access.
 
 ## Building from Source
 
-The CLI is shipped as a separate app in `app/` to avoid adding dependencies to the core package. To build it yourself with Julia 1.12, install [JuliaC.jl](https://github.com/JuliaLang/JuliaC.jl) in the global environment and run:
+The CLI is shipped as a separate app in `app/` to avoid adding dependencies to the core package. To build it yourself with Julia 1.13, install [JuliaC.jl](https://github.com/JuliaLang/JuliaC.jl) in the global environment and run:
 
 ```bash
 julia -e 'using Pkg; Pkg.add(name="JuliaC", version="0.3.1")'
