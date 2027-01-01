@@ -39,7 +39,7 @@ Requires Julia 1.13+ and a C compiler on `PATH`.  From the repository root:
 # Install JuliaC once
 julia -e 'using Pkg; Pkg.add("JuliaC")'
 
-# Instantiate the lib sub-project (workspace resolves the path dependency)
+# Install the dependencies of the library
 julia --project=lib -e 'using Pkg; Pkg.instantiate()'
 
 # Build

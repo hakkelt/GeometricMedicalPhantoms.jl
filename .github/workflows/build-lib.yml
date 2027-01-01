@@ -203,11 +203,17 @@ jobs:
           pip install --quiet build hatchling
           python -m build --wheel --outdir dist/
 
+      # The tests are copied, since they would use the source of the wrapper otherwise.
       - name: Test the installed Python wheel
+        timeout-minutes: 10
         shell: bash
         run: |
           pip install lib/python/dist/*.whl
-          python lib/test/installed_wheel_test.py
+          cp lib/test/*.py "$RUNNER_TEMP"
+          cd "$RUNNER_TEMP"
+          python installed_wheel_test.py
+          python smoke_test_python.py
+          python thread_test_python.py
 
       - name: Upload Python wheel as artifact
         uses: actions/upload-artifact@v7
@@ -256,18 +262,15 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   # ======================================================================
-  # Publish pure-Python sdist to PyPI
-  # (Binary wheels are uploaded to GitHub Releases above; they exceed
-  #  PyPI's 100 MB per-file limit and cannot be hosted there.)
+  # Python packages for PyPI: the wheels, and the source distribution for
+  # other platforms, which contains only the wrapper
   # ======================================================================
-  publish-pypi:
-    name: Publish sdist to PyPI
+  python-packages:
+    name: Check the Python packages
     needs: build
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/')
-    environment: pypi
     permissions:
-      id-token: write   # required for OIDC trusted publishing
+      contents: read
 
     steps:
       - uses: actions/checkout@v7
@@ -278,15 +281,53 @@ jobs:
           python-version: '3.12'
 
       - name: Build sdist
-        working-directory: lib/python
         run: |
-          pip install --quiet build
-          python -m build --sdist --outdir dist/
+          pip install --quiet build twine
+          python -m build --sdist --outdir dist/ lib/python
 
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: python-wheel-*
+          path: dist
+          merge-multiple: true
+
+      - name: Check the packages
+        run: |
+          ls -l dist
+          test "$(ls dist/*.whl | wc -l)" -eq 4
+          # The tag v2.0.0+1 releases the Python package 2.0.0.post1.
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            version=${GITHUB_REF_NAME#v}
+            test "$(ls dist/*-"${version/+/.post}"[-.]* | wc -l)" -eq 5
+          fi
+          ls dist/*-manylinux_2_28_x86_64.whl
+          # PyPI accepts files of up to 100 MB.
+          test -z "$(find dist -size +95M)"
+          twine check --strict dist/*
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: python-packages
+          path: dist
+
+  publish-pypi:
+    name: Publish to PyPI
+    needs: python-packages
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/')
+    environment: pypi
+    permissions:
+      id-token: write   # required for OIDC trusted publishing
+
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: python-packages
+          path: dist
+
+      # Uses OIDC trusted publishing — no API token needed when the PyPI
+      # project is configured with this repository as a trusted publisher.
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
-          packages-dir: lib/python/dist/
-          # Uses OIDC trusted publishing — no API token needed when the PyPI
-          # project is configured with this repository as a trusted publisher.
-          # Alternatively set:  password: ${{ secrets.PYPI_API_TOKEN }}
+          packages-dir: dist/

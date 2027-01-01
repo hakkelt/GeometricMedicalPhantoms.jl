@@ -8,7 +8,7 @@ Usage example::
     from geometric_medical_phantoms import GMPLib, TorsoMask
     import numpy as np
 
-    lib = GMPLib("path/to/build/lib/libgeomphantoms.so")  # .dylib / .dll on other platforms
+    lib = GMPLib()
 
     # Shepp-Logan phantom with CT default intensities
     ti = lib.shepp_logan_ct_default()
@@ -79,8 +79,7 @@ def _bundled_libstdcxx(lib_path: str) -> Optional[str]:
     julia_dir = os.path.join(os.path.dirname(os.path.abspath(lib_path)), "julia")
     if platform.system() != "Linux" or not os.path.isdir(julia_dir):
         return None
-    # The unversioned names are links to this file.
-    names = sorted(f for f in os.listdir(julia_dir) if f.startswith("libstdc++.so.6."))
+    names = sorted(f for f in os.listdir(julia_dir) if f.startswith("libstdc++.so.6"))
     return os.path.join(julia_dir, names[-1]) if names else None
 
 
@@ -96,6 +95,13 @@ def _load_library(lib_path: str) -> ctypes.CDLL:
     try:
         return ctypes.CDLL(lib_path)
     except OSError as error:
+        if not os.path.isfile(lib_path):
+            raise OSError(
+                f"The compiled library {lib_path} was not found. The package contains it on Linux x86-64 with glibc "
+                "2.28 or newer, macOS 11 or newer, and Windows x86-64. On other systems, build it from source and pass "
+                "its path to GMPLib: "
+                "https://hakkelt.github.io/GeometricMedicalPhantoms.jl/stable/bindings/python/#From-source"
+            ) from error
         bundled = _bundled_libstdcxx(lib_path)
         if "GLIBCXX" not in str(error) or bundled is None or os.environ.get("_GMP_STDC_PRELOADED"):
             raise

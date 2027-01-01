@@ -13,8 +13,10 @@ shared library — a Julia-based toolkit for generating synthetic MRI/CT phantom
 
 - Python ≥ 3.9
 - NumPy ≥ 1.20
-- The pre-built `libgeomphantoms` shared library (see
-  [Releases](https://github.com/hakkelt/GeometricMedicalPhantoms.jl/releases))
+- Linux x86-64 with glibc 2.28 or newer, macOS 11 or newer, or Windows x86-64
+
+On other systems, only the wrapper is installed, and the library has to be
+[built from source](https://hakkelt.github.io/GeometricMedicalPhantoms.jl/stable/bindings/python/#From-source).
 
 ## Installation
 
@@ -22,16 +24,14 @@ shared library — a Julia-based toolkit for generating synthetic MRI/CT phantom
 pip install geometric-medical-phantoms
 ```
 
-Then download the pre-built library bundle for your platform from the
-[GitHub Releases](https://github.com/hakkelt/GeometricMedicalPhantoms.jl/releases)
-page and extract it.
+The package contains the compiled library. Julia is not needed.
 
 ## Quick start
 
 ```python
 from geometric_medical_phantoms import GMPLib
 
-lib = GMPLib("/path/to/build/lib/libgeomphantoms.so")  # .dylib / .dll on other platforms
+lib = GMPLib()
 
 # Shepp-Logan 3-D phantom
 ti = lib.shepp_logan_ct_default()

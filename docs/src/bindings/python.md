@@ -1,29 +1,24 @@
 # Python
 
-A pure-[`ctypes`](https://docs.python.org/3/library/ctypes.html) wrapper is
-provided by the `geometric-medical-phantoms` PyPI package.  It requires
-**Python ≥ 3.9** and [NumPy](https://numpy.org/).  No compilation step is needed.
+The `geometric-medical-phantoms` package wraps the shared library with
+[`ctypes`](https://docs.python.org/3/library/ctypes.html). It requires
+**Python ≥ 3.9** and [NumPy](https://numpy.org/), but neither Julia nor a compiler.
 
 ## Installation
-
-### Platform-specific binary wheel (recommended)
-
-Pre-built wheels containing the compiled shared library are published to each
-[GitHub release](https://github.com/hakkelt/GeometricMedicalPhantoms.jl/releases/latest).
-Install the wheel for your platform directly with `pip`: `pip install "<path of *.whl>"`.
-
-The Linux files need glibc 2.28 or newer, for example Debian 10, Ubuntu 20.04 or RHEL 8. The macOS files need macOS 11 or newer. On older systems, install from source as described below.
-
-### Pure-Python stub from PyPI
-
-A lightweight source distribution is published on
-[PyPI](https://pypi.org/project/geometric-medical-phantoms/).
-It contains only the Python wrapper; the compiled library must be provided
-separately (e.g. from the binary wheel or built from source).
 
 ```bash
 pip install geometric-medical-phantoms
 ```
+
+The [package on PyPI](https://pypi.org/project/geometric-medical-phantoms/) contains the compiled library for these systems:
+
+| System | Requirement |
+|---|---|
+| Linux x86-64 | glibc 2.28 or newer, for example Debian 10, Ubuntu 20.04 or RHEL 8 |
+| macOS x86-64 and Apple Silicon | macOS 11 or newer |
+| Windows x86-64 | |
+
+On other systems, `pip` installs only the wrapper, and `GMPLib()` raises an `OSError`. Build the library from source there, as described below.
 
 ### From source
 
@@ -39,7 +34,7 @@ pip install python/                 # installs the wrapper
 ```python
 from geometric_medical_phantoms import GMPLib
 
-# Binary wheel installation — library is found automatically:
+# The library of the package is found automatically:
 lib = GMPLib()
 
 # Or pass an explicit path to the shared library:

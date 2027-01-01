@@ -4,16 +4,19 @@ hatch_build.py — custom Hatchling build hook for binary wheel creation.
 When the environment variable GMP_LIB_DIR is set (or lib/build/ contains the
 library), this hook:
   1. Copies the directory of the library into src/geometric_medical_phantoms/lib/.
-  2. Marks the wheel as platform-specific (tag py3-none-<platform>).
+  2. Removes the copies of libraries that differ only in their name.
+  3. Marks the wheel as platform-specific (tag py3-none-<platform>).
 
 Without GMP_LIB_DIR the hook is a no-op and a pure-Python sdist / wheel is
-produced instead (useful for the PyPI stub package).
+produced instead (for platforms without a binary wheel).
 """
 
 from __future__ import annotations
 
+import hashlib
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -41,9 +44,10 @@ class CustomBuildHook(BuildHookInterface):
         dest = Path(self.root) / "src" / "geometric_medical_phantoms" / "lib"
         if dest.exists():
             shutil.rmtree(dest)
-        shutil.copytree(lib_dir, dest, symlinks=True)
+        shutil.copytree(lib_dir, dest)
         if platform.system() == "Darwin":
             _use_one_julia_runtime(dest / _lib_name())
+        _remove_copies(dest)
 
         # The lib/ directory is inside the declared package
         # (src/geometric_medical_phantoms/), so Hatchling picks it up
@@ -54,6 +58,9 @@ class CustomBuildHook(BuildHookInterface):
         target = os.environ.get("MACOSX_DEPLOYMENT_TARGET")
         if platform.system() == "Darwin" and target:
             platform_tag = f"macosx_{target.replace('.', '_')}_{platform.machine()}"
+        elif os.environ.get("AUDITWHEEL_PLAT"):
+            # Set in the manylinux containers, for example to manylinux_2_28_x86_64
+            platform_tag = os.environ["AUDITWHEEL_PLAT"]
         else:
             platform_tag = next(
                 t.platform for t in sys_tags() if not t.platform.startswith(("manylinux", "musllinux"))
@@ -88,6 +95,31 @@ def _lib_name() -> str:
     if system == "Windows":
         return "geomphantoms.dll"
     return "libgeomphantoms.so"
+
+
+def _remove_copies(directory: Path) -> None:
+    """Keep only the names of each library that other libraries use.
+
+    The Julia runtime has links such as libz.so -> libz.so.1 -> libz.so.1.3.2. A wheel cannot contain links,
+    so each of them would be a separate copy of the library.
+    """
+    copies: dict[str, list[Path]] = {}
+    for path in sorted(p for p in directory.rglob("*") if p.is_file()):
+        copies.setdefault(hashlib.sha256(path.read_bytes()).hexdigest(), []).append(path)
+    contents = {key: paths[0].read_bytes() for key, paths in copies.items()}
+    for key, paths in copies.items():
+        if len(paths) == 1:
+            continue
+        others = [content for other, content in contents.items() if other != key]
+        used = [p for p in paths if any(_contains_name(content, p.name) for content in others)]
+        for path in set(paths) - set(used or paths[:1]):
+            path.unlink()
+
+
+def _contains_name(content: bytes, name: str) -> bool:
+    """Whether a file name is in the content, but not as a part of a longer name."""
+    pattern = rb"(?<![\w.+-])" + re.escape(name.encode()) + rb"(?![\w.+-])"
+    return re.search(pattern, content) is not None
 
 
 def _use_one_julia_runtime(library: Path) -> None:

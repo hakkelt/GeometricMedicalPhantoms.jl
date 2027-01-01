@@ -129,12 +129,10 @@ Besides the Julia package which can be installed via the Julia package manager, 
 
 ### Python wheels
 
-Binary wheels embed the shared library and its Julia runtime.  Install
-directly with pip (see [Python bindings](bindings/python.md) for per-platform
-commands), or browse the
-[latest release](https://github.com/hakkelt/GeometricMedicalPhantoms.jl/releases/latest)
-for the exact filenames.  A pure-Python stub is also on
-[PyPI](https://pypi.org/project/geometric-medical-phantoms/). This provides the same API but requires a separate shared library installation.
+Install the package from [PyPI](https://pypi.org/project/geometric-medical-phantoms/) with
+`pip install geometric-medical-phantoms`. It contains the shared library and its Julia runtime, see
+[Python bindings](bindings/python.md). The wheels are also attached to the
+[latest release](https://github.com/hakkelt/GeometricMedicalPhantoms.jl/releases/latest).
 
 ### MATLAB toolbox
 
