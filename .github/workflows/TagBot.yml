@@ -25,7 +25,7 @@ jobs:
         run: |
           gh api "repos/$GH_REPO/tags" --paginate --jq '.[].name' | sort > tags_after.txt
           comm -13 tags_before.txt tags_after.txt | while read -r tag; do
-            for workflow in documentation.yml build-cli.yml build-lib.yml; do
+            for workflow in documentation.yml build-cli.yml build-lib.yml build-wasm.yml; do
               gh workflow run "$workflow" --ref "$tag"
             done
           done
