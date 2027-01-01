@@ -6,6 +6,9 @@ version = "0.1.0"
 GeometricMedicalPhantoms = "c297bd51-60f5-42e7-80e4-f985777cb71a"
 ThreadingUtilities = "8290d209-cae3-49c0-8002-c8c24d57dab5"
 
+[sources]
+GeometricMedicalPhantoms = {path = ".."}
+
 [compat]
 GeometricMedicalPhantoms = "2"
 ThreadingUtilities = "0.5"
