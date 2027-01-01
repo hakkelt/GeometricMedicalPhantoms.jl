@@ -1,6 +1,8 @@
 """Checks rendering with several threads, and that Ctrl-C still interrupts Python.
 
-Usage: python thread_test_python.py <directory of the library>
+Usage: python thread_test_python.py [directory of the library]
+
+Without the directory, it tests the library of the installed package.
 """
 
 import os
@@ -14,7 +16,8 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "python", "src"))
 from geometric_medical_phantoms import GMPLib, TorsoMask, _find_lib
 
-lib_path = _find_lib(sys.argv[1])
+directory = [a for a in sys.argv[1:] if a != "--console"]
+lib_path = _find_lib(*directory)
 lib = GMPLib(lib_path, max_threads=4)
 assert (lib.num_threads, lib.max_threads) == (1, 4)
 
@@ -80,7 +83,7 @@ for _ in range(3):
 
 if sys.platform == "win32":
     child = subprocess.run(
-        [sys.executable, __file__, sys.argv[1], "--console"], creationflags=subprocess.CREATE_NEW_CONSOLE, timeout=60
+        [sys.executable, __file__, *directory, "--console"], creationflags=subprocess.CREATE_NEW_CONSOLE, timeout=60
     )
     assert child.returncode == 0, f"Ctrl-C in a console: exit code {child.returncode}"
 
