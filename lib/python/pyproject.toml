@@ -38,7 +38,8 @@ Documentation = "https://hakkelt.github.io/GeometricMedicalPhantoms.jl"
 
 # The version of the Julia package. Source distributions contain it in their metadata.
 [tool.hatch.version]
-path = "../../Project.toml"
+source = "code"
+path = "version.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/geometric_medical_phantoms"]

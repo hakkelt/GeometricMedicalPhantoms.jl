@@ -295,6 +295,11 @@ jobs:
         run: |
           ls -l dist
           test "$(ls dist/*.whl | wc -l)" -eq 4
+          # The tag v2.0.0+1 releases the Python package 2.0.0.post1.
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            version=${GITHUB_REF_NAME#v}
+            test "$(ls dist/*-"${version/+/.post}"[-.]* | wc -l)" -eq 5
+          fi
           ls dist/*-manylinux_2_28_x86_64.whl
           # PyPI accepts files of up to 100 MB.
           test -z "$(find dist -size +95M)"
