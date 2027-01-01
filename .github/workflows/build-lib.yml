@@ -52,7 +52,8 @@ jobs:
       - name: Setup Julia
         uses: julia-actions/setup-julia@v3
         with:
-          version: '1.12'
+          # The same version as in trim.yml, since older versions cannot resolve some calls statically.
+          version: '1'
 
       - name: Install JuliaC
         env:
