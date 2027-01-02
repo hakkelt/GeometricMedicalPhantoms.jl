@@ -97,8 +97,8 @@ def _load_library(lib_path: str) -> ctypes.CDLL:
     except OSError as error:
         if not os.path.isfile(lib_path):
             raise OSError(
-                f"The compiled library {lib_path} was not found. The package contains it on Linux x86-64 with glibc "
-                "2.28 or newer, macOS 11 or newer, and Windows x86-64. On other systems, build it from source and pass "
+                f"The compiled library {lib_path} was not found. The package contains it on Linux with glibc 2.28 or "
+                "newer (x86-64 and ARM64), macOS 11 or newer, and Windows x86-64. On other systems, build it from source and pass "
                 "its path to GMPLib: "
                 "https://hakkelt.github.io/GeometricMedicalPhantoms.jl/stable/bindings/python/#From-source"
             ) from error

@@ -27,7 +27,7 @@ jobs:
             container: quay.io/pypa/manylinux_2_28_aarch64
             artifact-name: geomphantoms-linux-aarch64.tar.xz
             exe-name: geomphantoms
-            julia-cpu-target: "generic;cortex-a57;thunderx2t99;carmel,clone_all;apple-m1,base(3);neoverse-512tvb,base(3)"
+            julia-cpu-target: "generic;cortex-a57;thunderx2t99;carmel,clone_all;apple-m1,base(3);neoverse-512tvb,-rand,-fpac,base(3)"
           - os: macos-15-intel
             artifact-name: geomphantoms-macos-x86_64.tar.xz
             exe-name: geomphantoms

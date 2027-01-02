@@ -13,7 +13,7 @@ shared library — a Julia-based toolkit for generating synthetic MRI/CT phantom
 
 - Python ≥ 3.9
 - NumPy ≥ 1.20
-- Linux x86-64 with glibc 2.28 or newer, macOS 11 or newer, or Windows x86-64
+- Linux (x86-64 or ARM64) with glibc 2.28 or newer, macOS 11 or newer, or Windows x86-64
 
 On other systems, only the wrapper is installed, and the library has to be
 [built from source](https://hakkelt.github.io/GeometricMedicalPhantoms.jl/stable/bindings/python/#From-source).
@@ -54,4 +54,7 @@ Full API reference and usage guides are available at
 
 ## License
 
-MIT — see [LICENSE](https://github.com/hakkelt/GeometricMedicalPhantoms.jl/blob/master/LICENSE).
+MIT — see [LICENSE](https://github.com/hakkelt/GeometricMedicalPhantoms.jl/blob/master/LICENSE). The wheels also contain
+the Julia runtime and its libraries, whose
+[licenses](https://github.com/hakkelt/GeometricMedicalPhantoms.jl/tree/master/lib/licenses) are in the directory
+`geometric_medical_phantoms/lib/licenses` of the installed package.
