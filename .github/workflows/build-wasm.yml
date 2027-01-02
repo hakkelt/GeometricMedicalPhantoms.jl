@@ -11,6 +11,7 @@ on:
       - 'src/**'
       - 'lib/src/**'
       - 'lib/wasm/**'
+      - 'lib/licenses/**'
       - 'lib/javascript/**'
       - 'Project.toml'
       - '.github/workflows/build-wasm.yml'

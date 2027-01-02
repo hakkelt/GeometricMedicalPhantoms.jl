@@ -6,6 +6,8 @@
 using GeometricMedicalPhantoms
 using Whisk
 
+include("../licenses/collect.jl")
+
 const LIB = joinpath(@__DIR__, "..")
 const DIST = joinpath(LIB, "javascript", "dist")
 
@@ -23,6 +25,10 @@ mktempdir() do dir
 end
 cp(joinpath(pkgdir(Whisk), "LICENSE"), joinpath(DIST, "LICENSE-Whisk"); force = true)
 cp(joinpath(pkgdir(Whisk), "substrate", "THIRD_PARTY.md"), joinpath(DIST, "THIRD_PARTY.md"); force = true)
+
+copy_text(joinpath(LIB, "..", "LICENSE"), joinpath(DIST, "LICENSE"))
+library = Pkg.dependencies()[Pkg.project().dependencies["GeometricMedicalPhantomsLib"]]
+collect_package_licenses(joinpath(DIST, "julia-packages"), values(library.dependencies))
 
 # The client lays out the parameters in memory in the order of the fields.
 open(joinpath(DIST, "fields.js"), "w") do io

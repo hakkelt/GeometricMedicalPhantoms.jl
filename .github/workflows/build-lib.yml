@@ -24,6 +24,12 @@ jobs:
             lib-name: libgeomphantoms.so
             cc: gcc
             julia-cpu-target: "generic;sandybridge,-xsaveopt,clone_all;haswell,-rdrnd,base(1);x86-64-v4,-rdrnd,base(1)"
+          - os: ubuntu-24.04-arm
+            container: quay.io/pypa/manylinux_2_28_aarch64
+            artifact-name: geomphantoms-lib-linux-aarch64.tar.xz
+            lib-name: libgeomphantoms.so
+            cc: gcc
+            julia-cpu-target: "generic;cortex-a57;thunderx2t99;carmel,clone_all;apple-m1,base(3);neoverse-512tvb,-rand,-fpac,base(3)"
           - os: macos-15-intel
             artifact-name: geomphantoms-lib-macos-x86_64.tar.xz
             lib-name: libgeomphantoms.dylib
@@ -294,13 +300,17 @@ jobs:
       - name: Check the packages
         run: |
           ls -l dist
-          test "$(ls dist/*.whl | wc -l)" -eq 4
+          test "$(ls dist/*.whl | wc -l)" -eq 5
           # The tag v2.0.0+1 releases the Python package 2.0.0.post1.
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             version=${GITHUB_REF_NAME#v}
-            test "$(ls dist/*-"${version/+/.post}"[-.]* | wc -l)" -eq 5
+            test "$(ls dist/*-"${version/+/.post}"[-.]* | wc -l)" -eq 6
           fi
-          ls dist/*-manylinux_2_28_x86_64.whl
+          ls dist/*-manylinux_2_28_x86_64.whl dist/*-manylinux_2_28_aarch64.whl
+          for file in dist/*.whl; do
+            test "$(unzip -l "$file" | grep -c -E 'dist-info/licenses/LICENSE|lib/licenses/(README.md|texts/GPL-3.0.txt|julia-packages/Polyester-LICENSE)')" -eq 4
+          done
+          tar -tzf dist/*.tar.gz | grep '/LICENSE$'
           # PyPI accepts files of up to 100 MB.
           test -z "$(find dist -size +95M)"
           twine check --strict dist/*

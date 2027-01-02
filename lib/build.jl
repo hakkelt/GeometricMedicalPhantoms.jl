@@ -1,5 +1,7 @@
 using JuliaC
 
+include("licenses/collect.jl")
+
 # Change working directory to the lib/ folder so that relative paths in
 # ImageRecipe / LinkRecipe resolve correctly.
 cd(@__DIR__)
@@ -42,6 +44,7 @@ function do_build()
     compile_products(img)
     link_products(link)
     bundle_products(bun)
+    collect_licenses("build")
     return
 end
 

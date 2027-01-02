@@ -8,7 +8,7 @@ A command-line interface for generating medical imaging phantoms and physiologic
 
 Download the latest release for your platform from the [Releases page](https://github.com/hakkelt/GeometricMedicalPhantoms.jl/releases):
 
-- **Linux**: `geomphantoms-linux-x86_64.tar.xz`
+- **Linux**: `geomphantoms-linux-x86_64.tar.xz` or `geomphantoms-linux-aarch64.tar.xz` (ARM)
 - **macOS**: `geomphantoms-macos-aarch64.tar.xz` (Apple Silicon) or `geomphantoms-macos-x86_64.tar.xz` (Intel)
 - **Windows**: `geomphantoms-windows-x86_64.zip`
 

@@ -14,7 +14,7 @@ The [package on PyPI](https://pypi.org/project/geometric-medical-phantoms/) cont
 
 | System | Requirement |
 |---|---|
-| Linux x86-64 | glibc 2.28 or newer, for example Debian 10, Ubuntu 20.04 or RHEL 8 |
+| Linux x86-64 and ARM64 | glibc 2.28 or newer, for example Debian 10, Ubuntu 20.04 or RHEL 8 |
 | macOS x86-64 and Apple Silicon | macOS 11 or newer |
 | Windows x86-64 | |
 
