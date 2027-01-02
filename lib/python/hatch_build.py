@@ -5,7 +5,8 @@ When the environment variable GMP_LIB_DIR is set (or lib/build/ contains the
 library), this hook:
   1. Copies the directory of the library into src/geometric_medical_phantoms/lib/.
   2. Removes the copies of libraries that differ only in their name.
-  3. Marks the wheel as platform-specific (tag py3-none-<platform>).
+  3. Copies the licenses of the libraries.
+  4. Marks the wheel as platform-specific (tag py3-none-<platform>).
 
 Without GMP_LIB_DIR the hook is a no-op and a pure-Python sdist / wheel is
 produced instead (for platforms without a binary wheel).
@@ -48,6 +49,7 @@ class CustomBuildHook(BuildHookInterface):
         if platform.system() == "Darwin":
             _use_one_julia_runtime(dest / _lib_name())
         _remove_copies(dest)
+        shutil.copytree(Path(lib_dir).parent / "licenses", dest / "licenses")
 
         # The lib/ directory is inside the declared package
         # (src/geometric_medical_phantoms/), so Hatchling picks it up

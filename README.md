@@ -148,4 +148,5 @@ Contributions are welcome! Please feel free to submit issues or pull requests.
 
 ## License
 
-MIT License - see [LICENSE](LICENSE) for details.
+MIT License - see [LICENSE](LICENSE) for details. The compiled downloads also contain the Julia runtime and its libraries,
+whose licenses are in their directory `licenses` (see [the overview](lib/licenses/README.md)).

@@ -1,5 +1,7 @@
 using JuliaC
 
+include("../lib/licenses/collect.jl")
+
 @show ENV["JULIA_CPU_TARGET"]
 
 cd(@__DIR__)
@@ -32,3 +34,4 @@ bun = BundleRecipe(
 compile_products(img)
 link_products(link)
 bundle_products(bun)
+collect_licenses("build")
