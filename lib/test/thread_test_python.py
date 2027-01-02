@@ -73,13 +73,13 @@ for _ in range(3):
     else:
         raise AssertionError("Ctrl-C does not interrupt Python")
     try:
-        result = render(4)
+        equal = np.array_equal(render(4), reference)
     except KeyboardInterrupt:
         # On macOS, Julia also reacts to the signal, and Python can see it twice.
         assert sys.platform == "darwin"
         print("Interrupted twice")
-        result = render(4)
-    assert np.array_equal(result, reference)
+        equal = np.array_equal(render(4), reference)
+    assert equal
 
 if sys.platform == "win32":
     child = subprocess.run(
